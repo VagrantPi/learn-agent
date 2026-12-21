@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Agent 術語表</title><link rel="stylesheet" href="../assets/style.css"></head><body>
-<nav class="top"><a href="../lessons/0001-workflow-vs-agent.html">第 1 課</a><a href="../lessons/0002-augmented-llm.html">第 2 課</a><a href="../lessons/0003-prompt-chaining.html">第 3 課</a><a href="../lessons/0004-routing.html">第 4 課</a><a href="../lessons/0005-parallelization.html">第 5 課</a><a href="../lessons/0006-orchestrator-workers.html">第 6 課</a><a href="../lessons/0007-evaluator-optimizer.html">第 7 課</a><a href="../lessons/0008-agent-loop.html">第 8 課</a><a href="../lessons/0009-tool-design.html">第 9 課</a><a href="https://www.anthropic.com/research/building-effective-agents">原文</a></nav>
+<nav class="top"><a href="../lessons/0001-workflow-vs-agent.html">第 1 課</a><a href="../lessons/0002-augmented-llm.html">第 2 課</a><a href="../lessons/0003-prompt-chaining.html">第 3 課</a><a href="../lessons/0004-routing.html">第 4 課</a><a href="../lessons/0005-parallelization.html">第 5 課</a><a href="../lessons/0006-orchestrator-workers.html">第 6 課</a><a href="../lessons/0007-evaluator-optimizer.html">第 7 課</a><a href="../lessons/0008-agent-loop.html">第 8 課</a><a href="../lessons/0009-tool-design.html">第 9 課</a><a href="../lessons/0010-support-agent.html">第 10 課</a><a href="patterns.html">Pattern 速查表</a><a href="https://www.anthropic.com/research/building-effective-agents">原文</a></nav>
 <main><h1>術語表</h1><p>課程一律使用這裡的說法，每課學到新詞再補上。定義依原文整理。</p>
 <dl>
 <dt>Agentic system</dt><dd>workflow 與 agent 的合稱。</dd>
@@ -33,6 +33,10 @@
 <dt>Idempotency</dt><dd>同一個動作重複要求多次，效果和執行一次相同。</dd>
 <dt>ACI（agent-computer interface）</dt><dd>agent 用來操作系統的介面，包含工具的名稱、說明、參數、回傳內容與錯誤訊息。</dd>
 <dt>Poka-yoke（防呆）</dt><dd>改變設計，讓錯誤難以發生，而不是提醒使用者小心。</dd>
+<dt>Eval</dt><dd>給 AI 系統固定的輸入，再依規則評分的測試。</dd>
+<dt>Transcript</dt><dd>一次執行的完整過程紀錄，包含訊息與工具呼叫。</dd>
+<dt>Outcome</dt><dd>執行結束後，環境的最終狀態。</dd>
+<dt>pass^k</dt><dd>同一個任務連續 k 次全部成功的機率。</dd>
 </dl>
 <h2>快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>

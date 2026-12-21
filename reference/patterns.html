@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pattern 速查表</title><link rel="stylesheet" href="../assets/style.css"></head><body>
+<nav class="top"><a href="glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents">原文</a></nav>
+<main><h1>Pattern 速查表</h1>
+<p>從上往下選，第一個夠用的就停。每往下一步，都要能說出它改善了什麼。</p>
+<dl>
+<dt><a href="../lessons/0002-augmented-llm.html">單次呼叫，加上檢索與工具</a></dt><dd>用在：一個輸入、一個輸出。<br>小心：工具失敗也要回覆模型。</dd>
+<dt><a href="../lessons/0003-prompt-chaining.html">Prompt chaining</a></dt><dd>用在：能拆成固定順序的步驟。<br>小心：前面漏掉的，後面看不出來，所以要加 gate。</dd>
+<dt><a href="../lessons/0004-routing.html">Routing</a></dt><dd>用在：類別明確，分開處理比較好，而且分得準。<br>小心：留一條「不確定」的路，並量測準確率。</dd>
+<dt><a href="../lessons/0005-parallelization.html">Parallelization</a></dt><dd>用在：子任務互相獨立，或需要多次判斷。<br>小心：省時間，不省錢；要有併發上限。</dd>
+<dt><a href="../lessons/0006-orchestrator-workers.html">Orchestrator-workers</a></dt><dd>用在：看過輸入，才知道有哪些子任務。<br>小心：執行前先檢查計畫，並限制任務數量。</dd>
+<dt><a href="../lessons/0007-evaluator-optimizer.html">Evaluator-optimizer</a></dt><dd>用在：標準說得清楚，修改後確實會變好。<br>小心：要有輪數上限，evaluator 要和真人對答案。</dd>
+<dt><a href="../lessons/0008-agent-loop.html">Agent</a></dt><dd>用在：步數與路徑無法事先寫死，而且有環境回饋。<br>小心：步數上限、真人核准、重複執行也安全。</dd>
+</dl>
+<h2>上線前檢查</h2>
+<ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>
+</main></body></html>

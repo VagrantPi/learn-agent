@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 
 export type Request = Omit<Anthropic.MessageCreateParamsNonStreaming, "model" | "max_tokens">;
-export type Reply = Pick<Anthropic.Message, "content" | "stop_reason">;
+export type Reply = Pick<Anthropic.Message, "content" | "stop_reason"> & Partial<Pick<Anthropic.Message, "usage">>;
 /** 所有課程都只依賴這個型別，所以測試時可以換成假模型。 */
 export type Llm = (request: Request) => Promise<Reply>;
 
