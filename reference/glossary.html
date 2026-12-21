@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Agent 術語表</title><link rel="stylesheet" href="../assets/style.css"></head><body>
-<nav class="top"><a href="../lessons/0001-workflow-vs-agent.html">第 1 課</a><a href="../lessons/0002-augmented-llm.html">第 2 課</a><a href="../lessons/0003-prompt-chaining.html">第 3 課</a><a href="../lessons/0004-routing.html">第 4 課</a><a href="https://www.anthropic.com/research/building-effective-agents">原文</a></nav>
+<nav class="top"><a href="../lessons/0001-workflow-vs-agent.html">第 1 課</a><a href="../lessons/0002-augmented-llm.html">第 2 課</a><a href="../lessons/0003-prompt-chaining.html">第 3 課</a><a href="../lessons/0004-routing.html">第 4 課</a><a href="../lessons/0005-parallelization.html">第 5 課</a><a href="https://www.anthropic.com/research/building-effective-agents">原文</a></nav>
 <main><h1>術語表</h1><p>課程一律使用這裡的說法，每課學到新詞再補上。定義依原文整理。</p>
 <dl>
 <dt>Agentic system</dt><dd>workflow 與 agent 的合稱。</dd>
@@ -19,6 +19,9 @@
 <dt>Gate</dt><dd>步驟之間的程式檢查，沒通過就重試或停止。</dd>
 <dt>Router</dt><dd>routing 裡負責分類的那一步，可以是 LLM、傳統模型或固定規則。</dd>
 <dt>Structured outputs</dt><dd>要求模型的回覆符合指定 JSON Schema 的 API 功能。</dd>
+<dt>Parallelization</dt><dd>同時執行多個呼叫，再由程式合併結果的 workflow。</dd>
+<dt>Sectioning（分工）</dt><dd>同時執行互相獨立的不同子任務。</dd>
+<dt>Voting（投票）</dt><dd>同一個任務執行多次，依票數門檻決定結果。</dd>
 </dl>
 <h2>快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>

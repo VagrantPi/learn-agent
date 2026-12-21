@@ -44,3 +44,4 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 dt{font-weight:700;font-size:19px;margin-top:28px}dd{margin:2px 0 0}
 @media(max-width:480px){.trace li{grid-template-columns:1fr;gap:0}}
 @media print{button,textarea,.top{display:none}body{font-size:12pt}h2,figure,li{break-inside:avoid}}
+table{width:100%;border-collapse:collapse;margin:16px 0}th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line)}
