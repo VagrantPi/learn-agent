@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第 2 課：augmented LLM</title><link rel="stylesheet" href="../assets/style.css"></head><body>
+<nav class="top"><a href="0001-workflow-vs-agent.html">上一課</a><span>第 2 課</span><a href="../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#building-blocks-workflows-and-agents">原文</a></nav>
+<main>
+<h1>模型只會提出要求，動手的是你的程式</h1>
+<p class="lead">第 1 課的客服查不到訂單。這課替它加上檢索、工具與記憶。學完後，你能自己寫出一個工具，並說清楚一次工具呼叫的完整往返。</p>
+<figure><img src="../assets/img/augmented-llm.png" width="2401" height="1000" alt="Augmented LLM：輸入進入 LLM，產生輸出；LLM 另外連到檢索、工具與記憶">
+<figcaption>Augmented LLM，之後每個 pattern 的基本單位。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#building-blocks-workflows-and-agents">Building effective agents</a></figcaption></figure>
+<blockquote><p>原文建議把重點放在兩件事：依你的使用情境<b>量身調整</b>這些能力，並提供模型<b>容易使用、文件清楚的介面</b>。</p></blockquote>
+
+<h2>一次工具呼叫，其實是兩次請求</h2>
+<p>模型碰不到你的資料庫。它只回傳「我想呼叫 get_order，參數是 1042」，由你的程式執行，再把結果送回去。</p>
+<div class="trace" id="trace"></div>
+<p>API 的欄位名稱對應如下，<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview">官方文件</a>有完整說明：</p>
+<ul><li><code>tools</code>：你給模型的工具說明書</li><li><code>stop_reason: "tool_use"</code>：模型停下來，等你執行工具</li><li><code>tool_result</code>：你送回的結果，用 <code>tool_use_id</code> 對應是哪一次呼叫</li></ul>
+
+<h2>三種能力，各寫幾行</h2>
+<p>完整程式在 <code>code/02-augmented-llm/main.ts</code>。以下是三個關鍵片段。</p>
+<h3>檢索：程式先找好資料，放進這一輪的訊息</h3>
+<pre>const policies = retrieve(question);
+const context = policies.length ? `&lt;policy&gt;\n${policies.join("\n")}\n&lt;/policy&gt;\n\n` : "";
+history.push({ role: "user", content: context + question });</pre>
+<h3>工具：說明書給模型看，run 給程式跑</h3>
+<pre>export const getOrder: Tool = {
+  spec: {
+    name: "get_order",
+    description: "用訂單編號查詢訂單目前的狀態。客人提到特定訂單時使用。",
+    input_schema: { /* order_id：字串，必填 */ },
+  },
+  run: (input) =&gt; {
+    const id = stringField(input, "order_id");   // 參數來自模型，先檢查
+    if (!Object.hasOwn(ORDERS, id)) throw new Error(`查無訂單 ${id}`);
+    return ORDERS[id]!;
+  },
+};</pre>
+<h3>記憶：API 不記得上一輪，由你整份重送</h3>
+<pre>if (reply.stop_reason === "tool_use") {
+  history.push(await runTools(reply, tools));
+  reply = await llm({ ...request, tool_choice: { type: "none" } });
+  history.push({ role: "assistant", content: reply.content });
+}</pre>
+<div class="note"><p><b>補充：三個後端容易踩到的地方</b></p>
+<ul><li><b>歷史只能往後加。</b>檢索結果放在當輪的 user 訊息，不要改寫 <code>system</code> 或舊訊息。改動前面的內容會讓 prompt cache 失效，部分新模型還可能直接<a href="https://platform.claude.com/docs/en/build-with-claude/preserved-thinking">回傳 400</a>。</li>
+<li><b>工具失敗也要回覆。</b>送回 <code>is_error: true</code> 和原因，模型才有機會改正或向客人說明。</li>
+<li><b>整份保存 <code>reply.content</code>。</b>只存文字，會遺失工具呼叫的紀錄。</li></ul></div>
+
+<h2>誰做的？</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：讓模型決定要記住什麼</h2>
+<p>對話歷史只在這段對話有效。做一個 <code>remember</code> 工具，讓模型能存下「客人習慣超商取貨」，下次對話再用。</p>
+<ol><li>第一次使用先安裝：<pre>cd code
+npm install</pre></li>
+<li>打開 <code>code/02-augmented-llm/exercise.ts</code>，完成兩個函式。</li>
+<li>在 <code>code/</code> 執行測試，做到 4 項全過：<pre>node --test 02-augmented-llm/exercise.test.ts</pre></li></ol>
+<p>測試用的是照劇本回覆的假模型，不用 API key，也不花錢。卡住 10 分鐘以上再看 <code>solution.ts</code>。</p>
+<details><summary>選做：呼叫真的模型（會產生少量費用）</summary><p>先設定憑證：用 <a href="https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart">ant CLI</a> 執行 <code>ant auth login</code>，或設定環境變數 <code>ANTHROPIC_API_KEY</code>。再執行：</p><pre>node 02-augmented-llm/main.ts</pre><p>不要把 key 寫進程式或 commit。</p></details>
+
+<h2>回想第 1 課</h2>
+<p><code>answer()</code> 裡的模型會自己決定要不要查訂單。那它是 agent 嗎？先說出理由，再打開。</p>
+<details><summary>看答案</summary><p>還不是。程式寫死了最多一輪工具，第二次請求一定要回答，所有路徑事先就畫得出來。把這個 <code>if</code> 換成迴圈，讓模型決定何時結束，才是 agent。第 8 課會做這件事。</p></details>
+
+<h2>接下來</h2>
+<p><b>把你的 <code>exercise.ts</code> 貼給我</b>，我會看 description 寫得夠不夠清楚。測試只能檢查你有沒有寫，不能檢查模型看不看得懂。有任何不懂的地方也直接問。</p>
+<p>主要來源：<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview">Tool use with Claude</a>，讀 How tool use works 那一節就好。</p>
+</main>
+<script src="../assets/trace.js"></script><script src="../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "需要工具": { steps: [
+    ["code", "第一次請求：送出問題、相關政策和工具說明書"],
+    ["model", "回傳 tool_use：呼叫 get_order，order_id 是 1042"],
+    ["code", "檢查參數、查資料庫，得到「已延遲 6 天」"],
+    ["code", "第二次請求：附上 tool_result，並且不再開放工具"],
+    ["model", "寫出回覆：「已延遲 6 天，可以全額退款」"]],
+    sum: "兩次請求，客人只看到最後一句。延遲和 token 都要算兩次。" },
+  "不需要工具": { steps: [
+    ["code", "第一次請求：送出「滿多少免運？」和運費政策"],
+    ["model", "判斷資料已足夠，直接回覆：「滿 1000 元免運」"]],
+    sum: "檢索已經給了答案，所以一次請求就結束。" }
+});
+quiz(document.getElementById("quiz"), ["模型", "程式"], [
+  { q: "決定這個問題需不需要查訂單。", a: 0, why: "模型根據問題和工具的 description 判斷，所以說明書寫得好不好，直接影響行為。" },
+  { q: "連到資料庫，讀出訂單狀態。", a: 1, why: "模型只產生呼叫要求，真正執行的是你的程式。權限控管也在這裡做。" },
+  { q: "把上一輪對話帶進下一輪。", a: 1, why: "API 不保存對話，由程式把整份歷史重新送出。" },
+  { q: "從客人的話裡抓出 1042，填進參數。", a: 0, why: "參數由模型產生，所以可能填錯，也可能憑空捏造。" },
+  { q: "確認這筆訂單真的屬於這位客人。", a: 1, why: "授權不能交給模型。main.ts 為了簡短沒有做這項檢查，正式環境一定要有。" },
+  { q: "限制最多只能用一輪工具。", a: 1, why: "第二次請求設定 tool_choice 為 none，模型就只能回答。" }
+]);
+</script></body></html>

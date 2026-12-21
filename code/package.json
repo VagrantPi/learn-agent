@@ -1,0 +1,20 @@
+{
+  "name": "learn-agent-code",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.2"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "node --test '*/main.test.ts'",
+    "test:solutions": "SOLUTION=1 node --test '*/exercise.test.ts'"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
+  }
+}
