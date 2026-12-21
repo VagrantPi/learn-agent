@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Agent 術語表</title><link rel="stylesheet" href="../assets/style.css"></head><body>
-<nav class="top"><a href="../lessons/0001-workflow-vs-agent.html">第 1 課</a><a href="../lessons/0002-augmented-llm.html">第 2 課</a><a href="../lessons/0003-prompt-chaining.html">第 3 課</a><a href="../lessons/0004-routing.html">第 4 課</a><a href="../lessons/0005-parallelization.html">第 5 課</a><a href="../lessons/0006-orchestrator-workers.html">第 6 課</a><a href="../lessons/0007-evaluator-optimizer.html">第 7 課</a><a href="https://www.anthropic.com/research/building-effective-agents">原文</a></nav>
+<nav class="top"><a href="../lessons/0001-workflow-vs-agent.html">第 1 課</a><a href="../lessons/0002-augmented-llm.html">第 2 課</a><a href="../lessons/0003-prompt-chaining.html">第 3 課</a><a href="../lessons/0004-routing.html">第 4 課</a><a href="../lessons/0005-parallelization.html">第 5 課</a><a href="../lessons/0006-orchestrator-workers.html">第 6 課</a><a href="../lessons/0007-evaluator-optimizer.html">第 7 課</a><a href="../lessons/0008-agent-loop.html">第 8 課</a><a href="https://www.anthropic.com/research/building-effective-agents">原文</a></nav>
 <main><h1>術語表</h1><p>課程一律使用這裡的說法，每課學到新詞再補上。定義依原文整理。</p>
 <dl>
 <dt>Agentic system</dt><dd>workflow 與 agent 的合稱。</dd>
@@ -28,6 +28,9 @@
 <dt>Evaluator-optimizer</dt><dd>由一個 LLM 產生內容、另一個評估並給意見，反覆修改的 workflow。</dd>
 <dt>Generator</dt><dd>負責產生並依意見修改內容的 LLM。</dd>
 <dt>Evaluator</dt><dd>負責依標準檢查內容並指出問題的 LLM。</dd>
+<dt>Agent 迴圈</dt><dd>反覆呼叫模型、執行它要求的工具並送回結果，直到符合停止條件的程式。</dd>
+<dt>護欄</dt><dd>由程式強制執行、模型無法跳過的限制，例如步數上限與真人核准。</dd>
+<dt>Idempotency</dt><dd>同一個動作重複要求多次，效果和執行一次相同。</dd>
 </dl>
 <h2>快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>
