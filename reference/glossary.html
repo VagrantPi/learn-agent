@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent 術語表</title><link rel="stylesheet" href="../assets/style.css"></head><body>
+<nav class="top"><a href="../lessons/0001-workflow-vs-agent.html">第 1 課</a><a href="https://www.anthropic.com/research/building-effective-agents">原文</a></nav>
+<main><h1>術語表</h1><p>課程一律使用這裡的說法，每課學到新詞再補上。定義依原文整理。</p>
+<dl>
+<dt>Agentic system</dt><dd>workflow 與 agent 的合稱。</dd>
+<dt>單次呼叫</dt><dd>只呼叫一次 LLM 就得到結果，可以搭配檢索與範例。不屬於 agentic system。</dd>
+<dt>Workflow</dt><dd>LLM 和工具依照預先寫好的程式路徑編排的系統。<br><small>避免說：固定流程的 agent</small></dd>
+<dt>Agent</dt><dd>由 LLM 動態決定流程與工具使用的系統。<br><small>避免說：任何有用到 LLM 的功能</small></dd>
+<dt>Routing</dt><dd>先分類輸入，再交給對應專門流程的 workflow。</dd>
+<dt>環境回饋（ground truth）</dt><dd>agent 每一步從環境取得的真實結果，例如工具回傳值或測試結果。</dd>
+<dt>停止條件</dt><dd>讓 agent 迴圈結束的規則，例如任務完成或達到步數上限。</dd>
+</dl>
+<h2>快速判斷</h2>
+<ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>
+</main></body></html>

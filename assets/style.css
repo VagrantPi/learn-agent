@@ -1,0 +1,46 @@
+/* 共用樣式。綠＝模型、紫＝程式碼，與原文圖解的顏色一致 */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#141512);--ink:light-dark(#20211d,#ecece4);--soft:light-dark(#5b5d54,#adafa3);
+--line:light-dark(#d9dad2,#3a3c35);--model:light-dark(#3f7a1d,#a3d67f);--model-bg:light-dark(#eef4ea,#22301b);
+--code:light-dark(#5a4fae,#bab2f7);--code-bg:light-dark(#f1f0fb,#28253f);--act:light-dark(#b8431f,#ff9d7a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.8 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+main,.top{max-width:760px;margin:auto;padding:0 20px}
+.top{display:flex;flex-wrap:wrap;gap:4px 20px;padding-top:20px;font-size:15px}
+main{padding-bottom:72px}
+h1{font-size:clamp(32px,6vw,46px);line-height:1.2;margin:36px 0 12px;text-wrap:balance}
+h2{font-size:25px;line-height:1.35;margin:56px 0 12px;text-wrap:balance}
+h3{font-size:18px;margin:24px 0 4px}
+p{margin:0 0 16px}.lead{font-size:20px;line-height:1.7}
+a{color:var(--act);text-underline-offset:3px}
+small,.soft,figcaption{color:var(--soft);font-size:14px}
+figure{margin:24px 0}img{display:block;max-width:100%;height:auto;background:#fff;border-radius:6px}
+figcaption{margin-top:6px}
+blockquote{margin:20px 0;padding:14px 18px;background:var(--model-bg);border-radius:6px}
+blockquote p{margin:0}
+.note{margin:20px 0;padding:14px 18px;border:1px dashed var(--line);border-radius:6px}
+.note>:last-child{margin-bottom:0}
+code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+pre{overflow-x:auto;padding:14px 16px;border:1px solid var(--line);border-radius:6px;line-height:1.65;margin:4px 0 16px}
+button{font:inherit;min-height:44px;padding:6px 18px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover:enabled{border-color:var(--ink)}button:disabled{cursor:default}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+textarea{width:100%;min-height:120px;padding:12px;font:inherit;font-size:16px;color:inherit;background:transparent;border:1px solid var(--line);border-radius:6px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--act)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+/* trace.js */
+.trace ol{list-style:none;margin:16px 0;padding:0;display:grid;gap:8px}
+.trace li{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:10px 14px;border-radius:6px;background:var(--code-bg)}
+.trace li b{color:var(--code)}.trace li.model{background:var(--model-bg)}.trace li.model b{color:var(--model)}
+/* quiz.js */
+.quiz>ol{padding:0;list-style:none}.quiz>ol>li{padding:20px 0;border-top:1px solid var(--line)}
+.quiz button.right{background:var(--model-bg);border-color:var(--model);color:var(--model);font-weight:600}
+.quiz button.wrong{border-color:var(--act);color:var(--act);text-decoration:line-through}
+.why{margin:12px 0 0}
+/* 長條 */
+.bars{display:grid;gap:8px;margin:16px 0}.bars div{display:grid;grid-template-columns:64px 1fr 48px;gap:12px;align-items:center}
+.bars i{height:18px;background:var(--model);border-radius:3px}
+dt{font-weight:700;font-size:19px;margin-top:28px}dd{margin:2px 0 0}
+@media(max-width:480px){.trace li{grid-template-columns:1fr;gap:0}}
+@media print{button,textarea,.top{display:none}body{font-size:12pt}h2,figure,li{break-inside:avoid}}
