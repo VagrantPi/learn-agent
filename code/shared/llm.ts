@@ -22,3 +22,12 @@ export function textOf(reply: Reply): string {
 export async function ask(llm: Llm, system: string, input: string): Promise<string> {
   return textOf(await llm({ system, messages: [{ role: "user", content: input }] }));
 }
+
+/** 要求模型照 JSON Schema 回覆。schema 管格式，內容合不合理仍由呼叫端檢查。 */
+export async function askJson(llm: Llm, system: string, input: string, schema: Record<string, unknown>): Promise<unknown> {
+  return JSON.parse(textOf(await llm({
+    system,
+    messages: [{ role: "user", content: input }],
+    output_config: { format: { type: "json_schema", schema } },
+  })));
+}
