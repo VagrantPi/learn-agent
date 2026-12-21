@@ -17,3 +17,8 @@ export function textOf(reply: Reply): string {
   if (reply.stop_reason !== "end_turn") throw new Error(`模型沒有正常結束：${reply.stop_reason}`);
   return reply.content.filter((b) => b.type === "text").map((b) => b.text).join("");
 }
+
+/** 單次問答：一段指示、一份輸入、一段文字輸出。每次呼叫互不相干，不共用歷史。 */
+export async function ask(llm: Llm, system: string, input: string): Promise<string> {
+  return textOf(await llm({ system, messages: [{ role: "user", content: input }] }));
+}

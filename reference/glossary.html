@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Agent 術語表</title><link rel="stylesheet" href="../assets/style.css"></head><body>
-<nav class="top"><a href="../lessons/0001-workflow-vs-agent.html">第 1 課</a><a href="../lessons/0002-augmented-llm.html">第 2 課</a><a href="https://www.anthropic.com/research/building-effective-agents">原文</a></nav>
+<nav class="top"><a href="../lessons/0001-workflow-vs-agent.html">第 1 課</a><a href="../lessons/0002-augmented-llm.html">第 2 課</a><a href="../lessons/0003-prompt-chaining.html">第 3 課</a><a href="https://www.anthropic.com/research/building-effective-agents">原文</a></nav>
 <main><h1>術語表</h1><p>課程一律使用這裡的說法，每課學到新詞再補上。定義依原文整理。</p>
 <dl>
 <dt>Agentic system</dt><dd>workflow 與 agent 的合稱。</dd>
@@ -15,6 +15,8 @@
 <dt>檢索</dt><dd>在模型回答前，找出相關資料放進輸入。</dd>
 <dt>工具</dt><dd>附有名稱、說明與參數格式的函式，由模型要求呼叫，由你的程式執行。<br><small>避免說：模型執行了某個函式</small></dd>
 <dt>記憶</dt><dd>由你的程式保存，並在之後的請求重新送給模型的內容。</dd>
+<dt>Prompt chaining</dt><dd>把任務拆成固定順序的多次呼叫，前一步的輸出是下一步輸入的 workflow。</dd>
+<dt>Gate</dt><dd>步驟之間的程式檢查，沒通過就重試或停止。</dd>
 </dl>
 <h2>快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>
