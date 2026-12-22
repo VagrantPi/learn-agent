@@ -4,7 +4,7 @@
 
 ## 怎麼上課
 
-1. 下載這個 repo，用瀏覽器打開 `lessons/0001-workflow-vs-agent.html`
+1. 下載這個 repo，用瀏覽器打開 `index.html`，左側目錄可以切換到任何一課
 2. 安裝程式（需要 Node.js 24.2 以上）：`cd code && npm install`
 3. 做練習，以第 2 課為例：改 `code/02-augmented-llm/exercise.ts`，然後在 `code/` 執行 `node --test 02-augmented-llm/exercise.test.ts`
 

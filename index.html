@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>從零學會 Building Effective Agents</title><link rel="stylesheet" href="assets/style.css"></head><body>
+<main>
+<h1>從零學會 Building Effective Agents</h1>
+<p class="lead">以 Anthropic 的〈<a href="https://www.anthropic.com/research/building-effective-agents">Building effective agents</a>〉為主線，從判斷何時不需要 agent 開始，一路做到能上線的客服 agent。</p>
+<p>每課約 15 到 30 分鐘，包含互動比較、測驗與程式練習。一天一課，隔天再上下一課，會記得比較牢。</p>
+<h2>課程</h2>
+<ul class="cards">
+<li><a href="lessons/0001-workflow-vs-agent.html"><b>1. 下一步由誰決定？</b><span>workflow 與 agent 的差別，以及何時不該用 agent</span></a></li>
+<li><a href="lessons/0002-augmented-llm.html"><b>2. 模型只會提出要求，動手的是你的程式</b><span>檢索、工具與記憶，一次工具呼叫的完整往返</span></a></li>
+<li><a href="lessons/0003-prompt-chaining.html"><b>3. 把一件難事拆成幾件簡單的事</b><span>Prompt chaining，以及步驟之間的 gate</span></a></li>
+<li><a href="lessons/0004-routing.html"><b>4. 先分類，再交給專門的流程</b><span>Routing、structured outputs，以及量測準確率</span></a></li>
+<li><a href="lessons/0005-parallelization.html"><b>5. 同時做，為了更快或更有把握</b><span>分工與投票、併發上限、部分失敗</span></a></li>
+<li><a href="lessons/0006-orchestrator-workers.html"><b>6. 要做哪些事，由模型看過才決定</b><span>Orchestrator-workers 與計畫檢查</span></a></li>
+<li><a href="lessons/0007-evaluator-optimizer.html"><b>7. 一個寫，一個挑毛病，改到合格為止</b><span>Evaluator-optimizer、停止條件、評估者校準</span></a></li>
+<li><a href="lessons/0008-agent-loop.html"><b>8. 把方向盤交給模型，煞車留在自己手上</b><span>手寫 agent 迴圈、真人核准、idempotency</span></a></li>
+<li><a href="lessons/0009-tool-design.html"><b>9. 讓模型很難用錯你的工具</b><span>工具說明、防呆與錯誤訊息</span></a></li>
+<li><a href="lessons/0010-support-agent.html"><b>10. 能展示的 demo，和敢上線的產品</b><span>整合成客服 agent，加上 evals、成本與觀測</span></a></li>
+</ul>
+<h2>複習</h2>
+<p><a href="reference/patterns.html">Pattern 速查表</a>：要選架構時看這張。<a href="reference/glossary.html">術語表</a>：課程用語的定義。</p>
+<h2>程式練習</h2>
+<p>需要 Node.js 24.2 以上。在 <code>code/</code> 執行一次 <code>npm install</code>，之後每課的練習都用假模型測試，不需要 API key，也不花錢。</p>
+<p class="soft">圖片出自原文，版權屬 Anthropic，僅供學習引用。</p>
+</main>
+<script src="assets/nav.js"></script>
+</body></html>
