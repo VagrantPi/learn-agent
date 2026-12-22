@@ -10,7 +10,7 @@
 <h2>每一課都用在哪裡</h2>
 <p>主程式在 <code>code/10-support-agent/main.ts</code>。切換看看三種訊息怎麼處理。</p>
 <div class="trace" id="trace"></div>
-<p>只有退款爭議才交給 agent。一般問題用一次檢索加一次呼叫就夠，看不懂的直接轉真人。這就是原文說的：<b>只有在確實改善結果時，才增加複雜度</b>。</p>
+<p>只有退款爭議才交給 agent。一般問題分類後，用一次檢索加一次回答就夠，看不懂的直接轉真人。這就是原文說的：<b>只有在確實改善結果時，才增加複雜度</b>。</p>
 
 <h2>Evals：看結果，不看它怎麼說</h2>
 <p>Agent 回覆「已為您退款」，不代表真的退了。Anthropic 的 <a href="https://www.anthropic.com/research/demystifying-evals-for-ai-agents">evals 指南</a>把兩者分開：<b>transcript</b> 是過程紀錄，<b>outcome</b> 是環境最後的狀態。</p>

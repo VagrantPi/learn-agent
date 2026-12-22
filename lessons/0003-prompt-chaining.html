@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>第 3 課：prompt chaining</title><link rel="stylesheet" href="../assets/style.css"></head><body>
-<nav class="top"><a href="0002-augmented-llm.html">上一課</a><span>第 3 課</span><a href="../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#building-blocks-workflows-and-agents">原文</a></nav>
+<nav class="top"><a href="0002-augmented-llm.html">上一課</a><span>第 3 課</span><a href="../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining">原文</a></nav>
 <main>
 <h1>把一件難事拆成幾件簡單的事</h1>
 <p class="lead">Prompt chaining 讓每次呼叫只做一小步，並在步驟之間用程式把關。學完後，你能替一條 chain 寫出 gate，不讓錯誤流到下一步。</p>
 <figure><img src="../assets/img/prompt-chaining.png" width="2401" height="1000" alt="Prompt chaining：輸入經過第一個 LLM 呼叫，通過 gate 後依序進入第二、第三個呼叫；沒通過就離開">
-<figcaption>中間的 Gate 是程式檢查，沒過就離開。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#building-blocks-workflows-and-agents">Building effective agents</a></figcaption></figure>
+<figcaption>中間的 Gate 是程式檢查，沒過就離開。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining">Building effective agents</a></figcaption></figure>
 <blockquote><p>原文：適合能<b>輕易且乾淨地拆成固定子任務</b>的工作。主要目的是<b>用延遲換取準確度</b>，讓每次呼叫都是更簡單的任務。</p></blockquote>
 
 <h2>壞掉的時候，才看得出 gate 的價值</h2>
@@ -36,7 +36,7 @@ const en = await ask(llm, TRANSLATE, zh);       // 步驟 3，只看得到公告
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：不讓翻譯弄丟數字</h2>
-<p>「補償 100 元」翻成英文時變成 “a coupon”，客服就要處理客訴。替翻譯步驟加上 gate。</p>
+<p>「補償 100 元」翻成英文時變成「a coupon」，客服就要處理客訴。替翻譯步驟加上 gate。</p>
 <ol><li>打開 <code>code/03-prompt-chaining/exercise.ts</code>，完成 <code>missingNumbers</code> 和 <code>translate</code>。</li>
 <li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 03-prompt-chaining/exercise.test.ts</pre></li></ol>
 <p class="soft">還沒安裝過？先在 <code>code/</code> 執行 <code>npm install</code>。</p>
@@ -47,7 +47,7 @@ const en = await ask(llm, TRANSLATE, zh);       // 步驟 3，只看得到公告
 
 <h2>接下來</h2>
 <p><b>把你的 <code>exercise.ts</code> 貼給我</b>，或告訴我一個你工作上的多步驟任務，我陪你找出 gate 該放在哪裡。</p>
-<p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#building-blocks-workflows-and-agents">Workflow: Prompt chaining</a> 一節，再對照 Anthropic 的<a href="https://platform.claude.com/cookbook/patterns-agents-basic-workflows">範例實作</a>。</p>
+<p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining">Workflow: Prompt chaining</a> 一節，再對照 Anthropic 的<a href="https://platform.claude.com/cookbook/patterns-agents-basic-workflows">範例實作</a>。</p>
 <p>下一課：<a href="0004-routing.html">先分類，再交給專門的流程</a>。</p>
 </main>
 <script src="../assets/trace.js"></script><script src="../assets/quiz.js"></script>

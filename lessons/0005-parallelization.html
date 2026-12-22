@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>第 5 課：parallelization</title><link rel="stylesheet" href="../assets/style.css"></head><body>
-<nav class="top"><a href="0004-routing.html">上一課</a><span>第 5 課</span><a href="../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#building-blocks-workflows-and-agents">原文</a></nav>
+<nav class="top"><a href="0004-routing.html">上一課</a><span>第 5 課</span><a href="../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-parallelization">原文</a></nav>
 <main>
 <h1>同時做，為了更快或更有把握</h1>
 <p class="lead">Parallelization 同時送出多個呼叫，再由程式合併結果。學完後，你能分辨 sectioning 和 voting，並處理併發上限與部分失敗。</p>
 <figure><img src="../assets/img/parallelization.png" width="2401" height="1000" alt="Parallelization：輸入同時送到三個 LLM 呼叫，結果由 aggregator 合併後輸出">
-<figcaption>Aggregator 是你的程式，負責合併。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#building-blocks-workflows-and-agents">Building effective agents</a></figcaption></figure>
+<figcaption>Aggregator 是你的程式，負責合併。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-parallelization">Building effective agents</a></figcaption></figure>
 <blockquote><p>原文的兩種做法：<br><b>Sectioning（分工）</b>：把任務拆成互相獨立的子任務，同時執行。<br><b>Voting（投票）</b>：同一個任務執行多次，取得不同的結果。</p></blockquote>
 
 <h2>兩種平行，合併方式不同</h2>
@@ -37,7 +37,7 @@ return blocked ? "這則訊息無法處理，已為您轉接專人。" : reply;<
 <p>客服草稿有 10 條規則要檢查。全部同時送出，容易碰到 <a href="https://platform.claude.com/docs/en/api/rate-limits">rate limit</a>；其中一條失敗，也不能默默當成沒問題。</p>
 <ol><li>打開 <code>code/05-parallelization/exercise.ts</code>，完成 <code>mapLimit</code> 和 <code>reviewDraft</code>。</li>
 <li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 05-parallelization/exercise.test.ts</pre></li></ol>
-<p>這是前五課最像後端面試的一題。先想清楚：同時有 3 個 worker 搶工作時，為什麼不會拿到同一個項目？</p>
+<p>這是前五課最像後端面試的一題。先想清楚：同時有 3 個併發任務搶工作時，為什麼不會拿到同一個項目？</p>
 
 <h2>回想前幾課</h2>
 <p>1. 第 3 課的「擬大綱、寫公告、翻譯」能改成平行嗎？<br>2. 第 4 課有些信同時包含退款和技術問題，現在你會怎麼處理？</p>
@@ -45,7 +45,7 @@ return blocked ? "這則訊息無法處理，已為您轉接專人。" : reply;<
 
 <h2>接下來</h2>
 <p><b>把你的 <code>mapLimit</code> 貼給我</b>，我會問你幾個面試官會追問的情況，例如其中一個 <code>fn</code> 拋出錯誤時，其他工作會怎樣。</p>
-<p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#building-blocks-workflows-and-agents">Workflow: Parallelization</a> 一節。</p>
+<p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#workflow-parallelization">Workflow: Parallelization</a> 一節。</p>
 <p>下一課：<a href="0006-orchestrator-workers.html">要做哪些事，由模型看過才決定</a>。</p>
 </main>
 <script src="../assets/trace.js"></script><script src="../assets/quiz.js"></script>

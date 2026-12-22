@@ -5,7 +5,7 @@
 <main><h1>Pattern 速查表</h1>
 <p>從上往下選，第一個夠用的就停。每往下一步，都要能說出它改善了什麼。</p>
 <dl>
-<dt><a href="../lessons/0002-augmented-llm.html">單次呼叫，加上檢索與工具</a></dt><dd>用在：一個輸入、一個輸出。<br>小心：工具失敗也要回覆模型。</dd>
+<dt><a href="../lessons/0002-augmented-llm.html">單次呼叫，加上檢索與範例</a></dt><dd>用在：一個輸入、一個輸出。<br>小心：工具失敗也要把錯誤回傳給模型。</dd>
 <dt><a href="../lessons/0003-prompt-chaining.html">Prompt chaining</a></dt><dd>用在：能拆成固定順序的步驟。<br>小心：前面漏掉的，後面看不出來，所以要加 gate。</dd>
 <dt><a href="../lessons/0004-routing.html">Routing</a></dt><dd>用在：類別明確，分開處理比較好，而且分得準。<br>小心：留一條「不確定」的路，並量測準確率。</dd>
 <dt><a href="../lessons/0005-parallelization.html">Parallelization</a></dt><dd>用在：子任務互相獨立，或需要多次判斷。<br>小心：省時間，不省錢；要有併發上限。</dd>

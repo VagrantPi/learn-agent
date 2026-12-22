@@ -13,7 +13,7 @@
 
 <h2>原文怎麼劃這條線</h2>
 <blockquote><p><b>Workflow</b>：LLM 和工具依照<b>預先寫好的程式路徑</b>編排。<br><b>Agent</b>：由 LLM <b>動態主導</b>自己的流程與工具使用，掌控如何完成任務。</p></blockquote>
-<p>原文把兩者合稱 agentic system。<a href="https://www.anthropic.com/research/building-effective-agents#what-are-agents">（What are agents?）</a>寫成程式，差別在控制流程放在哪裡：</p>
+<p>原文把兩者合稱 agentic system<a href="https://www.anthropic.com/research/building-effective-agents#what-are-agents">（What are agents?）</a>。寫成程式，差別在控制流程放在哪裡：</p>
 <h3>Workflow：路徑寫在你的程式裡</h3>
 <pre>const type = await classify(message)      // 模型只回傳類別
 if (type === "refund") return refundFlow(message)
@@ -27,12 +27,12 @@ return generalFlow(message)               // 有哪些路，你早就知道</pre
 throw new Error("超過步數上限")</pre>
 <p class="soft">兩段都是示意用的虛擬碼，真正的 API 從第 2 課開始寫。</p>
 <figure><img src="../assets/img/autonomous-agent.png" width="2401" height="1000" alt="Agent 流程圖：人與 LLM 雙向溝通，LLM 對環境採取行動，環境傳回回饋，如此循環，直到停止">
-<figcaption>Agent 的迴圈：行動、取得環境回饋、再決定。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#building-blocks-workflows-and-agents">Building effective agents</a></figcaption></figure>
+<figcaption>Agent 的迴圈：行動、取得環境回饋、再決定。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#agents">Building effective agents</a></figcaption></figure>
 
 <h2>最容易判斷錯的地方</h2>
 <p>「有模型在做選擇」不等於 agent。下圖的 router 由 LLM 選路，但三條路都是事先寫好的，所以仍是 workflow。</p>
 <figure><img src="../assets/img/routing.png" width="2401" height="1000" alt="Routing 流程圖：輸入進入 LLM router，再走向三個 LLM 呼叫的其中一個，最後輸出">
-<figcaption>Routing 是 workflow。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#building-blocks-workflows-and-agents">Building effective agents</a></figcaption></figure>
+<figcaption>Routing 是 workflow。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-routing">Building effective agents</a></figcaption></figure>
 <div class="note"><p><b>補充：實用的檢查法。</b>執行之前，你能不能畫出所有可能的路徑？畫得出來是 workflow；步數和順序要跑了才知道，就是 agent。真實系統常混用兩者，邊界不一定乾淨。</p></div>
 
 <h2>從最簡單的開始，有證據才往上加</h2>
@@ -42,7 +42,7 @@ throw new Error("超過步數上限")</pre>
 <li><b>Workflow</b>。任務定義清楚，要可預測、結果一致。</li>
 <li><b>Agent</b>。步數難以預測、路徑無法寫死，而且你對模型的判斷有一定信任。</li>
 </ol>
-<p>往上走通常是用延遲和成本換任務表現。Agent 還多一個風險：錯誤會累積。<a href="https://www.anthropic.com/research/building-effective-agents#when-and-when-not-to-use-agents">（When and when not to use agents）</a></p>
+<p>往上走通常是用延遲和成本換任務表現<a href="https://www.anthropic.com/research/building-effective-agents#when-and-when-not-to-use-agents">（When (and when not) to use agents）</a>。Agent 還多一個風險：錯誤會累積<a href="https://www.anthropic.com/research/building-effective-agents#agents">（Agents）</a>。</p>
 <div class="note"><p><b>補充：錯誤累積有多快？</b>假設每步成功率 95%、各步獨立、錯了無法補救，全部做對的機率是：</p>
 <div class="bars"><div><span>5 步</span><span><i style="display:block;width:77%"></i></span><b>77%</b></div><div><span>10 步</span><span><i style="display:block;width:60%"></i></span><b>60%</b></div><div><span>20 步</span><span><i style="display:block;width:36%"></i></span><b>36%</b></div></div>
 <p>這是簡化模型。真實的 agent 能從環境回饋發現錯誤並修正，所以測試結果這類可驗證的回饋特別有價值。</p></div>

@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>第 6 課：orchestrator-workers</title><link rel="stylesheet" href="../assets/style.css"></head><body>
-<nav class="top"><a href="0005-parallelization.html">上一課</a><span>第 6 課</span><a href="../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#building-blocks-workflows-and-agents">原文</a></nav>
+<nav class="top"><a href="0005-parallelization.html">上一課</a><span>第 6 課</span><a href="../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-orchestrator-workers">原文</a></nav>
 <main>
 <h1>要做哪些事，由模型看過才決定</h1>
 <p class="lead">上一課的分工寫死在程式裡。這課由 orchestrator 依輸入拆出任務，交給 workers，再合併結果。學完後，你能判斷何時需要動態分工，並檢查模型寫的計畫。</p>
 <figure><img src="../assets/img/orchestrator-workers.png" width="2401" height="1000" alt="Orchestrator-workers：輸入進入 orchestrator，以虛線分派給三個 LLM 呼叫，再由 synthesizer 彙整後輸出">
-<figcaption>要開哪些 LLM Call，由 Orchestrator 決定。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#building-blocks-workflows-and-agents">Building effective agents</a></figcaption></figure>
+<figcaption>要開哪些 LLM Call，由 Orchestrator 決定。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-orchestrator-workers">Building effective agents</a></figcaption></figure>
 <blockquote><p>原文：它的形狀和 parallelization 相似，關鍵差別是<b>彈性</b>。子任務<b>不是事先定義</b>，而是由 orchestrator 依照輸入決定。</p></blockquote>
 
 <h2>同一個變更流程，任務數量每次不同</h2>
@@ -20,6 +20,7 @@ if (tasks.length === 0) return { drafts: {}, summary: "沒有需要修改的文�
 
 const texts = await mapLimit(tasks, 3, (task) =&gt;            // 第 5 課的 mapLimit
   rewrite(llm, task, articles[task.article]));
+const drafts = Object.fromEntries(tasks.map((t, i) =&gt; [t.article, texts[i]]));
 
 const summary = await ask(llm, "……說明改了哪些文章……",      // 彙整給審核者
   JSON.stringify({ change, drafts }));</pre>
@@ -47,7 +48,7 @@ if (tasks.length &gt; MAX_TASKS) throw new Error(`任務過多：${tasks.length}
 
 <h2>接下來</h2>
 <p><b>說說看：你會把哪些檢查交給程式，哪些留給審核的人？</b>用「更新 200 篇說明文章」當例子，寫 3 點貼給我。</p>
-<p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#building-blocks-workflows-and-agents">Workflow: Orchestrator-workers</a> 一節。</p>
+<p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#workflow-orchestrator-workers">Workflow: Orchestrator-workers</a> 一節。</p>
 <p>下一課：<a href="0007-evaluator-optimizer.html">一個寫，一個挑毛病，改到合格為止</a>。</p>
 </main>
 <script src="../assets/trace.js"></script><script src="../assets/quiz.js"></script>

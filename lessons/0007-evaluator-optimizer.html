@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>第 7 課：evaluator-optimizer</title><link rel="stylesheet" href="../assets/style.css"></head><body>
-<nav class="top"><a href="0006-orchestrator-workers.html">上一課</a><span>第 7 課</span><a href="../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#building-blocks-workflows-and-agents">原文</a></nav>
+<nav class="top"><a href="0006-orchestrator-workers.html">上一課</a><span>第 7 課</span><a href="../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-evaluator-optimizer">原文</a></nav>
 <main>
 <h1>一個寫，一個挑毛病，改到合格為止</h1>
-<p class="lead">有些標準程式檢查不了，例如回信有沒有誠意。這課用另一次 LLM 呼叫來評估，再把意見交回去修改。學完後，你能設計評估標準、決定何時停止，並檢查評估者可不可信。</p>
+<p class="lead">有些標準程式檢查不了，例如回信有沒有誠意。這課用另一次 LLM 呼叫來評估，再把意見交回去修改。學完後，你能設計評估標準、決定何時停止，並檢查 evaluator 可不可信。</p>
 <figure><img src="../assets/img/evaluator-optimizer.png" width="2401" height="1000" alt="Evaluator-optimizer：generator 把成果交給 evaluator，通過就輸出，不通過就附上意見退回">
-<figcaption>退回時要附上意見（Rejected + Feedback）。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#building-blocks-workflows-and-agents">Building effective agents</a></figcaption></figure>
+<figcaption>退回時要附上意見（Rejected + Feedback）。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-evaluator-optimizer">Building effective agents</a></figcaption></figure>
 <blockquote><p>原文：評估標準<b>清楚</b>，而且反覆修改能帶來<b>可衡量的改善</b>時，特別有效。兩個適合的跡象：<br>1. 人說出意見後，LLM 的成果確實會變好。<br>2. LLM 自己也能給出這種意見。</p></blockquote>
 
 <h2>看兩輪修改怎麼收斂，或不收斂</h2>
@@ -49,7 +49,7 @@ return { ...best, passed: false, rounds: maxRounds };            // 沒通過，
 
 <h2>接下來</h2>
 <p><b>替你熟悉的一種內容寫 3 條評估標準，貼給我。</b>例如 PR 描述、產品文案或週報。我會扮演 generator，看這些標準夠不夠具體，讓我知道要改哪裡。</p>
-<p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#building-blocks-workflows-and-agents">Workflow: Evaluator-optimizer</a> 一節。</p>
+<p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#workflow-evaluator-optimizer">Workflow: Evaluator-optimizer</a> 一節。</p>
 <p>下一課：<a href="0008-agent-loop.html">把方向盤交給模型，煞車留在自己手上</a>。</p>
 </main>
 <script src="../assets/trace.js"></script><script src="../assets/quiz.js"></script>
@@ -68,11 +68,11 @@ trace(document.getElementById("trace"), {
     ["code", "取問題最少的第 2 輪，標示未通過，交給真人"]],
     sum: "沒有上限的話，這個迴圈可能一直改下去。輸出時要說明還剩什麼問題，不能假裝已經通過。" }
 });
-quiz(document.getElementById("quiz"), ["值得", "不值"], [
+quiz(document.getElementById("quiz"), ["值得", "不值得"], [
   { q: "文學翻譯：初稿常漏掉語感，審稿的意見能明顯改善。", a: 0, why: "原文的例子。標準說得出來，改了也確實變好。" },
   { q: "檢查使用者輸入的 email 格式對不對。", a: 1, why: "這是明確規則，用程式檢查就好，不需要模型，更不需要迴圈。" },
   { q: "即時聊天機器人，客人希望一秒內得到回覆。", a: 1, why: "每輪至少兩次呼叫，延遲無法接受。改用單次呼叫，把標準寫進 prompt。" },
-  { q: "搜尋資料寫報告，由評估者判斷資料夠不夠，要不要再查。", a: 0, why: "原文的另一個例子：複雜的搜尋常要好幾輪，由 evaluator 決定是否繼續。" },
+  { q: "搜尋資料寫報告，由 evaluator 判斷資料夠不夠，要不要再查。", a: 0, why: "原文的另一個例子：複雜的搜尋常要好幾輪，由 evaluator 決定是否繼續。" },
   { q: "主管說文案「再有感一點」，但沒有人說得出標準。", a: 1, why: "沒有清楚的標準，evaluator 只能給出模糊的意見。先和主管把標準談出來。" },
   { q: "客訴回信有四條明確準則，依意見修改後，合格率明顯提高。", a: 0, why: "標準清楚，改善也量得到，兩個條件都符合。" }
 ]);

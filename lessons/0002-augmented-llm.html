@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>第 2 課：augmented LLM</title><link rel="stylesheet" href="../assets/style.css"></head><body>
-<nav class="top"><a href="0001-workflow-vs-agent.html">上一課</a><span>第 2 課</span><a href="../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#building-blocks-workflows-and-agents">原文</a></nav>
+<nav class="top"><a href="0001-workflow-vs-agent.html">上一課</a><span>第 2 課</span><a href="../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#building-block-the-augmented-llm">原文</a></nav>
 <main>
 <h1>模型只會提出要求，動手的是你的程式</h1>
 <p class="lead">第 1 課的客服查不到訂單。這課替它加上檢索、工具與記憶。學完後，你能自己寫出一個工具，並說清楚一次工具呼叫的完整往返。</p>
 <figure><img src="../assets/img/augmented-llm.png" width="2401" height="1000" alt="Augmented LLM：輸入進入 LLM，產生輸出；LLM 另外連到檢索、工具與記憶">
-<figcaption>Augmented LLM，之後每個 pattern 的基本單位。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#building-blocks-workflows-and-agents">Building effective agents</a></figcaption></figure>
+<figcaption>Augmented LLM，之後每個 pattern 的基本單位。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#building-block-the-augmented-llm">Building effective agents</a></figcaption></figure>
 <blockquote><p>原文建議把重點放在兩件事：依你的使用情境<b>量身調整</b>這些能力，並提供模型<b>容易使用、文件清楚的介面</b>。</p></blockquote>
 
 <h2>一次工具呼叫，其實是兩次請求</h2>
