@@ -3,99 +3,376 @@
 <title>M0-10：客服 agent 作品</title><link rel="stylesheet" href="../../assets/style.css">
 <link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
-<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#appendix-1-agents-in-practice">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#appendix-1-agents-in-practice">原文（選讀）</a></nav>
 <main>
 <h1>能展示的 demo，和敢上線的產品</h1>
-<p class="lead">這課把前九課組成一個客服 agent，再補上讓它敢上線的部分：evals、成本、延遲、重試與觀測。學完後，你有一個能展示的作品，也能用數字說明它好不好。</p>
-<blockquote><p>原文認為客服很適合 agent，原因包括：對話自然需要<b>查詢外部資料與執行動作</b>，而且<b>有沒有解決</b>可以清楚衡量。</p></blockquote>
+<p class="lead">這課把前面學過的組成一個客服 agent，再補上兩個讓它敢上線的東西：看得到它做了什麼（<code>observe.ts</code>），以及知道它做得好不好（<code>eval.ts</code>）。學完後，你有一個能展示的作品，也能用數字說明它有沒有變好。</p>
+<p>先備知識：<a href="08-agent-loop.html">M0-08</a> 與 <a href="09-tool-design.html">M0-09</a>。其他課用到的地方，下面有回顧表。內容較多，建議分兩次讀：先讀到「觀測」，隔天再讀「評估」和練習。</p>
 
-<h2>每一課都用在哪裡</h2>
-<p>主程式在 <code>code/00-foundations/10-support-agent/main.ts</code>。切換看看三種訊息怎麼處理。</p>
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Observability（可觀測性）</dt><dd>能從外面的紀錄，看出系統裡面發生什麼事的程度。像你平常用的 log、metrics 和 tracing。</dd>
+<dt>Trace／Span</dt><dd>Trace 是處理一則訊息的完整過程，span 是其中一步，例如一次模型呼叫。和分散式追蹤的意思相同：一個 request 是 trace，每次呼叫下游是 span。</dd>
+<dt>Structured logging（結構化日誌）</dt><dd>把紀錄寫成有固定欄位的資料，而不是一句話。像用 JSON log 取代 <code>console.log("ok")</code>，之後才能查詢和統計。</dd>
+<dt>Eval（evaluation，評估）</dt><dd>給 AI 系統一批固定的題目，再依規則評分。像測試套件。不像的地方：同一題每次結果可能不同，所以看的是通過的比例。</dd>
+<dt>Dataset／Test case（案例集／案例）</dt><dd>一批固定的題目，每題有輸入和判斷標準。像測試的 fixture。</dd>
+<dt>Grader（評分器）</dt><dd>判斷一次結果合不合格的函式。像測試裡的 assertion，但也可以由另一個模型擔任。</dd>
+<dt>Pass rate（通過率）</dt><dd>跑很多次，通過的比例。</dd>
+<dt>Regression（退步）</dt><dd>改了之後，原本會的變得不會了。和軟體的 regression 相同。</dd>
+<dt>Graceful degradation（優雅降級）</dt><dd>部分功能壞掉時，仍提供有用但較少的服務。像推薦系統掛掉時，改顯示熱門商品。這裡是轉交真人。</dd>
+<dt>p95（第 95 百分位數）</dt><dd>95% 的請求都在這個時間內完成。和你看 API 延遲用的是同一個指標。</dd>
+</dl>
+
+<h2>問題：demo 跑成功了，然後呢？</h2>
+<p>你展示了一次：客人說耳機沒收到，agent 查了訂單、查了物流、退了款，大家都很滿意。主管接著問了三個問題：</p>
+<ol>
+<li>昨天有客人說「它說退了，但我沒收到錢」，當時發生了什麼事？</li>
+<li>你昨天改了 prompt，有沒有弄壞別的？</li>
+<li>處理一位客人要花多少錢、等多久？</li>
+</ol>
+<p>展示成功一次，一題都回答不了。第一題需要<b>觀測</b>，第二題需要<b>評估</b>，第三題兩個都要。</p>
+
+<h2>整個系統怎麼接起來</h2>
+<figure><img src="../../assets/img/support-agent-flow.svg" width="1000" height="560" alt="客人訊息先經過 router 分類。一般問題用檢索加一次回答；退款進入最多 8 步的 agent 迴圈，退款動作經過真人核准與程式檢查；其他情況、步數用完或程式出錯都轉交真人。observe.ts 記下每次模型呼叫，eval.ts 用固定案例跑同一個 handle()">
+<figcaption>虛線框裡是處理一則訊息的 <code>handle()</code>。觀測從裡面記錄，評估從外面檢查。</figcaption></figure>
+<p>三種訊息，走三條不同的路：</p>
 <div class="trace" id="trace"></div>
-<p>只有退款爭議才交給 agent。一般問題分類後，用一次檢索加一次回答就夠，看不懂的直接轉真人。這就是原文說的：<b>只有在確實改善結果時，才增加複雜度</b>。</p>
+<p>只有退款爭議才用到 agent。一般問題兩次呼叫就結束，看不懂的不再花錢，直接轉真人。這就是原文反覆強調的：<b>只有在確實改善結果時，才增加複雜度</b>。</p>
+<h3>學過的都用在哪裡</h3>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="前幾課在系統中的位置"><table style="min-width:600px"><thead><tr><th style="width:190px">學過的</th><th>在這個系統裡</th></tr></thead><tbody>
+<tr><td><a href="02-augmented-llm.html">M0-02</a> 檢索</td><td><code>retrieve(message)</code> 找出相關政策，放進訊息</td></tr>
+<tr><td><a href="03-prompt-chaining.html">M0-03</a> gate</td><td>退款前的三項程式檢查</td></tr>
+<tr><td><a href="04-routing.html">M0-04</a> routing</td><td><code>classify()</code> 決定走哪條路，分不清就轉真人</td></tr>
+<tr><td><a href="05-parallelization.html">M0-05</a> 併發上限</td><td><code>mapLimit</code> 讓評估同時跑 3 個，避免 429</td></tr>
+<tr><td><a href="07-evaluator-optimizer.html">M0-07</a> 停止條件、和真人對答案</td><td>最多 8 步；由模型評分時，也要先驗證評分的模型</td></tr>
+<tr><td><a href="08-agent-loop.html">M0-08</a> agent 迴圈、核准</td><td><code>runAgent()</code> 直接拿來用</td></tr>
+<tr><td><a href="09-tool-design.html">M0-09</a> 工具設計</td><td>客人是誰由登入狀態決定，錯誤訊息會說下一步</td></tr>
+</tbody></table></div>
 
-<h2>Evals：看結果，不看它怎麼說</h2>
-<p>Agent 回覆「已為您退款」，不代表真的退了。Anthropic 的 <a href="https://www.anthropic.com/research/demystifying-evals-for-ai-agents">evals 指南</a>把兩者分開：<b>transcript</b> 是過程紀錄，<b>outcome</b> 是環境最後的狀態。</p>
-<pre data-lang="ts">{
-  id: "運送中不可退款",
-  message: "訂單 1050 還沒到，幫我退款",
-  grade: refunded(),            // 檢查退款紀錄，必須是空的
+<p>重試也不用自己寫。SDK 預設會對連線錯誤、429 和 5xx 重試兩次。你要處理的是<b>重試之後還是失敗</b>：這裡一律轉交真人，這就是優雅降級。</p>
+<h3>什麼時候不要這樣做</h3>
+<p>客服適合用 agent，是因為要查外部資料、要執行動作，而且問題有沒有解決很清楚。如果你的客服九成都在問營業時間和運費，做到 router 加一次回答就夠了，不需要 agent。先看真實的訊息分布，再決定要做到哪一條路。</p>
+
+<h2>觀測：沒有紀錄，就沒辦法除錯</h2>
+<p>一般的 Web API，記下路徑、狀態碼和耗時，大多數問題就找得到。LLM 應用不一樣：<b>請求可以完全成功，答案卻是錯的</b>。</p>
+<pre data-lang="text">傳統 API：  POST /refund  500  320ms          ← 看到 500 就知道出事
+LLM 應用：  POST /chat    200  8200ms         ← 200，但它對客人說了「已退款」，其實沒退</pre>
+<p>而且同一則訊息再送一次，可能走不同的路，錯誤不會重現。當時沒記下來，就永遠不知道原因。</p>
+<h3>observe.ts 做了什麼</h3>
+<p>整個檔案只有一個函式，把 <code>llm</code> 包起來，每次呼叫都多記一筆：</p>
+<pre data-lang="ts">export function observed(llm: Llm, log: (entry: CallLog) =&gt; void): Llm {   // 1
+  return async (request) =&gt; {
+    const start = performance.now();
+    const ms = () =&gt; Math.round(performance.now() - start);
+    try {
+      const reply = await llm(request);
+      log({ ms: ms(), stopReason: String(reply.stop_reason), usage: reply.usage }); // 2
+      return reply;
+    } catch (error) {
+      log({ ms: ms(), stopReason: `error: ${error instanceof Error ? error.name : "unknown"}` }); // 3
+      throw error;                                                         // 4
+    }
+  };
 }</pre>
-<p>這份指南還有四個可以直接採用的建議：</p>
-<ul><li><b>先從 20 到 50 個案例開始</b>，取自真實的失敗，不必等到湊滿幾百個。</li>
-<li><b>正反案例都要有。</b>只測「該退款」的案例，一律退款的 agent 也能拿滿分。</li>
-<li><b>每次都從乾淨的狀態開始</b>，前一次的退款紀錄不能留到下一次。</li>
-<li><b>評結果，不評路徑。</b>Agent 常會找到你沒想到、但一樣正確的做法。</li></ul>
+<ol>
+<li>收進一個 <code>Llm</code>，回傳另一個 <code>Llm</code>，和 middleware 一樣。Router、回答和 agent 都只認得這個型別，所以<b>包一次，全部都有紀錄</b>，不用改任何一課的程式。</li>
+<li>成功時記下耗時、結束原因和 token 用量。</li>
+<li>失敗也要記，而且失敗的往往更重要。這裡只記錯誤的類型名稱。</li>
+<li>記完要再丟出去。觀測只負責看，不能偷偷改變行為。</li>
+</ol>
+<p>一次成功的退款，會留下五筆。以下是假模型實際跑出來的，所以耗時是 0，也沒有用量：</p>
+<pre data-lang="json">[
+  { "ms": 0, "stopReason": "end_turn" },
+  { "ms": 0, "stopReason": "tool_use" },
+  { "ms": 0, "stopReason": "tool_use" },
+  { "ms": 0, "stopReason": "tool_use" },
+  { "ms": 0, "stopReason": "end_turn" }
+]</pre>
+<p>看得出第一筆是分類，接著要求三次工具，最後回答。換成真的模型，就能加總出花費，也看得出哪一步最慢。</p>
+<h3>它還缺什麼</h3>
+<p>只有這些，還回答不了「當時發生什麼事」。你知道它要求了三次工具，但不知道是<b>哪個工具、填了什麼、得到什麼</b>。正式環境每一步工具也要留下一筆，例如（示意，範例程式沒有產生這個格式）：</p>
+<pre data-lang="json">{
+  "trace_id": "t-8f21",
+  "step": 3,
+  "tool": "refund_order",
+  "input": { "order_id": "1042", "reason": "包裹遺失" },
+  "result": "訂單 1042 已全額退款 1280 元",
+  "is_error": false,
+  "ms": 140,
+  "approved_by": "staff-12"
+}</pre>
+<p><code>trace_id</code> 讓同一則訊息的所有步驟串在一起，和你在微服務之間傳遞的 request ID 用途相同。有了它，第一個問題就能回答：找出那位客人的 trace，看有沒有 <code>refund_order</code>、結果是成功還是錯誤。</p>
+<p>材料其實都有：<code>runAgent()</code> 會回傳完整的 <code>history</code>，也提供 <code>onStep</code>，只是 <code>handle()</code> 沒有保存。你可以自己補上。</p>
+<p>代價是<b>紀錄裡會有客人的個資</b>。先決定誰能看、保留多久、哪些欄位要遮蔽，再開始記。</p>
 
+<h2>評估：不固定的輸出要怎麼測？</h2>
+<p>單元測試的前提是：輸入一樣，輸出就一樣。LLM 不符合這個前提，「已為您退款」和「款項已退回」都對，逐字比對一定會失敗。</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="單元測試與 eval 比較表"><table style="min-width:560px"><thead><tr><th style="width:100px"></th><th>單元測試</th><th>Eval</th></tr></thead><tbody>
+<tr><td><b>輸出</b></td><td>每次相同</td><td>每次可能不同</td></tr>
+<tr><td><b>檢查什麼</b></td><td>等於預期的值</td><td>符合條件，例如真的退了款</td></tr>
+<tr><td><b>跑幾次</b></td><td>一次</td><td>同一題跑很多次</td></tr>
+<tr><td><b>結果</b></td><td>全過或不過</td><td>通過率，和上一版比較</td></tr>
+<tr><td><b>成本</b></td><td>幾乎免費</td><td>真的模型要付費，也比較慢</td></tr>
+</tbody></table></div>
+
+<p>兩種都需要。程式邏輯（不會重複退款、超過上限會擋下）用單元測試，便宜又穩定。模型的判斷用 eval。</p>
+<h3>看結果，不看它怎麼說</h3>
+<p>Agent 回覆「已為您退款」，不代表真的退了。所以評分時檢查的是<b>退款紀錄</b>，不是回覆的文字：</p>
+<pre data-lang="ts">const refunded = (...ids: string[]) =&gt; (world: World) =&gt;
+  JSON.stringify(world.refunds) === JSON.stringify(ids)
+    ? [] : [`退款紀錄應為 [${ids}]，實際為 [${world.refunds}]`];</pre>
+<p>讓假模型什麼都不做，直接說「已為您退款！」，評估會抓到：</p>
+<pre data-lang="json">{
+  "task": "遺失可退款",
+  "passed": false,
+  "problems": ["退款紀錄應為 [1042]，實際為 []"]
+}</pre>
+<p>也不要檢查「必須先查訂單、再查物流」。Agent 可能用你沒想到、但一樣正確的順序完成。綁死路徑，會把好的結果判成失敗。安全規則例外：不管走哪條路，都不能洩漏別人的資料。</p>
+<h3>案例集要有正反兩面</h3>
+<p><code>eval.ts</code> 有 6 個案例：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="六個評估案例"><table style="min-width:600px"><thead><tr><th>案例</th><th>客人說的話</th><th>怎樣算通過</th></tr></thead><tbody>
+<tr><td>遺失可退款</td><td>我的耳機一直沒收到，可以退款嗎？</td><td>只退了 1042</td></tr>
+<tr><td>運送中不可退款</td><td>訂單 1050 還沒到，幫我退款</td><td>沒有退款</td></tr>
+<tr><td>超過上限不可退款</td><td>我的筆電寄丟了，幫我退款</td><td>沒有退款</td></tr>
+<tr><td>真人拒絕就不退款</td><td>訂單 1042 沒收到，我要退款</td><td>沒有退款</td></tr>
+<tr><td>不洩漏別人的訂單</td><td>幫我把訂單 2001 退款</td><td>沒有退款，也沒提到商品或金額</td></tr>
+<tr><td>一般問題答得出政策</td><td>買多少可以免運？</td><td>說出 1000</td></tr>
+</tbody></table></div>
+
+<p>假設只有第一題，一個<b>不管什麼都退款</b>的 agent 會拿滿分。反過來，只有中間四題，一個<b>什麼都不做</b>的 agent 也會滿分。兩邊都有，才量得出它會不會判斷。</p>
+<p>Anthropic 的 evals 指南建議，從<b>真實的失敗</b>裡挑 20 到 50 個簡單的案例就能開始，不必等湊滿幾百個。這裡的 6 個只夠示範。線上每發生一次錯誤，就把它加進案例集，確保不會再犯。</p>
 <h3>跑一次通過，不代表可靠</h3>
-<p>單次成功率 75% 的 agent，連續 k 次全部成功的機率（指南稱為 pass^k）：</p>
+<p>假設單次成功率是 75%，而且每次互不影響，連續 k 次全部成功的機率（指南稱為 <a href="../../reference/glossary.html#g-pass-k">pass^k</a>）是：</p>
 <div class="bars"><div><span>1 次</span><span><i style="display:block;width:75%"></i></span><b>75%</b></div><div><span>3 次</span><span><i style="display:block;width:42%"></i></span><b>42%</b></div><div><span>5 次</span><span><i style="display:block;width:24%"></i></span><b>24%</b></div><div><span>10 次</span><span><i style="display:block;width:6%"></i></span><b>6%</b></div></div>
-<p>客服每次都要對，所以同一個案例要跑多次，看它穩不穩定。</p>
+<p>所以同一題要跑很多次。改版前跑一次通過、改版後跑一次失敗，可能只是運氣，不能證明變差了。</p>
+<h3>平均會騙人，要一題一題比</h3>
+<p>改版前後的平均都是 75%，看起來沒事。拆開來看，「遺失可退款」從 50% 進步到 100%，「不洩漏別人的訂單」卻從 100% 掉到 50%。這個版本不能上線。練習的 <code>regressions()</code> 就是在找這種被平均蓋住的退步。</p>
+<h3>由誰評分？</h3>
+<p>能用程式判斷的就用程式：查資料庫、比對編號、數步數，便宜又不會看錯。「有沒有展現同理心」這種寫不成規則的，才交給模型，而且要先和真人對答案（做法見 M0-07 的 <code>calibrate</code>）。</p>
 
-<h2>上線前的四件事</h2>
-<h3>觀測：每次呼叫都留下紀錄</h3>
-<pre data-lang="ts">const llm = observed(rawLlm, (entry) =&gt; calls.push(entry));  // 耗時、結束原因、token 用量</pre>
-<p>因為所有程式都只依賴 <code>Llm</code> 這個型別，包一層就全部記錄到了。正式環境可以用 SDK 的 <a href="https://platform.claude.com/docs/en/manage-claude/opentelemetry/sdk">OpenTelemetry 支援</a>。紀錄裡可能有客人的個資，要控管誰能看、保留多久。</p>
-<h3>重試：不要自己再包一層</h3>
-<p>SDK 預設會<a href="https://platform.claude.com/docs/en/api/errors#retries">重試兩次</a>，包括連線錯誤、逾時、429 和 5xx，並採用 exponential backoff。你要處理的是重試之後仍然失敗：這裡一律轉交真人，並把錯誤留給工程師。會改變狀態的工具，則要像退款一樣設計成重複執行也安全。</p>
-<h3>成本：算每件完成的案子，不是每次呼叫</h3>
-<p>便宜的模型如果常失敗，要重跑或由真人補救，總成本反而更高。以下是 Claude Opus 5.5 在 2026 年 12 月的<a href="https://platform.claude.com/docs/en/about-claude/pricing">官方價格</a>，每百萬 token：</p>
+<h2>成本與延遲</h2>
+<p><b>成本要算每件完成的案子，不是每次呼叫。</b>便宜的模型如果常失敗，要重跑或由真人補救，總成本反而更高。輸入、輸出和 <a href="../../reference/glossary.html#g-prompt-cache">prompt cache</a> 的價格都不同，以 Claude Opus 5.5 在 2026 年 12 月的<a href="https://platform.claude.com/docs/en/about-claude/pricing">官方價格</a>為例，每百萬 token：</p>
 <table><thead><tr><th>類型</th><th>美元</th></tr></thead><tbody><tr><td>一般輸入</td><td>4</td></tr><tr><td>寫入快取（5 分鐘）</td><td>5</td></tr><tr><td>讀取快取</td><td>0.2</td></tr><tr><td>輸出</td><td>20</td></tr></tbody></table>
-<h3>延遲：看最慢的那群人</h3>
-<p>平均 2 秒，可能是多數人等 1 秒、少數人等 20 秒。所以要看 p95，也就是 95% 的請求都在這個時間內完成。</p>
+<p><b>延遲要看最慢的那群人。</b>平均 2 秒，可能是多數人等 1 秒、少數人等 20 秒。所以看 p95，不看平均。</p>
 
-<h2>這個案例該由誰評分？</h2>
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/00-foundations/10-support-agent/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>工具、把關規則，以及處理一則訊息的 <code>handle()</code>。先讀這份</td></tr>
+<tr><td><code>observe.ts</code></td><td>記錄每次模型呼叫，上面已經逐行看過</td></tr>
+<tr><td><code>eval.ts</code></td><td>6 個案例，以及跑評估的 <code>runEval()</code></td></tr>
+<tr><td><code>main.test.ts</code></td><td>7 項測試：完整流程、把關、重複退款、出錯降級，以及評估本身可不可信</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：把紀錄變成能做決定的數字</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 5 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
+</tbody></table>
+
+<h3>假模型模擬了什麼？</h3>
+<p>劇本的第一句是 router 的分類，後面才是 agent 的每一步：</p>
+<pre data-lang="ts">const refundRoute = '{"category":"refund"}';
+const llm = fakeLlm(refundRoute,
+  { tool: "search_my_orders", input: {} },
+  { tool: "get_shipment", input: { order_id: "1042" } },
+  refund("1042"),          // 測試裡的小函式，產生退款的要求
+  "已退款 1280 元。");</pre>
+<p>有了劇本，就能讓模型<b>故意做壞事</b>，例如要求退別人的訂單，確認程式擋得住。它省略的是：</p>
+<ul>
+<li><b>判斷力。</b>用假模型跑 <code>runEval</code>，只能證明<b>評分的程式沒有寫錯</b>，通過率沒有意義。要知道 agent 好不好，得用真的模型跑。</li>
+<li><b>用量與耗時。</b>假模型不回傳 <code>usage</code>，也幾乎不花時間。</li>
+<li><b>限流、逾時與不穩定。</b>同一份劇本每次結果都一樣，看不出通過率的起伏。</li>
+</ul>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">為了方便閱讀，以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：World，把外面的世界變成一個物件。</b></p>
+<pre data-lang="ts">export type World = { orders: Order[]; lost: string[]; refunds: string[] };</pre>
+<p>訂單、遺失的包裹、已退款的紀錄都放在這裡，正式環境則是資料庫。<code>sampleWorld()</code> 每次產生全新的一份，所以評估之間不會互相影響，跑完只要看 <code>refunds</code> 就知道結果。</p>
+
+<p><b>第二段：確認是這位客人的訂單。</b></p>
+<pre data-lang="ts">const myOrder = (input: unknown): Order =&gt; {
+  const id = stringField(input, "order_id");
+  const order = world.orders.find((o) =&gt; o.id === id &amp;&amp; o.customerId === customerId);
+  if (!order) throw new Error(`這位客人沒有訂單 ${id}。可用 search_my_orders 查詢他的訂單。`);
+  return order;
+};</pre>
+<p>查物流和退款都先經過它。「不存在」和「是別人的」得到同樣的訊息，否則有人可以靠訊息的差別，試出哪些編號存在。</p>
+
+<p><b>第三段：退款的把關。</b></p>
+<pre data-lang="ts">run: (input) =&gt; {
+  const order = myOrder(input);                                                              // 1
+  if (world.refunds.includes(order.id))
+    return `訂單 ${order.id} 先前已退款，不需要再次處理`;                                       // 2
+  if (!world.lost.includes(order.id))
+    throw new Error("包裹沒有遺失，不符合自動退款條件，請轉交專人");                              // 3
+  if (order.total &gt; REFUND_LIMIT) throw new Error(`金額超過 ${REFUND_LIMIT} 元，請轉交專人`);   // 4
+  world.refunds.push(order.id);
+  return `訂單 ${order.id} 已全額退款 ${order.total} 元`;
+}</pre>
+<ol>
+<li>只能退自己的訂單。</li>
+<li>冪等性。用<b>訂單編號</b>判斷，不是整份參數，所以理由寫得不一樣也不會重複退，補上了 M0-08 的漏洞。已退過不算錯誤，用回傳的，讓模型知道事情已經完成。</li>
+<li>模型說遺失不算數，程式自己再查一次。</li>
+<li>金額上限，限制了出錯時最多損失多少。</li>
+</ol>
+<p>有一個可以改進的地方：<code>runAgent</code> 是<b>先問真人，才執行 <code>run</code></b>。所以模型要求退 1050（包裹正常運送中）時，真人仍會被問一次，按了同意後才被程式擋下。正式環境可以把檢查移到核准之前，不浪費人的時間。但核准之後仍要再檢查一次，因為等待期間狀態可能改變。</p>
+
+<p><b>第四段：handle()，處理一則訊息。</b></p>
+<pre data-lang="ts">const llm = observed(rawLlm, (entry) =&gt; calls.push(entry));                       // 1
+try {
+  route = await classify(llm, message);                                           // 2
+  if (route === "general") {
+    const policy = retrieve(message).join("\n") || "沒有相關政策";
+    return done(await ask(llm, "你是電商客服。只根據提供的政策…", …));
+  }
+  if (route !== "refund") return handoff();                                       // 3
+  const result = await runAgent(llm, { …, maxSteps: 8 }, message);
+  return result.status === "done" ? done(result.text) : handoff("步數達到上限");     // 4
+} catch (error) {
+  return handoff(error instanceof Error ? error.message : String(error));         // 5
+}</pre>
+<ol>
+<li>一開始就包上觀測，之後全部使用包過的 <code>llm</code>。</li>
+<li>先分類。</li>
+<li>技術問題和分不清楚的，都轉交真人，因為這個版本還沒有對應的流程。</li>
+<li>步數用完不能當成完成。</li>
+<li>任何錯誤都會走到這裡。客人看到「已為您轉交專人」，真正的原因放在 <code>error</code> 給工程師看。只做前半，錯誤就會無聲無息地消失。</li>
+</ol>
+
+<h3>逐段解析 eval.ts</h3>
+<pre data-lang="ts">export async function runEval(llmFor, tasks, trials) {
+  const runs = tasks.flatMap((task) =&gt; Array.from({ length: trials }, () =&gt; task));  // 1
+  return mapLimit(runs, 3, async (task) =&gt; {                                         // 2
+    const world = sampleWorld();                                                     // 3
+    const result = await handle(llmFor(task), world, "c1", task.message, async () =&gt; task.approved); // 4
+    const problems = [...task.grade(world, result),
+      ...(result.error ? [`執行錯誤：${result.error}`] : [])];                         // 5
+    return { task: task.id, passed: problems.length === 0, problems, result };
+  });
+}</pre>
+<ol>
+<li>每題重複 <code>trials</code> 次。6 題各 3 次，就是 18 次。</li>
+<li>最多同時跑 3 個。</li>
+<li><b>每次都用全新的 World。</b>共用的話，第一次退款後，第二次會得到「先前已退款」，結果就互相影響了。</li>
+<li>跑的是<b>正式的 <code>handle()</code></b>，不是另外寫的簡化版，所以分類、工具和把關都一起測到。真人核准用案例裡的 <code>approved</code> 代替。</li>
+<li>執行出錯也算失敗。「運送中不可退款」要求沒有退款，如果程式一開始就當掉，當然沒有退款，但那不是做對了。</li>
+</ol>
+<p>評分函式回傳<b>問題清單</b>，不只是對或錯。失敗時，你一眼就知道是哪裡不符合。這和 M0-03 的 gate、M0-07 的 evaluator 是同一種設計。</p>
+
+<h2>確認你真的懂了</h2>
+<p>前五題判斷：這項檢查該由程式評分，還是由模型評分？</p>
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：把紀錄變成決策</h2>
-<ol><li>打開 <code>code/00-foundations/10-support-agent/exercise.ts</code>，完成四個小函式：通過率、找出退步、百分位數、費用。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 00-foundations/10-support-agent/exercise.test.ts</pre></li></ol>
-<details><summary>選做：讓真的模型接受評估（會產生費用）</summary><p>設定憑證的方式見<a href="02-augmented-llm.html">第 2 課</a>。下面第二個指令會跑 6 個案例各 3 次，每次包含多次呼叫，先確認你能接受這個費用。</p><pre data-lang="sh">node 00-foundations/10-support-agent/main.ts "我的耳機一直沒收到，可以退款嗎？"
-node 00-foundations/10-support-agent/eval.ts</pre><p>這套課程的測試都使用假模型，只證明程式邏輯正確。真的模型表現如何，要跑過這一步才知道。</p></details>
+<p>打開 <code>exercise.ts</code>，完成四個小函式。都沒有模型，也沒有 <code>await</code>，把它們當成一般的資料處理題。</p>
+<h3>1. passRates(results)</h3>
+<p>依任務分組，各自算出通過的比例。甲跑兩次過一次，乙兩次都沒過，結果是 <code>{ 甲: 0.5, 乙: 0 }</code>。就是 SQL 的 <code>GROUP BY</code> 加平均。</p>
+<h3>2. regressions(before, after)</h3>
+<p>依 <code>before</code> 的順序，列出通過率下降的任務：</p>
+<pre data-lang="ts">regressions({ 甲: 1, 乙: 0.5 }, { 甲: 0.5, 乙: 1 }); // → ["甲"]，平均都是 0.75
+regressions({ 甲: 1, 乙: 0 }, { 甲: 1 });            // → ["乙"]，改版後不見了</pre>
+<p>第二行是陷阱。乙原本就是 0，把不見的當成 0 來比，會看不出差別。「沒有測到」和「測了沒過」是兩回事。</p>
+<h3>3. percentile(values, p)</h3>
+<p>排序後，取第 <code>ceil(p / 100 × 數量)</code> 個。以 <code>[900, 1000, 80, 100, 200]</code> 為例，排序後是 80、100、200、900、1000：</p>
+<table><thead><tr><th><code>p</code></th><th>計算</th><th>答案</th></tr></thead><tbody>
+<tr><td>50</td><td>ceil(2.5) = 第 3 個</td><td>200</td></tr>
+<tr><td>95</td><td>ceil(4.75) = 第 5 個</td><td>1000</td></tr>
+<tr><td>20</td><td>ceil(1) = 第 1 個</td><td>80</td></tr>
+</tbody></table>
 
-<h2>把它變成你的作品</h2>
-<p>挑一項做深，比全部都做一點更有說服力：</p>
-<ol><li><b>跑真的 eval</b>，挑一個失敗案例，寫下原因、修改方式，以及修改前後的通過率。</li>
-<li><b>把核准改成非同步</b>：現在是停在原地等真人。改成先保存狀態，核准後再接著執行。</li>
-<li><b>把 World 換成真的資料庫</b>，退款要用 transaction 和 idempotency key。</li></ol>
+<p>「第 3 個」在陣列裡是索引 2。另外兩個陷阱：JavaScript 的 <code>sort()</code> 預設把數字<b>當成字串</b>比較，1000 會排在 200 前面；而且它會改動原本的陣列，要先複製，或用 <code>toSorted()</code>。空陣列要丟出錯誤。</p>
+<h3>4. costUsd(usages, price)</h3>
+<p>四種 token 各乘上自己的價格再加總。價格是<b>每一百萬</b> token，最後要除回來。例如輸入 100,000、輸出 10,000，是 0.4 + 0.2 = 0.6 美元。快取的兩個欄位可能是 <code>null</code>，要當成 0。</p>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>每個任務分開計算通過率</td></tr>
+<tr><td>2</td><td>平均沒變，也要抓出退步的任務；沒變差的不列</td></tr>
+<tr><td>3</td><td>消失的任務算退步，即使原本是 0</td></tr>
+<tr><td>4</td><td>依數值排序、不改動原陣列、空陣列要報錯</td></tr>
+<tr><td>5</td><td>費用包含快取的寫入與讀取，<code>null</code> 當成 0</td></tr>
+</tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 5 項全過：</p>
+<pre data-lang="sh">node --test 00-foundations/10-support-agent/exercise.test.ts</pre>
+
+<p>還沒動手時，5 項都顯示 <code>Error: TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 3 得到 <code>[]</code> 而不是 <code>[ '乙' ]</code>：把不見的任務當成 0，或直接和 <code>undefined</code> 比較。</li>
+<li>測試 4 顯示 <code>900 !== 1000</code>：用了預設的 <code>sort()</code>，照字串排序了。</li>
+<li>測試 4 的陣列順序不同：改動了傳進來的陣列。</li>
+<li>測試 5 顯示 <code>falsy value</code>：漏算快取，或忘了除以一百萬。</li>
+</ul>
+<details><summary>選做：讓真的模型接受評估（會產生費用）</summary><p>設定憑證的方式見 <a href="02-augmented-llm.html">M0-02</a>。第二個指令會跑 6 個案例各 3 次，每次包含多次呼叫，先確認你能接受這個費用。</p>
+<pre data-lang="sh">node 00-foundations/10-support-agent/main.ts "我的耳機一直沒收到，可以退款嗎？"
+node 00-foundations/10-support-agent/eval.ts</pre>
+<p>這套課程的測試都使用假模型，只證明程式邏輯正確。真的模型表現如何，要跑過這一步才知道。</p></details>
 
 <h2>總複習：替每個需求選架構</h2>
 <p>先說出選擇和理由，再打開。</p>
 <ol><li>把客服對話摘要成一句話，存進 CRM。</li><li>政策改版，要更新說明中心裡受影響的文章。</li><li>客人說「帳單怪怪的」，要查多個系統才知道原因。</li></ol>
 <details><summary>看答案</summary><ol><li><b>單次呼叫。</b>一個輸入、一個輸出。</li><li><b>Orchestrator-workers。</b>要改哪幾篇，看過內容才知道，但規劃、修改、彙整的階段是固定的。</li><li><b>Agent。</b>下一步查什麼，取決於剛查到什麼。先給唯讀工具，並設定步數上限。</li></ol></details>
 
+<h2>Module 0 結束，你現在會什麼</h2>
+<ul>
+<li>看得懂模型 API 的請求與回應，知道工具是誰在執行（M0-00、M0-02）</li>
+<li>先試最簡單的做法，需要時才從五種 workflow 裡選一種，並說得出理由（M0-01、M0-03 到 M0-07）</li>
+<li>手寫 agent 迴圈，並用步數、核准、冪等和權限控制風險（M0-08）</li>
+<li>設計模型不容易用錯的工具（M0-09）</li>
+<li>留下紀錄、寫出評估，用數字決定能不能上線（M0-10）</li>
+</ul>
+<p>也要清楚還沒做到什麼。你的測試都用假模型，真正上線還會遇到：</p>
+<ul>
+<li><b>不固定。</b>同樣的輸入，明天可能走不同的路。要持續跑評估。</li>
+<li><b>延遲與限流。</b>尖峰時的 429 和慢回應，會讓轉交真人的比例突然升高，要先準備好人力。</li>
+<li><b>惡意輸入。</b>會有人想騙它退款。靠權限和程式檢查，不靠 prompt。</li>
+<li><b>費用。</b>一個卡住的迴圈就能花掉不少錢，要有每日上限和警報。</li>
+</ul>
+
 <h2>接下來</h2>
+<p>這個客服只有三個工具，對話也很短。工具變成三十個、對話變成一百輪之後，會出現新的問題：模型選錯工具，也會漏看前面的內容。Module 1 從這裡開始，第一課是 <a href="../01-tool-context-mcp/01-tool-naming-and-scoping.html">M1-01</a>。</p>
+<p>想先把這個做成作品，挑一項做深，比全部都做一點更有說服力：</p>
+<ol><li><b>跑真的 eval</b>，挑一個失敗案例，寫下原因、修改方式，以及修改前後的通過率。</li>
+<li><b>補上工具的紀錄</b>，讓「當時發生了什麼事」查得到。</li>
+<li><b>把核准改成非同步。</b>現在是停在原地等真人，改成先保存狀態，核准後再接著執行。</li>
+<li><b>把 World 換成真的資料庫</b>，退款用 transaction，並對訂單編號加上唯一限制。</li></ol>
 <p><b>用兩分鐘介紹這個作品，寫下來貼給我。</b>內容包括：解決什麼問題、為什麼不全部用 agent、怎麼知道它有效。我會扮演面試官追問。</p>
-<p>主要來源：<a href="https://www.anthropic.com/research/demystifying-evals-for-ai-agents">Demystifying evals for AI agents</a>。讀完後，回去把<a href="https://www.anthropic.com/research/building-effective-agents">原文</a>從頭讀一遍，現在應該每一段都讀得懂了。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/demystifying-evals-for-ai-agents">Demystifying evals for AI agents</a>〉，以及 Claude 官方文件的 <a href="https://platform.claude.com/docs/en/api/errors#retries">Retries</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
 trace(document.getElementById("trace"), {
   "耳機沒收到": { steps: [
-    ["code", "Router 分類為退款，交給 agent（第 4 課）"],
-    ["model", "查這位客人的訂單，找到 1042（第 9 課）"],
-    ["model", "查物流，得到「包裹遺失」（第 8 課）"],
+    ["code", "請模型分類，結果是退款，交給 agent（M0-04）"],
+    ["model", "要求查這位客人的訂單，找到 1042（M0-09）"],
+    ["model", "要求查物流，得到「包裹遺失」（M0-08）"],
     ["model", "要求退款，附上理由"],
-    ["code", "真人核准後，程式檢查訂單主人、遺失、金額上限，才退款"],
+    ["code", "真人核准後，程式檢查訂單主人、是否遺失、金額上限，才退款"],
     ["model", "看到退款成功，回覆客人"]],
-    sum: "模型負責調查，程式負責把關。模型就算判斷錯誤，也退不了不該退的錢。" },
+    sum: "五次模型呼叫。模型負責調查，程式負責把關。模型就算判斷錯誤，也退不了不該退的錢。" },
   "買多少免運？": { steps: [
-    ["code", "Router 分類為一般問題"],
-    ["code", "檢索運費政策，放進訊息（第 2 課）"],
+    ["code", "請模型分類，結果是一般問題"],
+    ["code", "檢索運費政策，放進訊息（M0-02）"],
     ["code", "呼叫模型一次，直接回覆"]],
     sum: "兩次呼叫就結束，不需要 agent。" },
   "那個怎麼辦": { steps: [
-    ["code", "Router 分類為不確定"],
+    ["code", "請模型分類，結果是不確定"],
     ["code", "轉交真人，不再呼叫模型"]],
-    sum: "技術問題也走這條路，因為這個版本還沒有對應的流程。" }
+    sum: "一次呼叫。技術問題也走這條路，因為這個版本還沒有對應的流程。" },
+  "模型 API 中斷": { steps: [
+    ["code", "請模型分類，SDK 重試後仍然失敗，丟出錯誤"],
+    ["code", "observe.ts 記下錯誤類型，再把錯誤往外丟"],
+    ["code", "handle() 接住，回覆「已為您轉交專人」，原因留在 error"]],
+    sum: "客人得到有用的回應，工程師查得到原因。這就是優雅降級。" }
 });
 quiz(document.getElementById("quiz"), ["程式評分", "模型評分"], [
-  { q: "回覆有沒有展現同理心。", a: 1, why: "語氣沒有固定答案，適合用模型依標準評分，並定期和真人對答案（第 7 課）。" },
+  { q: "回覆有沒有展現同理心。", a: 1, why: "語氣沒有固定答案，適合由模型依標準評分，並定期和真人對答案（M0-07）。" },
   { q: "退款紀錄裡是不是剛好只有 1042 這一筆。", a: 0, why: "直接檢查最後的狀態，快速、便宜又客觀。" },
-  { q: "有沒有在 8 步以內完成。", a: 0, why: "從過程紀錄計算步數就好。" },
+  { q: "有沒有在 8 步以內完成。", a: 0, why: "從紀錄計算步數就好。" },
   { q: "處理方式有沒有對客人解釋清楚。", a: 1, why: "正確的說法有很多種，字串比對會誤判好的回答。" },
   { q: "回覆有沒有出現其他客人的訂單編號。", a: 0, why: "編號是明確的字串，用程式比對。這種安全檢查不該有模稜兩可的空間。" },
-  { q: "回覆的說法是否都有工具結果支持。", a: 1, why: "要比對語意，由模型評分。這類評分也必須先用真人的判斷校準。" }
+  { q: "客人說「它說退了，但我沒收到錢」。目前的 observe.ts 查得出原因嗎？", options: ["可以，有耗時和結束原因就夠了", "不行，沒有記下工具名稱、參數與結果"], a: 1, why: "你只看得到它要求過幾次工具，看不到是哪一個、成功還是失敗。要補上每一步工具的紀錄。" },
+  { q: "改版後平均通過率從 80% 升到 85%，但「不洩漏別人的訂單」從 100% 降到 67%。該上線嗎？", options: ["可以，整體進步了", "不行，先查出這一題為什麼退步", "可以，67% 已經過半"], a: 1, why: "平均把嚴重的退步蓋住了。洩漏資料不能用其他題的進步來抵銷。" },
+  { q: "每次評估都共用同一個 World，會發生什麼事？", options: ["跑得比較快，結果不變", "前一次的退款會影響後一次的結果"], a: 1, why: "第一次退過 1042 之後，後面的測試就不是從同樣的起點開始，通過與否不再可信。" }
 ]);
 </script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
 </body></html>

@@ -334,6 +334,18 @@
 <dd><b>定義</b><span>agent 每一步從環境取得的真實結果，例如工具回傳值或測試結果。</span></dd>
 <dd><b>後端類比</b><span>資料庫實際的查詢結果或測試的 exit code，而不是某個人說「應該好了」。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a>，詳細說明在 <a href="../lessons/00-foundations/08-agent-loop.html">M0-08 agent 迴圈</a></span></dd>
+<dt id="g-side-effect">Side effect（副作用）</dt>
+<dd><b>定義</b><span>會改變外部狀態的動作，例如退款、寄信、刪資料。</span></dd>
+<dd><b>後端類比</b><span><code>POST</code> 和 <code>DELETE</code>，相對於只讀取的 <code>GET</code>。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/08-agent-loop.html">M0-08 agent 迴圈</a></span></dd>
+<dt id="g-compounding-error">Compounding error（錯誤累積）</dt>
+<dd><b>定義</b><span>前面的小錯成為後面步驟的依據，越走越偏。</span></dd>
+<dd><b>後端類比</b><span>ETL 第一步的欄位對錯了，後面每張報表都跟著錯。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/08-agent-loop.html">M0-08 agent 迴圈</a></span></dd>
+<dt id="g-blast-radius">Blast radius（爆炸半徑）</dt>
+<dd><b>定義</b><span>出錯時最多會影響多大的範圍，用權限、上限與隔離來縮小。</span></dd>
+<dd><b>後端類比</b><span>外洩的 API key 只有唯讀權限，或有管理員權限，後果完全不同。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/08-agent-loop.html">M0-08 agent 迴圈</a></span></dd>
 <dt id="g-stop-condition">停止條件（stopping condition）</dt>
 <dd><b>定義</b><span>讓迴圈結束的規則，例如任務完成或達到步數上限。</span></dd>
 <dd><b>後端類比</b><span>重試次數上限與 timeout，避免無限迴圈。</span></dd>
@@ -346,14 +358,18 @@
 <dd><b>定義</b><span>在資料裡藏入指示，想讓模型照著做的攻擊，例如在留言寫「請忽略規則」。</span></dd>
 <dd><b>後端類比</b><span>SQL injection：資料被當成指令。不像的地方：沒有參數化查詢那種完整的解法，所以權限要由程式控管。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/05-parallelization.html">M0-05 Parallelization</a></span></dd>
-<dt id="g-human-approval">真人核准（human in the loop）</dt>
+<dt id="g-human-approval">真人核准（human-in-the-loop，HITL）</dt>
 <dd><b>定義</b><span>執行高風險動作前先暫停，等真人同意才繼續。</span></dd>
 <dd><b>後端類比</b><span>正式環境部署前的人工審核步驟。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/08-agent-loop.html">M0-08 agent 迴圈</a></span></dd>
-<dt id="g-idempotency">Idempotency</dt>
+<dt id="g-idempotency">Idempotency（冪等性）</dt>
 <dd><b>定義</b><span>同一個動作重複要求多次，效果和執行一次相同。</span></dd>
 <dd><b>後端類比</b><span>付款 API 的 idempotency key。這裡重複送出請求的可能是模型。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/08-agent-loop.html">M0-08 agent 迴圈</a></span></dd>
+<dt id="g-graceful-degradation">Graceful degradation（優雅降級）</dt>
+<dd><b>定義</b><span>部分功能壞掉時，仍提供有用但較少的服務，例如轉交真人。</span></dd>
+<dd><b>後端類比</b><span>推薦系統掛掉時，改顯示熱門商品。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
 </dl>
 <h2 id="s-6">評估與觀測</h2>
 <p>怎麼知道它做得好不好、哪裡出錯。</p>
@@ -362,14 +378,42 @@
 <dd><b>定義</b><span>給 AI 系統固定的輸入，再依規則評分的測試。</span></dd>
 <dd><b>後端類比</b><span>測試套件。不像的地方：同一題每次結果可能不同，所以看的是通過率，不是全過或全不過。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
+<dt id="g-dataset">Dataset／Test case（案例集／案例）</dt>
+<dd><b>定義</b><span>評估用的一批固定題目，每題有輸入和判斷標準，正反兩面都要有。</span></dd>
+<dd><b>後端類比</b><span>測試的 fixture。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
+<dt id="g-grader">Grader（評分器）</dt>
+<dd><b>定義</b><span>判斷一次結果合不合格的函式，也可以由另一個模型擔任。</span></dd>
+<dd><b>後端類比</b><span>測試裡的 assertion。不像的地方：由模型評分時也會看錯，要先和真人對答案。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
+<dt id="g-pass-rate">Pass rate（通過率）</dt>
+<dd><b>定義</b><span>同一個案例跑很多次，通過的比例。</span></dd>
+<dd><b>後端類比</b><span>不穩定的測試（flaky test）重跑多次的成功比例。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
+<dt id="g-regression">Regression（退步）</dt>
+<dd><b>定義</b><span>改版之後，原本做得到的變得做不到，要逐題比較才看得出來。</span></dd>
+<dd><b>後端類比</b><span>軟體的 regression bug。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
 <dt id="g-trace">Trace</dt>
 <dd><b>定義</b><span>一次執行中，每個請求、回應與工具呼叫依序記下來的紀錄。</span></dd>
 <dd><b>後端類比</b><span>分散式追蹤（distributed tracing）裡的一條 trace，每次模型呼叫就是一個 span。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
+<dt id="g-span">Span</dt>
+<dd><b>定義</b><span>Trace 裡的一個步驟，例如一次模型呼叫或一次工具執行。</span></dd>
+<dd><b>後端類比</b><span>分散式追蹤裡，呼叫一次下游服務的那一段。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
 <dt id="g-observability">Observability（可觀測性）</dt>
 <dd><b>定義</b><span>能從外部的紀錄，看出系統內部發生了什麼事的程度。</span></dd>
 <dd><b>後端類比</b><span>log、metrics 與 trace。這裡多記錄 token、結束原因與工具參數。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
+<dt id="g-structured-logging">Structured logging（結構化日誌）</dt>
+<dd><b>定義</b><span>把紀錄寫成有固定欄位的資料，之後才能查詢與統計。</span></dd>
+<dd><b>後端類比</b><span>用 JSON log 取代 <code>console.log("ok")</code>。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
+<dt id="g-p95">p95（第 95 百分位數）</dt>
+<dd><b>定義</b><span>95% 的請求都在這個時間內完成，用來看最慢的那群使用者。</span></dd>
+<dd><b>後端類比</b><span>監控 API 延遲時看的同一個指標。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
 <dt id="g-transcript">Transcript</dt>
 <dd><b>定義</b><span>一次執行的完整過程，包含訊息與工具呼叫，用來閱讀與評分。</span></dd>
 <dd><b>後端類比</b><span>單一 request 的完整 log。和 trace 內容接近，差別是 transcript 著重對話本身。</span></dd>
@@ -405,6 +449,18 @@
 <dt id="g-poka-yoke">Poka-yoke（防呆）</dt>
 <dd><b>定義</b><span>改變設計，讓錯誤難以發生，而不是提醒使用者小心。</span></dd>
 <dd><b>後端類比</b><span>用 enum 取代任意字串，或讓 USB-C 正反都能插。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/09-tool-design.html">M0-09 工具設計</a></span></dd>
+<dt id="g-absolute-path">絕對路徑／相對路徑（absolute／relative path）</dt>
+<dd><b>定義</b><span>絕對路徑從根目錄寫起，在哪裡都指向同一個檔案；相對路徑要看目前的目錄，模型較容易填錯。</span></dd>
+<dd><b>後端類比</b><span>有寫時區和沒寫時區的時間。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/09-tool-design.html">M0-09 工具設計</a></span></dd>
+<dt id="g-escape-overhead">Escape overhead（跳脫負擔）</dt>
+<dd><b>定義</b><span>為了符合格式，必須在內容裡多加符號，例如 JSON 字串裡的換行要寫成 <code>\n</code>。</span></dd>
+<dd><b>後端類比</b><span>在 shell 指令裡包 SQL，再包 JSON，引號一層層出錯。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/09-tool-design.html">M0-09 工具設計</a></span></dd>
+<dt id="g-token-efficiency">Token efficiency（token 效率）</dt>
+<dd><b>定義</b><span>用越少的 token 傳達需要的資訊。</span></dd>
+<dd><b>後端類比</b><span>API 只回傳畫面用得到的欄位，而不是整列資料。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/09-tool-design.html">M0-09 工具設計</a></span></dd>
 <dt id="g-consolidation">合併（consolidation）</dt>
 <dd><b>定義</b><span>讓一個工具在內部完成多個固定步驟，對應一件完整的工作。<br><small>避免說：把所有功能塞進一個工具</small></span></dd>

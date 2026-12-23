@@ -3,90 +3,277 @@
 <title>M0-09：工具設計</title><link rel="stylesheet" href="../../assets/style.css">
 <link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
-<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#appendix-2-prompt-engineering-your-tools">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#appendix-2-prompt-engineering-your-tools">原文（選讀）</a></nav>
 <main>
 <h1>讓模型很難用錯你的工具</h1>
-<p class="lead">Agent 表現不好，問題常常不在 prompt，而在工具。學完後，你能從模型的角度檢查一個工具，並把容易出錯的地方直接設計掉。</p>
-<blockquote><p>原文：做 SWE-bench 的 agent 時，<b>花在改善工具的時間比整體 prompt 還多</b>。建議像重視人機介面（HCI）一樣，投入同樣的心力設計 <b>agent-computer interface（ACI）</b>。</p></blockquote>
+<p class="lead">Agent 表現不好，問題常常不在 prompt，而在工具。學完後，你能從模型的角度檢查一個工具，寫出它看得懂的說明與錯誤訊息，並把容易出錯的地方直接設計掉。</p>
+<p>先備知識：<a href="02-augmented-llm.html">M0-02</a> 的工具定義（<code>name</code>、<code>description</code>、<code>input_schema</code>），以及 <a href="08-agent-loop.html">M0-08</a> 的 agent 迴圈。</p>
 
-<h2>同一個問題，換一個工具</h2>
-<p>客人說：「我是王小明，我的耳機怎麼還沒到？」他沒有給訂單編號。以下是可能發生的過程：</p>
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>ACI（agent-computer interface）</dt><dd>模型用來操作系統的介面，包含工具的名稱、說明、參數、回傳內容和錯誤訊息。像你提供給其他工程師的 API 和文件。不像的地方：工程師看不懂會來問你，模型不會，它會直接猜。</dd>
+<dt>Poka-yoke（防呆設計）</dt><dd>改變設計，讓錯誤難以發生，而不是提醒大家小心。像用 enum 取代任意字串，或資料庫的 <code>NOT NULL</code>。</dd>
+<dt>Hallucination（幻覺）</dt><dd>模型寫出看起來合理、其實不存在的內容。這課特別指填錯參數，例如自己發明一個訂單狀態。像呼叫端傳來格式正確、但資料庫裡根本沒有的 ID。</dd>
+<dt>Absolute path／Relative path（絕對路徑／相對路徑）</dt><dd><code>/repo/src/a.ts</code> 從根目錄寫起，在哪裡都指向同一個檔案；<code>../src/a.ts</code> 要看目前在哪個目錄。像 log 時間有沒有寫時區。</dd>
+<dt>Escape overhead（跳脫負擔）</dt><dd>為了符合格式，必須在內容裡多加符號，例如 JSON 字串裡的換行要寫成 <code>\n</code>。像在 shell 指令裡包 SQL，再包 JSON，引號一層層出錯。</dd>
+<dt>Token efficiency（token 效率）</dt><dd>用越少的 token 傳達需要的資訊。像 API 只回傳畫面用得到的欄位，而不是整列資料。</dd>
+</dl>
+
+<h2>問題：每一步都合理，結果卻是資料外洩</h2>
+<p>客人說：「我是王小明，我的耳機怎麼還沒到？」他沒有給訂單編號。你把內部的查詢 API 包成工具：</p>
+<pre data-lang="json">{
+  "name": "query",
+  "description": "查詢資料。",
+  "input_schema": {
+    "type": "object",
+    "properties": { "user": { "type": "string" }, "status": { "type": "string" } }
+  }
+}</pre>
+<p>你知道 <code>user</code> 要填 <code>c-77f3</code> 這種內部代號，因為那是你寫的。模型只看得到上面這些字，它會怎麼做？</p>
 <div class="trace" id="trace"></div>
+<p>在「改良前」，模型沒有做任何離譜的事。換成一位剛到職、只拿到這份文件的工程師，也會走一樣的路。該修的是工具。</p>
+<blockquote><p>原文：製作 SWE-bench（用真實 GitHub issue 測試寫程式能力的題庫）的 agent 時，<b>花在改善工具的時間比整體 prompt 還多</b>。建議像重視人機介面（HCI）一樣，投入同樣的心力設計 ACI。</p></blockquote>
 
-<h2>改了哪四件事</h2>
-<p>兩個版本都在 <code>code/00-foundations/09-tool-design/main.ts</code>，可以對照著看。</p>
-<h3>1. 說明寫給新同事看</h3>
-<pre data-lang="ts">// 改良前
-name: "query", description: "查詢資料。"
+<h2>從模型的角度看工具</h2>
+<p>人用的介面可以有顏色、提示和「確定要刪除嗎？」的對話框。模型只有三樣東西：<b>呼叫前看到的規格、呼叫後看到的結果、出錯時看到的訊息。</b>它看不到你的程式碼，也看不到 Wiki。</p>
+<p>原文建議的自我檢查很簡單：只看名稱、說明和參數，你自己用得出來嗎？如果還要想一下，模型大概也一樣。</p>
 
-// 改良後
-name: "search_my_orders",
-description: "列出目前這位客人的訂單，由新到舊，最多 5 筆。" +
-  "客人提到訂單卻沒有給編號時，用它找出是哪一筆。……" +
-  "不包含物流細節，要查包裹位置請改用 get_shipment。"</pre>
-<p>官方文件認為，詳細的說明是<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#best-practices-for-tool-definitions">影響工具表現最重要的因素</a>，建議每個工具至少寫 3 到 4 句，包括何時用、何時不用。</p>
-<h3>2. 拿掉模型不該決定的參數</h3>
-<pre data-lang="ts">searchMyOrders(orders, customerId)   // customerId 來自登入狀態，不在 input_schema 裡</pre>
-<p>改良前的 <code>user</code> 由模型填寫，填錯就會看到別人的訂單。拿掉參數，就不可能填錯。</p>
-<h3>3. 只回傳下一步用得到的資料</h3>
-<pre data-lang="text">1042｜2026-12-16｜運送中｜藍牙耳機｜1280 元
-……（最多列出 5 筆）
-還有 2 筆較舊的訂單沒有列出，請用 status 縮小範圍。</pre>
-<p>工具回傳的內容會占用 context。Anthropic 後來的<a href="https://www.anthropic.com/research/writing-tools-for-agents">工具設計文章</a>建議加上篩選、分頁或截斷；截斷時要告訴模型接下來該怎麼做。</p>
-<h3>4. 錯誤訊息是給模型的指示</h3>
-<pre data-lang="ts">// 改良前
-E4001
+<h3>1. 說明：寫給剛到職的同事</h3>
+<p>好的說明要回答五個問題。以改良後的 <code>search_my_orders</code> 為例：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="工具說明要回答的問題"><table style="min-width:560px"><thead><tr><th style="width:130px">問題</th><th>寫法</th></tr></thead><tbody>
+<tr><td>它做什麼？</td><td>列出目前這位客人的訂單，由新到舊，最多 5 筆</td></tr>
+<tr><td>什麼時候用？</td><td>客人提到訂單卻沒有給編號時，用它找出是哪一筆</td></tr>
+<tr><td>回傳什麼？</td><td>編號、下單日、狀態、商品與<b>含運費</b>的總金額（新台幣）</td></tr>
+<tr><td>邊界在哪裡？</td><td>不包含物流細節</td></tr>
+<tr><td>那該用哪一個？</td><td>要查包裹位置請改用 <code>get_shipment</code></td></tr>
+</tbody></table></div>
 
-// 改良後
-沒有「寄送中」這個狀態。可用的狀態：處理中、運送中、已送達、已退款</pre>
+<p>最後兩項最常被漏掉。兩個工具有點像的時候，模型就是靠它們來分辨。「含運費」三個字也不多餘，少了它，模型可能自己再加一次運費。</p>
+<p>Claude 官方文件認為，詳細的說明是影響工具表現<b>最重要的因素</b>。參數格式複雜時，還可以用 <code>input_examples</code> 附上填好的範例。原文也提到，好的工具定義通常包含使用範例、邊界情況和輸入格式。</p>
+
+<h3>2. 格式：選模型容易寫對的</h3>
+<p>同一件事可以有很多種寫法。對程式來說可以互相轉換，對模型來說難度卻差很多，因為它是<b>一個 token 接一個 token 往後寫</b>，寫出去就不能回頭改。以修改檔案為例：</p>
+<pre data-lang="text">做法一：寫 diff
+@@ -12,7 +12,8 @@        ← 還沒寫內容，就要先算好總共改幾行
+
+做法二：把程式碼放進 JSON
+{"content": "console.log(\"hi\\n\");\n"}   ← 每個引號和換行都要跳脫，漏一個就壞掉
+
+做法三：指定要換掉的那一段
+找出：const LIMIT = 10;
+換成：const LIMIT = 20;    ← 不用數行數，內容照抄</pre>
+<p>前兩個是原文舉的例子，第三個是補充。原文的三個原則是：</p>
+<ul>
+<li><b>留空間給它思考。</b>不要一開頭就要它寫出需要先算過的東西。</li>
+<li><b>接近網路上常見的寫法。</b>它看過很多，自然寫得比較好。自己發明的格式，它一次都沒看過。</li>
+<li><b>不要有格式上的負擔。</b>例如數幾千行的行號，或替每一行程式碼跳脫。</li>
+</ul>
+<p>一般的查詢工具，參數只有編號和日期，用 JSON 就很好，不必為了這點改格式。要注意的是<b>長篇文字或程式碼</b>。</p>
+
+<h3>3. 回傳：只給下一步用得到的</h3>
+<p>工具的回傳會放進 <code>messages</code>，之後每一步都要重送。同樣四筆訂單，兩個版本回傳的內容是：</p>
+<pre data-lang="text">改良前（不填參數）：
+[{"id":"1042","customerId":"c1","date":"2026-12-16","status":"運送中","total":1280,"item":"藍牙耳機"}, …
+ {"id":"2001","customerId":"c2",…,"item":"底片相機"}]      ← 別人的訂單也在裡面
+
+改良後：
+1050｜2026-12-20｜運送中｜手機殼｜560 元
+1042｜2026-12-16｜運送中｜藍牙耳機｜1280 元
+1061｜2026-12-10｜運送中｜筆記型電腦｜32000 元</pre>
+<p>省下的不只是錢。無關的欄位越多，模型越容易挑錯。訂單超過 5 筆時，最後會多一行「還有 2 筆較舊的訂單沒有列出，請用 status 縮小範圍。」<b>截斷了一定要說</b>，不然模型會以為全部就這些，然後告訴客人「您沒有這筆訂單」。</p>
+
+<h3>4. 錯誤訊息：告訴它接下來怎麼做</h3>
+<pre data-lang="text">改良前：Error: E4001
+改良後：Error: 沒有「寄送中」這個狀態。可用的狀態：處理中、運送中、已送達、已退款</pre>
+<p>你看到 <code>E4001</code> 會去查文件，模型只能猜。好的錯誤訊息說明<b>哪裡錯、可以改成什麼</b>，下一輪它就能修正。但不要把 stack trace 或 SQL 整段丟回去：模型用不到，還可能把內部資訊轉述給客人。</p>
 
 <h2>Poka-yoke：把錯誤設計掉</h2>
-<p>原文的例子：agent 離開根目錄後，常把<b>相對路徑</b>填錯。他們沒有在 prompt 裡再三提醒，而是把工具改成<b>只接受絕對路徑</b>，之後模型就不再用錯。</p>
-<div class="note"><p><b>補充：依效果由強到弱，選擇修正方式</b></p>
-<ol><li>拿掉參數，由程式提供。</li><li>用 <code>enum</code> 和 <code>strict: true</code> 限制可以填什麼。</li><li>執行前檢查，回傳能照著改的錯誤訊息。</li><li>在說明裡提醒。</li></ol>
-<p>能用前面的方法，就不要只靠最後一個。說明仍然要寫，它負責幫模型判斷<b>何時該用</b>。</p></div>
+<p>原文的例子：agent 換到別的目錄之後，工具裡的<b>相對路徑</b>就常常填錯。模型寫 <code>src/a.ts</code> 時，心裡想的是根目錄，程式卻從目前的目錄找。</p>
+<p>可以在說明裡加一句「請注意目前目錄」，但這要靠模型每次都記得。他們的做法是把工具改成<b>只接受絕對路徑</b>。這樣就不再需要知道自己在哪裡，錯誤的原因消失了。原文說，改完之後模型就沒有再用錯。</p>
+<div class="note"><p><b>補充：絕對路徑不等於安全</b></p><p>模型也可能填 <code>/etc/passwd</code>。程式仍要檢查路徑在允許的資料夾底下，和你防範 path traversal 一樣。</p></div>
+<p>把這個想法推廣，同一個問題通常有四種修法，由強到弱是：</p>
+<ol>
+<li><b>拿掉參數，由程式提供。</b>客人是誰，登入狀態裡就有。模型沒有機會填，就不可能填錯。</li>
+<li><b>限制能填什麼。</b>狀態只有四種，就用 <code>enum</code> 列出來。<code>strict: true</code> 會讓 API 保證模型的參數符合規格。</li>
+<li><b>執行前檢查。</b>規格寫不出的規則，例如日期必須真的存在，由程式擋下，並回傳看得懂的錯誤。</li>
+<li><b>在說明裡提醒。</b>最弱，因為模型可能忽略。</li>
+</ol>
+<figure><img src="../../assets/img/tool-defenses.svg" width="1000" height="330" alt="模型的呼叫依序經過說明、參數規格、執行前檢查，才到真正的動作。說明可能被忽略，後兩者由程式強制執行。最強的一招是由登入狀態帶入 customerId，模型沒有機會填">
+<figcaption>三層可以同時使用，後面的接住前面漏掉的。</figcaption></figure>
+<p>說明雖然最弱，仍然要寫，因為只有它能幫模型判斷<b>何時該用這個工具</b>。該避免的是<b>只靠</b>說明。</p>
 
-<h2>該改說明，還是改介面？</h2>
-<p>介面指的是參數、可填的值和回傳內容。</p>
+<h2>代價，以及什麼時候不要做過頭</h2>
+<ul>
+<li><b>說明也要付費。</b>每個工具的規格，每次請求都會送出。寫清楚必要的事，不要把整份手冊貼進來。</li>
+<li><b>限制太死會擋住正當需求。</b>把日期做成只有「今天、明天」的 <code>enum</code>，客人想約下週就沒辦法了。會一直變動的清單，也不適合寫死。</li>
+<li><b>不是所有錯都該由工具修。</b>模型查到正確的資料，卻用冷淡的語氣回覆，該改的是 prompt。</li>
+<li><b>不用模型決定，就不要做成工具。</b>每次都要查的會員等級，由程式先查好放進訊息，比等模型來要更快也更穩。</li>
+</ul>
+<p>改完要實際測。原文建議拿很多輸入去跑，看模型犯什麼錯，再回來修改。你以為清楚的說明，不一定真的清楚。</p>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/00-foundations/09-tool-design/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>同一個查詢，改良前與改良後兩個版本。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>4 項測試：只看得到自己的訂單、截斷有說明、不露出內部欄位、錯誤訊息有幫助</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：從零設計「重新配送」工具</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 5 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
+</tbody></table>
+
+<h3>假模型模擬了什麼？</h3>
+<p>這課的測試<b>完全沒有用到模型</b>，連 <code>fakeLlm</code> 都沒有。工具就是普通的函式，直接呼叫 <code>tool.run({ … })</code>，把自己當成會亂填參數的模型：</p>
+<pre data-lang="ts">const tool = searchMyOrders([order(1), order(2, "別人")], "me");
+const result = await tool.run({ customer_id: "別人", user: "別人" }); // 故意亂填
+assert.doesNotMatch(result, /A2/);                                  // 還是看不到</pre>
+<p>這能證明：不管填什麼，都看不到別人的訂單，錯誤訊息也列出了選項。它<b>證明不了</b>說明寫得好不好。真的模型會不會在對的時候選它、看到錯誤後會不會改對，要用真的模型測試才知道。<code>strict</code> 由 API 執行，在這些測試裡也沒有作用。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">為了方便閱讀，以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：改良前。</b></p>
+<pre data-lang="ts">run: (input) =&gt; {
+  const { user, status } = input as { user?: string; status?: string };                // 1
+  const rows = orders.filter((o) =&gt;
+    (!user || o.customerId === user) &amp;&amp; (!status || o.status === status));              // 2
+  if (rows.length === 0) throw new Error("E4001");                                       // 3
+  return JSON.stringify(rows);                                                           // 4
+}</pre>
+<ol>
+<li><code>as</code> 只是告訴 TypeScript「相信我」，執行時不會檢查。</li>
+<li><code>!user ||</code> 的意思是沒填就不篩選，所以<b>什麼都不填，會得到所有人的訂單</b>。在內部後台這很方便，交給模型就是漏洞。</li>
+<li>查不到和填錯，都是同一個看不懂的代碼。</li>
+<li>整列資料原封不動回傳，連內部的 <code>customerId</code> 也在裡面。</li>
+</ol>
+
+<p><b>第二段：改良後的規格。</b></p>
+<pre data-lang="ts">export function searchMyOrders(orders: Order[], customerId: string): AgentTool {  // 1
+  return {
+    spec: {
+      name: "search_my_orders",
+      strict: true,
+      input_schema: {
+        type: "object",
+        properties: {
+          status: { type: "string", enum: STATUSES,
+            description: "只列出這個狀態的訂單。不確定就不要填。" },               // 2
+        },
+        additionalProperties: false,                                             // 3
+      },
+    },</pre>
+<ol>
+<li><code>customerId</code> 是<b>建立工具</b>時傳入的，不是<b>呼叫工具</b>時。每位客人登入後，程式替他建立一個專屬的工具，之後 <code>run</code> 記得這個值（JavaScript 的 closure）。規格裡沒有這個參數，模型不知道它存在。</li>
+<li>「不確定就不要填」很重要。<code>status</code> 不在 <code>required</code> 裡，但模型看到有欄位，還是會想填點什麼。</li>
+<li>不接受規格以外的參數。</li>
+</ol>
+
+<p><b>第三段：改良後的執行。</b></p>
+<pre data-lang="ts">const status = (input as { status?: unknown }).status;
+if (status !== undefined &amp;&amp; !STATUSES.includes(status as string)) {
+  throw new Error(`沒有「${status}」這個狀態。可用的狀態：${STATUSES.join("、")}`);        // 1
+}
+const rows = orders
+  .filter((o) =&gt; o.customerId === customerId &amp;&amp; (status === undefined || o.status === status))
+  .sort((a, b) =&gt; b.date.localeCompare(a.date));                                        // 2
+if (rows.length === 0)
+  return status ? `沒有「${status}」的訂單。可以不填 status，再查一次全部訂單。` : "這位客人沒有任何訂單。"; // 3
+const lines = rows.slice(0, MAX_ROWS).map((o) =&gt; `${o.id}｜${o.date}｜${o.status}｜${o.item}｜${o.total} 元`);
+if (rows.length &gt; MAX_ROWS)
+  lines.push(`還有 ${rows.length - MAX_ROWS} 筆較舊的訂單沒有列出，請用 status 縮小範圍。`);   // 4</pre>
+<ol>
+<li>已經有 <code>strict</code>，為什麼還要檢查？因為這是你的函式最後的防線。哪天有人拿掉 <code>strict</code>，或從別的地方呼叫，它仍然安全。</li>
+<li>日期是 <code>YYYY-MM-DD</code>，照字串比較就等於照時間比較。</li>
+<li>查不到<b>不是錯誤</b>，所以用回傳而不是丟出例外，並建議下一步。模型填太窄時，就會想到放寬再查。</li>
+<li>最多 5 筆，截斷時說明還有多少。</li>
+</ol>
+
+<h2>確認你真的懂了</h2>
+<p>前五題判斷：該改<b>說明</b>（<code>description</code> 的文字），還是改<b>介面</b>（參數、可填的值）？</p>
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：從零設計重新配送工具</h2>
-<ol><li>打開 <code>code/00-foundations/09-tool-design/exercise.ts</code>，完成 <code>redeliveryTool</code>。規格寫在註解裡。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 00-foundations/09-tool-design/exercise.test.ts</pre></li></ol>
-<p>原文建議的自我檢查：只看名稱、說明和參數，你自己用得出來嗎？如果還要想一下，模型大概也一樣。</p>
-<details><summary>選做：用真的模型比較兩個版本（會產生少量費用）</summary><p>設定憑證的方式見<a href="02-augmented-llm.html">第 2 課</a>。</p><pre data-lang="sh">node 00-foundations/09-tool-design/main.ts</pre><p>比較兩個版本各走了幾步、填了什麼參數。一次結果不足以下結論，第 10 課會教你怎麼正式比較。</p></details>
+<p>打開 <code>exercise.ts</code>，完成 <code>redeliveryTool(today, book)</code>。它回傳一個工具，包含 <code>spec</code> 和 <code>run</code>。<code>today</code> 是今天的日期，<code>book</code> 會真的寫入預約，兩個都由程式傳入，不是模型填的。</p>
+<h3>先寫 spec</h3>
+<p>三個參數都必填：<code>order_id</code>、<code>date</code>、<code>time_slot</code>。照前面的 <code>searchMyOrders</code> 寫，再加上 <code>required</code>。說明至少 30 個字，想一想：</p>
+<ul>
+<li>客人只說「再送一次」，沒說日期。模型該猜一個，還是先問？</li>
+<li>它能不能改收件地址？包裹已經遺失時能不能用？</li>
+</ul>
+<h3>再寫 run</h3>
+<p>先檢查，全部通過才呼叫 <code>book</code>。參數可以用 <code>stringField(input, "date")</code> 取出，它會處理沒填的情況。</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="run 的檢查規則"><table style="min-width:560px"><thead><tr><th>輸入</th><th>結果</th></tr></thead><tbody>
+<tr><td><code>12/25</code>、<code>明天</code>、<code>2026-02-30</code></td><td>錯誤，訊息包含 <code>YYYY-MM-DD</code></td></tr>
+<tr><td>今天或更早</td><td>錯誤，訊息包含<b>今天的日期</b></td></tr>
+<tr><td>時段是 <code>半夜</code></td><td>錯誤，列出所有可用時段</td></tr>
+<tr><td>都正確</td><td>呼叫 <code>book</code>，回傳包含日期與時段的確認</td></tr>
+</tbody></table></div>
+
+<p>為什麼要告訴它今天幾號？模型沒有時鐘，只能靠你告訴它。只說「日期太早」，它不知道該往後多少。</p>
+<p>最容易漏掉的是 <code>2026-02-30</code>：格式正確，但日期不存在。JavaScript 不會報錯，而是自動換算成 3 月 2 日：</p>
+<pre data-lang="ts">new Date("2026-02-30T00:00:00Z").toISOString(); // "2026-03-02T00:00:00.000Z"</pre>
+<p>所以轉換之後，再和原本的字串比一比，就知道有沒有被偷偷改掉。<code>2026-13-01</code> 則會變成無效的日期，對它呼叫 <code>toISOString()</code> 會丟出另一種錯誤，要先用 <code>Number.isNaN(date.getTime())</code> 判斷。</p>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>名稱、說明長度、三個必填參數，以及 <code>additionalProperties: false</code></td></tr>
+<tr><td>2</td><td>時段用 <code>enum</code>，日期的說明寫出格式</td></tr>
+<tr><td>3</td><td>正確時真的預約，並回傳確認</td></tr>
+<tr><td>4</td><td>五種錯誤的日期都被擋下，而且沒有預約</td></tr>
+<tr><td>5</td><td>今天與過去的日期、錯誤的時段，訊息都有幫助</td></tr>
+</tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 5 項全過：</p>
+<pre data-lang="sh">node --test 00-foundations/09-tool-design/exercise.test.ts</pre>
+
+<p>還沒動手時，5 項都顯示 <code>Error: TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 出現 <code>+ undefined</code>、<code>- false</code>：漏了 <code>additionalProperties: false</code>。</li>
+<li>測試 4 說訊息不符合 <code>/YYYY-MM-DD/</code>，收到的是「今天是 2026-12-22…2026-02-30」：沒有檢查日期是否真的存在，被當成一般的過去日期了。</li>
+<li>測試 5 顯示 <code>Missing expected rejection</code>：今天也不行，比較時要用 <code>&lt;=</code>。</li>
+</ul>
+<details><summary>選做：用真的模型比較兩個版本（會產生少量費用）</summary><p>設定憑證的方式見 <a href="02-augmented-llm.html">M0-02</a>。</p>
+<pre data-lang="sh">node 00-foundations/09-tool-design/main.ts</pre>
+<p>比較兩個版本各走了幾步、填了什麼參數。只跑一次不足以下結論，M0-10 會教你怎麼正式比較。</p></details>
 
 <h2>回想前幾課</h2>
-<p>1. 第 2 課的 <code>get_order</code> 讓模型填訂單編號。它有什麼授權漏洞？用這課的方法怎麼補？<br>2. 「單筆退款不得超過 5000 元」應該用上面四種方式的哪一種？</p>
-<details><summary>看答案</summary><ol><li>模型填任何編號都查得到，包括別人的訂單。把登入客人的 ID 交給工具，查詢時同時比對訂單的主人。查不到和不屬於這位客人，要回傳相同的訊息，才不會洩漏某個編號存在。</li><li>第 3 種，執行前在程式裡檢查。說明裡也可以寫上限，減少無效的呼叫，但真正擋住的是程式。</li></ol></details>
+<p>1. M0-02 的 <code>get_order</code> 讓模型填訂單編號。它有什麼授權漏洞？用這課的方法怎麼補？<br>2. 「單筆退款不得超過 5000 元」該用四種修法的哪一種？<br>3. 這課的錯誤訊息，和 M0-03 gate 回傳的問題清單有什麼共同點？</p>
+<details><summary>看答案</summary><ol><li>模型填任何編號都查得到，包括別人的訂單。建立工具時傳入登入客人的 ID，查詢時同時比對訂單的主人。查不到和不屬於這位客人，要回傳相同的訊息，才不會洩漏某個編號存在。</li><li>第 3 種，執行前檢查。說明裡也可以寫上限，減少無效的呼叫，但真正擋住的是程式。</li><li>都是寫給模型看的，具體指出哪裡不對、該怎麼改，下一次才修得好。</li></ol></details>
 
 <h2>接下來</h2>
+<p>五個 workflow、agent 迴圈和工具都有了。<a href="10-support-agent.html">M0-10</a> 會把它們組成一個客服系統，並回答一個一直沒解決的問題：怎麼知道它真的有用？</p>
+<p>這課只談設計<b>一個</b>工具的基礎。工具多到幾十個時怎麼合併與命名、回傳要給多詳細、怎麼用評估一步步改進，會在 Module 1 深入。</p>
 <p><b>把你的 <code>description</code> 貼給我</b>，我會扮演模型，只看規格來使用它，再告訴你哪裡讓我猶豫。</p>
-<p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#appendix-2-prompt-engineering-your-tools">Appendix 2</a>，再讀 <a href="https://www.anthropic.com/research/writing-tools-for-agents">Writing effective tools for AI agents</a>。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/building-effective-agents#appendix-2-prompt-engineering-your-tools">Building effective agents</a>〉的 Appendix 2，以及 Claude 官方文件的 <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#best-practices-for-tool-definitions">Best practices for tool definitions</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
 trace(document.getElementById("trace"), {
   "改良前": { steps: [
-    ["model", "呼叫 query，user 填「王小明」"],
+    ["model", "要求呼叫 query，user 填「王小明」"],
     ["code", "內部用的是 c-77f3 這種代號，查不到，回傳 E4001"],
     ["model", "看不懂 E4001，改成不填 user 再試一次"],
     ["code", "沒有篩選條件，回傳所有客人的訂單"],
     ["model", "從幾百筆 JSON 裡找耳機，挑到別人的訂單"]],
     sum: "模型每一步都算合理，問題出在工具。而且這已經是資料外洩。" },
   "改良後": { steps: [
-    ["model", "呼叫 search_my_orders，不填 status"],
-    ["code", "依登入狀態只查這位客人，回傳兩筆精簡資料"],
-    ["model", "找到 1042 藍牙耳機運送中，回覆客人"]],
-    sum: "一次呼叫就找到，也不可能看到別人的訂單。" }
+    ["model", "要求呼叫 search_my_orders，不填 status"],
+    ["code", "依登入狀態只查這位客人，回傳精簡的幾行"],
+    ["model", "看到 1042 藍牙耳機運送中，回覆客人"]],
+    sum: "一次呼叫就找到，也不可能看到別人的訂單。" },
+  "填錯了也救得回來": { steps: [
+    ["model", "要求呼叫 search_my_orders，status 填「寄送中」"],
+    ["code", "沒有這個狀態，回傳錯誤，並列出四個可用的狀態"],
+    ["model", "改填「運送中」，再試一次"],
+    ["code", "回傳符合的訂單"]],
+    sum: "這是沒有 strict 時的情況。錯誤訊息寫得清楚，多一次來回就修正了。" }
 });
 quiz(document.getElementById("quiz"), ["改說明", "改介面"], [
   { q: "模型不知道這個工具只查得到近 90 天的訂單。", a: 0, why: "這是使用限制，寫進說明，模型才知道查不到時代表什麼。" },
   { q: "狀態只有四種，模型卻自己發明「寄送中」。", a: 1, why: "用 enum 限制可填的值，比在說明裡提醒可靠。" },
   { q: "說明只寫「查詢資料」，客人問保固時，模型沒想到要用它。", a: 0, why: "模型靠說明判斷何時該用。寫清楚它查得到什麼，以及適用的情況。" },
-  { q: "agent 離開根目錄後，常把相對路徑填錯。", a: 1, why: "原文的例子：改成只接受絕對路徑，錯誤就消失了。" },
+  { q: "agent 換目錄後，常把相對路徑填錯。", a: 1, why: "原文的例子：改成只接受絕對路徑，錯誤的原因就消失了。" },
   { q: "模型偶爾在 user 參數填入其他客人。", a: 1, why: "拿掉這個參數，由程式從登入狀態帶入。授權不能靠提醒。" },
-  { q: "模型不知道回傳的金額已包含運費，又多加了一次。", a: 0, why: "在說明裡寫清楚回傳值的意義。也可以把欄位命名得更明確，但首先要說清楚。" }
+  { q: "工具要讓模型修改一份 2000 行的檔案。哪種參數最容易寫對？", options: ["含行號與行數的 diff", "整份檔案，放進 JSON 字串", "要換掉的原文，以及新的內容"], a: 2, why: "Diff 要先算行數，整份檔案要重寫 2000 行並全部跳脫。只寫要換的那一段，內容少，也不用計算。" },
+  { q: "讀程式：客人沒有「已退款」的訂單，模型用這個狀態查詢。改良後的工具會怎樣？", options: ["丟出錯誤，is_error 是 true", "回傳一句話，建議不填 status 再查", "回傳空字串"], a: 1, why: "狀態本身正確，只是沒有資料，所以不算錯誤。空字串會讓模型不知道是沒資料還是壞掉了。" }
 ]);
 </script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
 </body></html>

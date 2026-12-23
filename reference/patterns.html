@@ -6,14 +6,80 @@
 <nav class="top" aria-label="本頁相關連結"><a href="glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents">原文</a></nav>
 <main><h1>Pattern 速查表</h1>
 <p>從上往下選，第一個夠用的就停。每往下一步，都要能說出它改善了什麼。</p>
-<dl>
-<dt><a href="../lessons/00-foundations/02-augmented-llm.html">單次呼叫，加上檢索與範例</a></dt><dd>用在：一個輸入、一個輸出。<br>小心：工具失敗也要把錯誤回傳給模型。</dd>
-<dt><a href="../lessons/00-foundations/03-prompt-chaining.html">Prompt chaining</a></dt><dd>用在：能拆成固定順序的步驟。<br>小心：前面漏掉的，後面看不出來，所以要加 gate。</dd>
-<dt><a href="../lessons/00-foundations/04-routing.html">Routing</a></dt><dd>用在：類別明確，分開處理比較好，而且分得準。<br>小心：留一條「不確定」的路，並量測準確率。</dd>
-<dt><a href="../lessons/00-foundations/05-parallelization.html">Parallelization</a></dt><dd>用在：子任務互相獨立，或需要多次判斷。<br>小心：省時間，不省錢；要有併發上限。</dd>
-<dt><a href="../lessons/00-foundations/06-orchestrator-workers.html">Orchestrator-workers</a></dt><dd>用在：看過輸入，才知道有哪些子任務。<br>小心：執行前先檢查計畫，並限制任務數量。</dd>
-<dt><a href="../lessons/00-foundations/07-evaluator-optimizer.html">Evaluator-optimizer</a></dt><dd>用在：標準說得清楚，修改後確實會變好。<br>小心：要有輪數上限，evaluator 要和真人對答案。</dd>
-<dt><a href="../lessons/00-foundations/08-agent-loop.html">Agent</a></dt><dd>用在：步數與路徑無法事先寫死，而且有環境回饋。<br>小心：步數上限、真人核准、重複執行也安全。</dd>
+<h2 id="choose">選型順序</h2>
+<ol>
+<li><b>單次 prompt</b>：把指示寫清楚、附上範例，夠好就停在這裡。（<a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01</a>）</li>
+<li><b>缺資料，或需要動作</b>：加上檢索或工具，成為 <a href="#p-augmented-llm">augmented LLM</a>。</li>
+<li><b>一次做不好，但步驟寫得出來</b>：用固定的 workflow。
+<ul>
+<li>步驟有先後 → <a href="#p-prompt-chaining">prompt chaining</a></li>
+<li>不同類型要不同處理 → <a href="#p-routing">routing</a></li>
+<li>彼此獨立，或要多次判斷 → <a href="#p-parallelization">parallelization</a></li>
+<li>看過輸入才知道有哪些子任務 → <a href="#p-orchestrator-workers">orchestrator-workers</a></li>
+<li>要反覆修改才會好 → <a href="#p-evaluator-optimizer">evaluator-optimizer</a></li>
+</ul></li>
+<li><b>路徑寫不出來，而且有環境回饋、錯誤可以控制</b>：才用 <a href="#p-agent-loop">agent</a>。</li>
+</ol>
+<p>可以混用，例如先 routing，只有需要調查的那一類才交給 agent（<a href="../lessons/00-foundations/10-support-agent.html">M0-10</a>）。</p>
+<h2 id="patterns">七個核心模式</h2>
+<p>成本是相對於單次呼叫的大致趨勢，不是實測數字。</p>
+<dl class="glossary">
+<dt id="p-augmented-llm">Augmented LLM</dt>
+<dd><b>定義</b><span>一次模型呼叫，加上檢索、工具或記憶。</span></dd>
+<dd><b>後端類比</b><span>一支 API handler：先查資料，再呼叫下游，最後組出回應。</span></dd>
+<dd><b>適合</b><span>一個輸入、一個輸出，只是缺少資料，或需要做一個簡單的動作。</span></dd>
+<dd><b>不要用</b><span>缺的資料固定又很短時，直接寫進 prompt。三種能力不要一次全部加上，每一種都會帶來 token 與雜訊。</span></dd>
+<dd><b>失敗時</b><span>工具失敗時，把錯誤放進 <code>tool_result</code> 交回模型。檢索不到就明說沒有資料，不要讓它猜。</span></dd>
+<dd><b>成本</b><span>延遲低，用到工具時多一次來回。Token 隨放進去的資料增加。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/00-foundations/02-augmented-llm.html">M0-02</a></span></dd>
+<dt id="p-prompt-chaining">Prompt chaining</dt>
+<dd><b>定義</b><span>把任務拆成固定順序的步驟，前一步的輸出是下一步的輸入。</span></dd>
+<dd><b>後端類比</b><span>Unix pipe，或分階段的 ETL。</span></dd>
+<dd><b>適合</b><span>步驟固定、前後相依，而且中間結果檢查得出好壞。</span></dd>
+<dd><b>不要用</b><span>步驟彼此無關（改用平行）、步驟數量要看情況（改用 orchestrator 或 agent），或必須立即回應。</span></dd>
+<dd><b>失敗時</b><span>在步驟之間放 gate。沒通過就附上問題重試，次數用完改用備案或中止，不要讓壞資料往下傳。</span></dd>
+<dd><b>成本</b><span>延遲是每一步相加。Token 比單次呼叫多，重試會再增加。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/00-foundations/03-prompt-chaining.html">M0-03</a></span></dd>
+<dt id="p-routing">Routing</dt>
+<dd><b>定義</b><span>先分類輸入，再交給專門的流程。</span></dd>
+<dd><b>後端類比</b><span>API gateway 依路徑轉送，或 <code>switch</code>。</span></dd>
+<dd><b>適合</b><span>類別界線清楚、各類需要不同處理，而且分得準。</span></dd>
+<dd><b>不要用</b><span>所有類別做的事都一樣，或連人都分不清楚。</span></dd>
+<dd><b>失敗時</b><span>留一條「不確定」的路，轉給真人或通用流程。記下每次分類，定期量測準確率。</span></dd>
+<dd><b>成本</b><span>多一次短的分類呼叫。簡單的問題能交給便宜的模型，整體費用可能反而降低。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/00-foundations/04-routing.html">M0-04</a></span></dd>
+<dt id="p-parallelization">Parallelization：sectioning／voting</dt>
+<dd><b>定義</b><span>同時執行多個呼叫，再由程式合併。Sectioning 是分工做不同的事，voting 是同一件事做很多次再看票數。</span></dd>
+<dd><b>後端類比</b><span><code>Promise.all</code>；voting 像 quorum。</span></dd>
+<dd><b>適合</b><span>Sectioning：子任務互相獨立。Voting：單次判斷不夠可靠，多看幾次能提高把握。</span></dd>
+<dd><b>不要用</b><span>後一步需要前一步的結果，或模型每次都犯同樣的錯（投票也救不了）。</span></dd>
+<dd><b>失敗時</b><span>設定併發上限，避免 429。單項失敗要標成錯誤，不能當成通過；必要的項目失敗，就整體失敗。</span></dd>
+<dd><b>成本</b><span>等待時間由最慢的一個決定。Token 不會變少，voting 隨票數增加。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/00-foundations/05-parallelization.html">M0-05</a></span></dd>
+<dt id="p-orchestrator-workers">Orchestrator-workers</dt>
+<dd><b>定義</b><span>由一個模型看過輸入，決定要拆成哪些子任務，分派給 worker，最後彙整。</span></dd>
+<dd><b>後端類比</b><span>Job dispatcher，或 build system 依改動產生 task graph。</span></dd>
+<dd><b>適合</b><span>看過內容才知道有哪些事要做，但各項可以獨立完成。</span></dd>
+<dd><b>不要用</b><span>每次拆法都一樣（改用 sectioning），或要看結果才能決定下一步（改用 agent）。</span></dd>
+<dd><b>失敗時</b><span>執行前由程式檢查計畫，並限制任務數量。單一 worker 失敗就個別重試，回報哪些沒完成。</span></dd>
+<dd><b>成本</b><span>至少規劃、執行、彙整三段等待。Token 隨任務數量變動，不設上限就無法預估。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/00-foundations/06-orchestrator-workers.html">M0-06</a></span></dd>
+<dt id="p-evaluator-optimizer">Evaluator-optimizer</dt>
+<dd><b>定義</b><span>一個模型產生，另一個依標準評估並給意見，反覆修改。</span></dd>
+<dd><b>後端類比</b><span>Code review 的修改迴圈。</span></dd>
+<dd><b>適合</b><span>標準說得清楚，而且照著意見修改確實會變好。</span></dd>
+<dd><b>不要用</b><span>規則寫得出來（用程式檢查）、沒有人說得出標準，或第一版就夠好。</span></dd>
+<dd><b>失敗時</b><span>設定最大輪數。用完時回傳問題最少的一版，標示未通過並交給真人。定期和真人的判斷核對。</span></dd>
+<dd><b>成本</b><span>每一輪至少兩次呼叫，而且要依序。延遲與 token 都隨輪數增加。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/00-foundations/07-evaluator-optimizer.html">M0-07</a></span></dd>
+<dt id="p-agent-loop">Agent loop</dt>
+<dd><b>定義</b><span>模型在迴圈裡使用工具，依環境回饋決定下一步，直到完成或被停止。</span></dd>
+<dd><b>後端類比</b><span>事件迴圈，只是下一步由模型決定。</span></dd>
+<dd><b>適合</b><span>步數與路徑無法事先寫死，每一步都有真實的回饋，而且出錯的代價可以控制。</span></dd>
+<dd><b>不要用</b><span>步驟畫得出來、沒有環境回饋，或錯誤無法挽回又設不了關卡。</span></dd>
+<dd><b>失敗時</b><span>步數用完或原地打轉就停止，交給真人。高風險動作先核准，重複執行也要安全，權限給到最小。</span></dd>
+<dd><b>成本</b><span>最難預估。每一步都要重送歷史，所以步數越多，token 增加得越快。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/00-foundations/08-agent-loop.html">M0-08</a></span></dd>
 </dl>
 <h2>工具設計</h2>
 <p>不論選哪個 pattern，只要用到工具就適用。</p>

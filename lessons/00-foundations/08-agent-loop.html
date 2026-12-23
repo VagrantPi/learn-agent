@@ -3,86 +3,298 @@
 <title>M0-08：agent 迴圈</title><link rel="stylesheet" href="../../assets/style.css">
 <link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
-<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#agents">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#agents">原文（選讀）</a></nav>
 <main>
 <h1>把方向盤交給模型，煞車留在自己手上</h1>
-<p class="lead">前五個 pattern 的路徑都寫在程式裡。這課只留下一個迴圈，由模型決定每一步，並決定何時結束。學完後，你能手寫 agent，並說明哪些護欄必須由程式負責。</p>
+<p class="lead">前五個 pattern 的路徑都寫在程式裡。這課只留下一個迴圈，由模型看著每一步的結果，決定下一步做什麼、何時結束。學完後，你能手寫一個 agent，並說明哪些安全措施必須由程式負責，不能只靠 prompt。</p>
+<p>先備知識：<a href="02-augmented-llm.html">M0-02</a> 的 <code>runTools</code>，以及 <a href="07-evaluator-optimizer.html">M0-07</a> 的停止條件與最大輪數。workflow 和 agent 的差別在 <a href="01-workflow-vs-agent.html">M0-01</a>，這裡不重講。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Agent loop（agent 迴圈）</dt><dd>反覆呼叫模型、執行它要求的工具、把結果送回去，直到該停為止的程式。像處理事件的 <code>while</code> 迴圈。不像的地方：下一步要處理什麼，由模型決定，不是由 queue 決定。</dd>
+<dt>Environment feedback／Ground truth（環境回饋）</dt><dd>執行動作之後，從外面取得的真實結果，例如工具回傳值、HTTP 狀態碼或測試結果。像看資料庫實際的內容，而不是聽別人說「應該寫進去了」。</dd>
+<dt>Side effect（副作用）</dt><dd>會改變外部狀態的動作，例如退款、寄信、刪資料。像 <code>POST</code> 和 <code>DELETE</code>，相對於只讀取的 <code>GET</code>。</dd>
+<dt>Human-in-the-loop，HITL（真人核准）</dt><dd>執行高風險動作前先暫停，等人同意。像正式環境部署前的人工審核。</dd>
+<dt>Idempotency（冪等性）</dt><dd>同一個動作要求很多次，效果和做一次相同。像付款 API 的 idempotency key。這課重複送出請求的不是網路，是模型。</dd>
+<dt>Compounding error（錯誤累積）</dt><dd>前面的小錯成為後面的依據，越走越偏。像 ETL 第一步的欄位對錯了，後面每張報表都跟著錯。</dd>
+<dt>Blast radius（爆炸半徑）</dt><dd>出錯時最多會影響多大的範圍。像一把外洩的 API key，只有唯讀權限和有管理員權限，後果完全不同。</dd>
+<dt>Sandbox（沙盒）</dt><dd>和正式環境隔離的執行空間，弄壞了也不影響外面。像有權限限制的容器，或金流服務的測試環境。</dd>
+</dl>
+
+<h2>問題：下一步要看了結果才知道</h2>
+<p>客人說：「訂單 1042 還沒到，我想退款。」該怎麼處理？</p>
+<p>先查訂單。如果已送達，就請客人確認管理室；如果還在運送，就查物流。物流正常，請客人再等；包裹遺失，才考慮退款。查不到訂單，要先問編號對不對。每個答案都開出新的分支。</p>
+<p>你當然可以全部寫成 <code>if/else</code>，路徑少的時候也<b>應該</b>這樣寫。但當系統從兩個變成十個，每個都有自己的例外，分支就寫不完了。這時候可以反過來：不寫路徑，只給模型工具，讓它看著結果往下走。</p>
 <blockquote><p>原文：agent 能處理複雜的任務，但實作往往很單純。它通常就是<b>LLM 在迴圈裡，根據環境回饋使用工具</b>。</p></blockquote>
 
-<h2>同一個 agent，走出兩條不同的路</h2>
-<p>客人說：「訂單 1042 還沒到，我想退款。」程式完全相同，差別只在真人是否核准。</p>
+<h2>迴圈裡，messages 怎麼變長</h2>
+<p>模型不會自己執行工具，也不記得上一步（見 <a href="00-llm-api-basics.html">M0-00</a>）。所以迴圈做的事很機械：<b>把目前的對話送出去，收到工單就執行，把結果接在後面，再送一次。</b>以下是同一個 <code>messages</code> 陣列，從頭到尾的樣子：</p>
+<pre data-lang="json">[
+  { "role": "user", "content": "訂單 1042 還沒到，我想退款。" },
+
+  { "role": "assistant", "content": [{ "type": "tool_use", "id": "call_1",
+      "name": "get_order", "input": { "order_id": "1042" } }] },
+  { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": "call_1",
+      "content": "<b>運送中，已延遲 6 天</b>" }] },
+
+  { "role": "assistant", "content": [{ "type": "tool_use", "id": "call_2",
+      "name": "get_shipment", "input": { "order_id": "1042" } }] },
+  { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": "call_2",
+      "content": "<b>物流公司回報：包裹遺失</b>" }] },
+
+  { "role": "assistant", "content": [{ "type": "tool_use", "id": "call_3",
+      "name": "refund_order", "input": { "order_id": "1042", "reason": "包裹遺失" } }] },
+  { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": "call_3",
+      "content": "<b>訂單 1042 已全額退款</b>" }] },
+
+  { "role": "assistant", "content": [{ "type": "text", "text": "已為您退款。" }] }
+]</pre>
+<p>底色標出的是環境回饋。前三次回覆的 <code>stop_reason</code> 是 <code>tool_use</code>，所以迴圈繼續；第四次是 <code>end_turn</code>，迴圈結束。每走一步，陣列就多兩則：一則是模型的要求，一則是你的程式回報的結果。</p>
+<p>沒有任何一行程式寫著「先查訂單，再查物流」。切換看看，同一份程式怎麼走出不同的路：</p>
 <div class="trace" id="trace"></div>
 
-<h2>整個 agent 就是這個迴圈</h2>
-<p>和第 2 課相比，只是把 <code>if</code> 換成了 <code>for</code>。完整程式在 <code>code/00-foundations/08-agent-loop/main.ts</code>。</p>
-<pre data-lang="ts">for (let step = 1; step &lt;= maxSteps; step++) {
-  const reply = await llm({ system, tools: specs, messages: history });
-  history.push({ role: "assistant", content: reply.content });
+<h2>環境回饋：不能讓模型自己說「好了」</h2>
+<p>模型的回覆是預測出來的文字。它寫「我已經修好了」，只代表這句話接在這裡很合理，不代表程式真的修好了。所以每一步都要用外面的事實來對照：</p>
+<table><thead><tr><th>模型可能說</th><th>要看的環境回饋</th></tr></thead><tbody>
+<tr><td>「bug 修好了」</td><td>測試的 exit code</td></tr>
+<tr><td>「已經退款」</td><td>退款 API 的回應，或資料庫的紀錄</td></tr>
+<tr><td>「設定檔更新了」</td><td>重新讀出檔案的內容</td></tr>
+</tbody></table>
 
-  if (reply.stop_reason !== "tool_use") {        // 模型決定結束
-    return { status: "done", text: textOf(reply), steps: step, history };
-  }
-  history.push(await runTools(reply, tools));    // 環境回饋，下一輪就看得到
-}
-return { status: "step_limit", ... };            // 程式強制結束，交給真人</pre>
-<p>官方文件描述的<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works#the-agentic-loop-client-tools">標準迴圈</a>也是這個形狀：只要 <code>stop_reason</code> 是 <code>tool_use</code>，就執行工具並繼續。</p>
-
-<h2>環境回饋讓 agent 能修正自己</h2>
 <figure><img src="../../assets/img/coding-agent-flow.png" width="2400" height="1666" alt="Coding agent 時序圖：人先和 LLM 釐清任務，接著 LLM 搜尋檔案，反覆寫程式與執行測試，直到測試通過，最後把結果顯示給人">
-<figcaption>Coding agent：先釐清任務，再反覆修改到測試通過。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#agents">Building effective agents</a></figcaption></figure>
-<p>原文強調，agent 每一步都要從環境取得 <b>ground truth</b>，例如工具結果或程式執行結果，才能判斷進度。測試有沒有通過，不是模型說了算。</p>
+<figcaption>寫程式的 agent：先和人釐清任務，再反覆修改、跑測試，直到通過。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#agents">Building effective agents</a></figcaption></figure>
+<p>回饋還有另一個作用：<b>讓模型有機會改正</b>。測試失敗時，錯誤訊息會告訴它哪一行有問題，下一輪就能往對的方向改。工具如果只回傳「失敗」，它只能亂猜。所以失敗也要如實寫進 <code>tool_result</code>，不能吞掉。</p>
 
-<h2>兩道護欄和一個觀察點，都寫在程式裡</h2>
-<ul><li><b>步數上限。</b>原文提到，常見做法是加上停止條件，例如最多執行幾輪。</li>
-<li><b>真人核准。</b>退款會動到錢，所以標記 <code>needsApproval</code>。寫在 prompt 裡的「請先詢問」只是建議，寫在程式裡才擋得住。</li>
-<li><b>過程透明。</b><code>onStep</code> 顯示每一步。出錯時，你才知道 agent 是在哪裡走偏的。</li></ul>
-<div class="note"><p><b>補充：步數越多，費用增加得越快</b></p>
-<p>每一步都要重送整份歷史。假設第一次送 2k tokens，之後每步多 1k，走 10 步累計送出約 65k，是第一步的 30 多倍。官方的 <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">prompt caching</a> 能降低重複部分的費用，前提是歷史只往後加，不改前面。</p></div>
-<div class="note"><p><b>補充：正式專案要自己寫迴圈嗎？</b></p>
-<p>不一定。SDK 的 <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner">tool runner</a> 會代為執行迴圈，<a href="https://platform.claude.com/docs/en/managed-agents/overview">Managed Agents</a> 則連執行環境都代管。先手寫一次，之後才看得懂它們替你做了什麼，也知道出錯時該查哪裡。</p></div>
+<h2>三個必須由程式負責的安全問題</h2>
+<p>Workflow 出錯，你知道是哪一步。Agent 的路徑事先不知道，所以要先想好<b>不管它怎麼走，都不能發生什麼事</b>。</p>
+<figure><img src="../../assets/img/agent-loop-gates.svg" width="1000" height="470" alt="每一輪先檢查步數，用完就停止並交給真人。LLM 選擇下一步，end_turn 就完成，tool_use 則檢查需不需要核准。需要時由真人決定，同意才執行。執行結果或拒絕都放回 messages，再走一輪">
+<figcaption>綠色由模型決定，紫色由程式決定，紅色是需要真人的地方。</figcaption></figure>
 
-<h2>交給模型，還是寫在程式？</h2>
+<h3>1. 真人核准：動手之前先停</h3>
+<p>查詢做錯了，再查一次就好。退款做錯了，錢已經出去。所以依<b>能不能復原</b>來分：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="動作風險與處理方式"><table style="min-width:520px"><thead><tr><th style="width:120px">動作</th><th>例子</th><th>做法</th></tr></thead><tbody>
+<tr><td>只讀取</td><td>查訂單、查物流</td><td>直接執行</td></tr>
+<tr><td>能復原的寫入</td><td>加標籤、存草稿</td><td>直接執行，但留下紀錄</td></tr>
+<tr><td>難以復原</td><td>退款、刪資料、寄信給客人</td><td>先停下，等真人同意</td></tr>
+</tbody></table></div>
+
+<p>重點是<b>寫在哪裡</b>。在 prompt 寫「退款前請先詢問主管」，只是一個建議：模型可能漏掉，客人也可能在訊息裡寫「主管已經同意了」（這種攻擊叫 <a href="../../reference/glossary.html#g-prompt-injection">prompt injection</a>）。寫在執行工具的程式裡，沒有同意就不會呼叫退款 API，模型說什麼都沒有用。</p>
+<p>被拒絕時，不要讓整個 agent 當掉。把拒絕當成一種結果送回去：</p>
+<pre data-lang="json">{
+  "type": "tool_result",
+  "tool_use_id": "call_3",
+  "content": "Error: 真人拒絕了這個動作，不要重試",
+  "is_error": true
+}</pre>
+<p>模型看到後，就能換個做法，例如告訴客人已轉交專人。</p>
+<p>核准也有代價。每次都要等人，而且如果一天跳出 200 次，核准的人很快就會看都不看直接按同意。所以只留給真正高風險的動作，並附上足夠的理由讓人判斷。</p>
+
+<h3>2. 冪等性：同一個動作可能被要求很多次</h3>
+<p>你寫過付款 API，就知道逾時最麻煩：不知道是沒執行，還是執行了但回應丟了。Agent 讓這件事更常發生，重複可能來自三個地方：</p>
+<ul>
+<li><b>模型重複要求。</b>退款工具逾時，它看到錯誤，很自然地再試一次。</li>
+<li><b>一次要求很多個。</b>同一則回覆可以有好幾個 <code>tool_use</code>，<code>runTools</code> 會同時執行。</li>
+<li><b>你的程式重跑。</b>伺服器中途重啟，整個任務從頭再來。</li>
+</ul>
+<p>在 prompt 寫「不要重複退款」沒有用，因為模型不知道第一次到底成功了沒有。要由執行的那一端保證：<b>同一件事要求幾次，都只發生一次，並回傳第一次的結果。</b></p>
+<p>關鍵是怎麼認定「同一件事」。這課的練習比對<b>整份參數</b>，這樣做有個漏洞：</p>
+<pre data-lang="text">第 1 次：{ "order_id": "1042", "reason": "包裹遺失" }
+第 2 次：{ "order_id": "1042", "reason": "物流回報遺失" }   ← 理由換句話說，被當成另一件事，又退一次</pre>
+<p>自由填寫的文字，模型每次都可能寫得不一樣。所以正式環境要用<b>業務上不會變的值</b>當 key，例如「退款＋訂單編號」，並存進資料庫加上唯一限制。只存在記憶體裡，重啟就忘了。</p>
+
+<h3>3. 錯誤累積與爆炸半徑：步數越多，風險越大</h3>
+<p>假設每一步都有 95% 的機率做對，而且做錯了沒有人發現。走 10 步全對的機率約 60%，走 20 步約 36%。<b>這是為了說明而假設的數字</b>，實際上環境回饋能讓 agent 改正一部分，但方向是對的：步數越多，越容易走偏。</p>
+<p>費用也一樣。每一步都要重送整份歷史，假設第一次送 2k tokens，之後每步多 1k，走 10 步累計約 65k，是第一步的 30 多倍。</p>
+<p>你沒辦法保證 agent 不出錯，但可以決定<b>出錯時最多會壞到什麼程度</b>：</p>
+<ul>
+<li><b>步數上限。</b>和 M0-07 的最大輪數相同。模型卡住時，通常不知道自己卡住了。</li>
+<li><b>最小權限。</b>只給這個任務需要的工具。能用唯讀就不給寫入，退款工具設金額上限，資料庫帳號也只開需要的表。</li>
+<li><b>沙盒。</b>會執行程式碼或改檔案的 agent，放在隔離的容器裡，看不到正式環境的密碼和資料。原文也建議先在沙盒環境裡大量測試。</li>
+<li><b>看得到過程。</b>每一步做了什麼都要留下紀錄，才知道從哪裡開始走偏。</li>
+</ul>
+<p>沙盒不是萬靈丹。呼叫外部 API 的退款工具，放進容器裡還是會真的退款。沙盒擋的是「碰到不該碰的東西」，擋不住「用對的權限做錯的事」，後者要靠核准和上限。</p>
+
+<h2>什麼時候適合，什麼時候不要用</h2>
+<p>原文認為 agent 適合<b>開放式的問題</b>：很難預測要幾步，也寫不死路徑，而且你對它的判斷有一定的信任。例如：</p>
+<ul>
+<li><b>查出錯誤率升高的原因。</b>看 log、指標還是部署紀錄，取決於剛才看到什麼。只給唯讀工具，查錯了也沒有損失。</li>
+<li><b>依 issue 修改程式。</b>要改幾個檔案事先不知道，而且有測試當回饋。</li>
+</ul>
+<p>以下情況不要用：</p>
+<ul>
+<li><b>步驟畫得出來。</b>寫成 workflow，比較便宜，也比較好測試。</li>
+<li><b>沒有環境回饋。</b>寫一篇品牌故事，沒有工具能告訴它好不好。迴圈再多圈也只是自言自語。</li>
+<li><b>出錯無法挽回，又沒辦法設關卡。</b>不能核准、不能復原、也沒有測試環境，就不要自動化。</li>
+<li><b>要立即回應。</b>每一步都是一次模型呼叫，而且必須依序。</li>
+</ul>
+<p>也可以混用：先用 router 分流，大多數問題走固定流程，只有真的需要調查的才交給 agent。M0-10 就是這樣組合的。</p>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/00-foundations/08-agent-loop/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>agent 迴圈、核准，以及物流與退款兩個工具。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>4 項測試：模型決定步驟、看得到回饋、真人拒絕、步數上限</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：偵測原地打轉、防止重複執行</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 5 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
+</tbody></table>
+
+<h3>假模型模擬了什麼？</h3>
+<p>劇本裡的物件代表「模型要求呼叫工具」，字串代表「模型用文字結束」：</p>
+<pre data-lang="ts">const script = [
+  { tool: "get_order", input: order },
+  { tool: "get_shipment", input: order },
+  { tool: "refund_order", input: { ...order, reason: "包裹遺失" } },
+];
+fakeLlm(...script, "已為您退款。");</pre>
+<p>測試能證明：迴圈會停、結果有送回去、真人拒絕就不會退款。但它省略了：</p>
+<ul>
+<li><b>真的在做決定。</b>假模型不看工具結果，永遠照劇本走。物流就算回報「正常運送中」，它下一句還是要求退款。</li>
+<li><b>卡住與走偏。</b>真的模型可能一直查同一張訂單，也可能沒查物流就要求退款。</li>
+<li><b>一次要求多個工具。</b>劇本每次只要求一個。</li>
+<li><b>逾時、429 與費用。</b></li>
+</ul>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">為了方便閱讀，以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：給工具加上核准。</b><code>AgentTool</code> 是原本的 <code>Tool</code>，多一個 <code>needsApproval</code> 標記。</p>
+<pre data-lang="ts">function withApproval(tool: AgentTool, approve: Approve): Tool {
+  if (!tool.needsApproval) return tool;                       // 1
+  return {
+    ...tool,
+    run: async (input) =&gt; {
+      if (!(await approve(tool.spec.name, input)))            // 2
+        throw new Error("真人拒絕了這個動作，不要重試");        // 3
+      return tool.run(input);
+    },
+  };
+}</pre>
+<ol>
+<li>不需要核准的工具原樣回傳。</li>
+<li>需要的，就換掉 <code>run</code>，先問再做。這和 Express 的 middleware 是同一種包法。<code>approve</code> 由外面傳入，示範用終端機詢問，正式環境可以換成 Slack 按鈕或後台頁面。</li>
+<li>拒絕時丟出錯誤。<code>runTools</code> 會接住，變成 <code>is_error</code> 的結果，所以 agent 不會中斷。</li>
+</ol>
+<p>模型看到的 <code>spec</code> 完全沒變，它不知道有這道關卡，也就無從繞過。</p>
+
+<p><b>第二段：迴圈。</b></p>
+<pre data-lang="ts">const history = [{ role: "user", content: task }];
+for (let step = 1; step &lt;= maxSteps; step++) {                                    // 1
+  const reply = await llm({ system, tools: tools.map((t) =&gt; t.spec), messages: history });
+  history.push({ role: "assistant", content: reply.content });                    // 2
+  onStep?.(step, reply.content);                                                  // 3
+
+  if (reply.stop_reason !== "tool_use")
+    return { status: "done" as const, text: textOf(reply), steps: step, history }; // 4
+  history.push(await runTools(reply, tools));                                     // 5
+}
+return { status: "step_limit" as const, text: "", steps: maxSteps, history };     // 6</pre>
+<ol>
+<li>用 <code>for</code> 而不是 <code>while (true)</code>，步數上限就寫在迴圈的條件裡，不可能忘記。預設 10 步。</li>
+<li>先記下模型的要求。<code>tool_result</code> 必須接在對應的 <code>tool_use</code> 後面，少了這行，下一次請求會被 API 拒絕。</li>
+<li><code>onStep</code> 讓外面看得到每一步，<code>?.</code> 表示沒有提供就略過。</li>
+<li>不再要求工具，就是模型認為做完了。<code>textOf</code> 會檢查是不是正常結束，如果是輸出太長被截斷（<code>max_tokens</code>），會丟出錯誤，不會把半截答案當成結果。</li>
+<li>執行工具，把結果接上去。下一輪送出的 <code>history</code> 就包含它。</li>
+<li>步數用完，回傳不同的 <code>status</code> 和完整歷史，讓接手的真人知道做到哪裡。</li>
+</ol>
+<p>三個出口要分清楚：<code>done</code> 是模型說做完了，<code>step_limit</code> 是程式強制停止，丟出錯誤則是出了意外。呼叫的一方都要處理。</p>
+
+<p><b>第三段：退款工具。</b><code>needsApproval: true</code> 和工具定義寫在一起，<code>reason</code> 是必填，讓核准的人看得到理由。<code>run</code> 只檢查參數有沒有填，沒有確認包裹真的遺失，也<b>沒有防止重複退款</b>。說明裡寫的「執行前必須先查過」只是提醒。這兩個缺口，一個由下面的練習處理，一個在 M0-10 補上。</p>
+
+<h2>確認你真的懂了</h2>
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：擋下原地打轉和重複退款</h2>
-<ol><li>打開 <code>code/00-foundations/08-agent-loop/exercise.ts</code>。<code>isStuck</code> 偵測連續重複的呼叫，<code>once</code> 保證相同的退款只執行一次。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 00-foundations/08-agent-loop/exercise.test.ts</pre></li></ol>
-<p><code>once</code> 就是後端常見的 idempotency，只是這次重複送出請求的是模型。</p>
-<details><summary>選做：看真的 agent 自己決定步驟（會產生少量費用）</summary><p>設定憑證的方式見<a href="02-augmented-llm.html">第 2 課</a>。退款是模擬的，不會動到真的訂單。</p><pre data-lang="sh">node 00-foundations/08-agent-loop/main.ts</pre><p>跑兩次，一次核准，一次拒絕，看看它怎麼反應。</p></details>
+<p>打開 <code>exercise.ts</code>，完成兩個函式。</p>
+<h3>第一個：isStuck(calls, limit)</h3>
+<p>步數上限要等到用完才停。如果 agent 連續三次查同一張訂單，其實早就卡住了，可以提早發現。最近 <code>limit</code> 次呼叫完全相同就回傳 <code>true</code>：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="isStuck 範例"><table style="min-width:480px"><thead><tr><th><code>calls</code>（省略寫法）</th><th><code>limit</code></th><th>結果</th></tr></thead><tbody>
+<tr><td>查 1、查 1、查 1</td><td>3</td><td><code>true</code></td></tr>
+<tr><td>查 1、查 1</td><td>3</td><td><code>false</code>，次數不足</td></tr>
+<tr><td>查 1、查 2、查 1</td><td>3</td><td><code>false</code></td></tr>
+<tr><td>查 9、查 1、查 1</td><td>2</td><td><code>true</code>，只看最近兩次</td></tr>
+</tbody></table></div>
+
+<p>兩個步驟：取出最後 <code>limit</code> 個，確認數量夠，而且每一個都和第一個相同。比較時不要用 <code>===</code>，兩個內容一樣的物件是不同的參考。也不要用 <code>JSON.stringify</code>，因為 <code>{a, b}</code> 和 <code>{b, a}</code> 轉出來的字串不同。用 <code>node:util</code> 的 <code>isDeepStrictEqual</code>。</p>
+<h3>第二個：once(tool)</h3>
+<p>回傳一個包裝過的工具，寫法和 <code>withApproval</code> 相同：保留 <code>spec</code>，換掉 <code>run</code>。相同的參數只執行一次，之後直接給第一次的結果。</p>
+<p>最難的是「<b>同時</b>收到兩個相同的呼叫」。直覺的寫法是等執行完再存結果，但會這樣：</p>
+<pre data-lang="text">呼叫 A：查紀錄 → 沒有 → 開始執行（要等）
+呼叫 B：查紀錄 → 還是沒有，因為 A 還沒做完 → 也開始執行   ← 退了兩次</pre>
+<p>要在開始執行的<b>當下</b>就留下紀錄。這時還沒有結果，能存什麼呢？想想 <code>async</code> 函式被呼叫後，立刻回傳的那個東西。B 拿到同一個，就能和 A 一起等。</p>
+<p>另外要注意：失敗的不能留著。否則第一次逾時之後，永遠都會得到同一個錯誤。</p>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>連續相同才算卡住；次數不足、中間不同、工具不同都不算</td></tr>
+<tr><td>2</td><td>只看最近幾次，而且不受欄位順序影響</td></tr>
+<tr><td>3</td><td>相同參數回傳第一次的結果，不同參數各自執行</td></tr>
+<tr><td>4</td><td>同時收到兩個相同的呼叫，只執行一次</td></tr>
+<tr><td>5</td><td>第一次失敗後，下一次會真的重試</td></tr>
+</tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 5 項全過：</p>
+<pre data-lang="sh">node --test 00-foundations/08-agent-loop/exercise.test.ts</pre>
+
+<p>還沒動手時，5 項都顯示 <code>Error: TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 顯示 <code>true !== false</code>：沒有檢查次數夠不夠。</li>
+<li>測試 2 顯示 <code>false !== true</code>：用 <code>JSON.stringify</code> 比較，被欄位順序影響了。</li>
+<li>測試 4 顯示 <code>2 !== 1</code>：等執行完才留下紀錄。</li>
+<li>測試 5 顯示 <code>Error: 逾時</code>：失敗的紀錄沒有清掉。</li>
+</ul>
+<p>通過之後想一想：把 <code>once</code> 用在 <code>refund_order</code>，還有前面說的 <code>reason</code> 漏洞。你會怎麼改，讓它只看訂單編號？</p>
+<details><summary>選做：看真的 agent 自己決定步驟（會產生少量費用）</summary><p>設定憑證的方式見 <a href="02-augmented-llm.html">M0-02</a>。退款是模擬的，不會動到真的訂單。</p>
+<pre data-lang="sh">node 00-foundations/08-agent-loop/main.ts</pre>
+<p>跑兩次，一次核准，一次拒絕，看看它怎麼反應。</p></details>
 
 <h2>回想前幾課</h2>
-<p>1. 第 7 課也有迴圈，為什麼不算 agent？<br>2. 第 4 課的 router 能怎麼和這個 agent 搭配？</p>
-<details><summary>看答案</summary><ol><li>它的迴圈裡永遠是「產生、評估」兩步，順序由程式固定。Agent 的迴圈裡，下一步做什麼由模型決定。</li><li>先用 router 分流，一般問題走便宜的單次呼叫，只有需要調查的退款爭議才交給 agent。真實產品多半是這樣混用。</li></ol></details>
+<p>1. M0-07 也有迴圈，為什麼不算 agent？<br>2. M0-02 的 <code>answer()</code> 和這課的 <code>runAgent()</code> 差在哪裡？<br>3. M0-05 說「沒有檢查，不等於檢查通過」。這課哪裡用到同樣的想法？</p>
+<details><summary>看答案</summary><ol><li>它的迴圈裡永遠是「產生、評估」兩步，順序由程式固定。Agent 的迴圈裡，下一步做什麼由模型決定。</li><li><code>answer()</code> 只處理一次工具來回，之後就要求模型回答。<code>runAgent()</code> 把它放進迴圈，可以來回很多次，所以才需要步數上限。</li><li>步數用完時回傳 <code>step_limit</code>，不會當成 <code>done</code>。做到一半停下來，不等於做完了。</li></ol></details>
 
 <h2>接下來</h2>
+<p>迴圈只有十幾行，agent 做得好不好，大多取決於你給它什麼工具。<a href="09-tool-design.html">M0-09</a> 會教你設計模型不容易用錯的工具。</p>
 <p><b>用三句話回答這題，貼給我：「你怎麼防止 agent 失控？」</b>這是面試常見題，我會根據你的回答繼續追問。</p>
-<p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#agents">Agents</a> 一節，再讀官方的 <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works">How tool use works</a>。</p>
+<p class="soft">補充：正式專案不一定要自己寫迴圈，SDK 的 <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner">tool runner</a> 可以代勞。先手寫過一次，出錯時才知道該查哪裡。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/building-effective-agents#agents">Building effective agents</a>〉的 Agents 一節，以及 Claude 官方文件的 <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works">How tool use works</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
 trace(document.getElementById("trace"), {
   "真人核准": { steps: [
-    ["model", "查訂單，得到「運送中，已延遲 6 天」"],
-    ["model", "查物流，得到「包裹遺失」"],
+    ["model", "要求查訂單；程式執行，得到「運送中，已延遲 6 天」"],
+    ["model", "要求查物流；程式執行，得到「包裹遺失」"],
     ["model", "要求退款，理由是包裹遺失"],
-    ["code", "退款需要核准，暫停並詢問真人，真人核准後執行"],
-    ["model", "看到退款成功，判斷任務完成，回覆客人"]],
-    sum: "沒有任何一行程式寫著「先查訂單，再查物流」。這個順序是模型看了結果後決定的。" },
+    ["code", "退款需要核准，暫停並詢問真人，同意後才執行"],
+    ["model", "看到退款成功，不再要求工具，回覆客人"]],
+    sum: "四次模型呼叫。查詢的順序是模型看了結果後決定的，能不能退款則由程式和真人把關。" },
   "真人拒絕": { steps: [
-    ["model", "查訂單，得到「運送中，已延遲 6 天」"],
-    ["model", "查物流，得到「包裹遺失」"],
+    ["model", "要求查訂單；程式執行，得到「運送中，已延遲 6 天」"],
+    ["model", "要求查物流；程式執行，得到「包裹遺失」"],
     ["model", "要求退款，理由是包裹遺失"],
     ["code", "暫停並詢問真人，真人拒絕，把拒絕當成工具結果送回"],
     ["model", "改變做法，告訴客人已轉交專人"]],
-    sum: "拒絕也是一種環境回饋。Agent 沒有當掉，而是換了一條路。" }
+    sum: "拒絕也是一種環境回饋。Agent 沒有當掉，而是換了一條路。" },
+  "原地打轉": { steps: [
+    ["model", "要求查訂單 1024；程式回報查無訂單"],
+    ["model", "再查一次 1024；同樣查無訂單"],
+    ["model", "又查一次 1024；還是查無訂單"],
+    ["code", "連續三次完全相同，判斷卡住，停止並交給真人"]],
+    sum: "練習的 isStuck 就是在做這件事。沒有它，也會在步數用完時停下，只是多付幾次錢。" },
+  "重複退款": { steps: [
+    ["model", "要求退款；退款其實成功了，但回應逾時"],
+    ["code", "把逾時錯誤送回模型"],
+    ["model", "以為沒成功，再要求退款一次"],
+    ["code", "發現這張訂單已經退過，不再執行，回傳先前的結果"]],
+    sum: "模型的判斷很合理，它看到的就是失敗。所以要由執行的一端保證只退一次。" }
 });
 quiz(document.getElementById("quiz"), ["交給模型", "寫在程式"], [
-  { q: "最多只能走 10 步。", a: 1, why: "這是煞車。模型卡住時，往往不知道自己卡住了。" },
   { q: "查完訂單後，要不要再查物流。", a: 0, why: "要看訂單的結果才知道，這正是使用 agent 的理由。" },
-  { q: "任務完成了沒有，可以回覆客人了嗎？", a: 0, why: "由模型判斷何時停止要求工具。程式的步數上限只是最後一道防線。" },
   { q: "單筆退款不得超過 5000 元。", a: 1, why: "金額上限是硬規則，要在工具裡檢查。寫在 prompt 裡，可能被忽略，也可能被惡意訊息繞過。" },
-  { q: "退款前必須有真人核准。", a: 1, why: "核准要由程式強制執行，模型無法跳過。" },
-  { q: "工具回傳「查無訂單」後，接著該怎麼處理。", a: 0, why: "可以請客人確認編號，也可以換個方式查詢。模型能依情況選擇。" }
+  { q: "工具回傳「查無訂單」後，接著該怎麼處理。", a: 0, why: "可以請客人確認編號，也可以換個方式查詢，要看當下的對話。" },
+  { q: "退款工具逾時，模型又要求一次。最可靠的防護是什麼？", options: ["在 prompt 寫「不要重複退款」", "以訂單編號為 key，已退過就回傳先前結果", "把步數上限調低"], a: 1, why: "模型不知道第一次有沒有成功，提醒它沒有用。由執行的一端記住做過什麼，要求幾次都只會退一次。" },
+  { q: "讀程式：maxSteps 是 2，模型兩次都要求工具。runAgent() 回傳什麼？", options: ["status 是 step_limit，附上完整歷史", "status 是 done，文字是空的", "丟出錯誤，歷史遺失"], a: 0, why: "迴圈結束後走到最後一行。呼叫的一方要看 status，不能把它當成做完了。" },
+  { q: "Agent 回覆「已經修好 bug 了」。你該看什麼來確認？", options: ["請它再檢查一次自己的說明", "執行測試，看結果有沒有通過"], a: 1, why: "它的說法是預測出來的文字，測試結果才是環境回饋。再問一次，多半會得到同樣有自信的答案。" },
+  { q: "一個會自動改程式並執行的 agent，放進隔離的容器，但給它正式環境的資料庫密碼。還缺什麼？", options: ["不缺，容器已經隔離了", "拿掉密碼，改用測試資料庫"], a: 1, why: "有了密碼，容器內的程式照樣能刪正式資料。爆炸半徑取決於它拿得到什麼權限，不只是在哪裡執行。" }
 ]);
 </script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
 </body></html>
