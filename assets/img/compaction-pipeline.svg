@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 380" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1l8 4-8 4" fill="none" stroke="#5b5d54" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="380" fill="#fff"/>
+<rect x="30" y="150" width="170" height="80" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="115" y="196" fill="#33342f" font-size="18" font-weight="700">目前的歷史</text>
+<path d="M206 190H262" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="268" y="150" width="180" height="80" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="358" y="184" fill="#5a4fae" font-size="18" font-weight="700">清除舊的</text><text x="358" y="209" fill="#5a4fae" font-size="18" font-weight="700">工具結果</text>
+<path d="M454 190H510" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="516" y="150" width="190" height="80" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="611" y="184" fill="#3f7a1d" font-size="18" font-weight="700">舊的輪次</text><text x="611" y="209" fill="#3f7a1d" font-size="18" font-weight="700">換成摘要</text>
+<path d="M712 190H768" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="774" y="150" width="196" height="80" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="872" y="184" fill="#5a4fae" font-size="17" font-weight="700">檢查：不是空的，</text><text x="872" y="208" fill="#5a4fae" font-size="17" font-weight="700">而且放得下</text>
+<path d="M115 144V96" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M358 144V96" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M872 144V96" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="30" y="30" width="170" height="60" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="115" y="66" fill="#3f7a1d" font-size="17" font-weight="400">原樣送出</text>
+<rect x="268" y="30" width="180" height="60" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="358" y="66" fill="#3f7a1d" font-size="17" font-weight="400">送出清理後的歷史</text>
+<rect x="774" y="30" width="196" height="60" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="872" y="66" fill="#3f7a1d" font-size="17" font-weight="400">任務＋摘要＋最近幾輪</text>
+<text x="160" y="126" fill="#3f7a1d" font-size="15" font-weight="400">夠短</text>
+<text x="403" y="126" fill="#3f7a1d" font-size="15" font-weight="400">夠短</text>
+<text x="908" y="126" fill="#3f7a1d" font-size="15" font-weight="400">通過</text>
+<text x="234" y="176" fill="#b8431f" font-size="15" font-weight="400">太長</text>
+<text x="482" y="176" fill="#b8431f" font-size="15" font-weight="400">太長</text>
+<path d="M872 236V288" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="918" y="268" fill="#b8431f" font-size="15" font-weight="400">沒通過</text>
+<rect x="774" y="294" width="196" height="60" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="872" y="330" fill="#b8431f" font-size="17" font-weight="400">報錯，保留原歷史</text>
+<text x="358" y="262" fill="#5b5d54" font-size="15" font-weight="400">不呼叫模型，結果固定</text>
+<text x="611" y="262" fill="#5b5d54" font-size="15" font-weight="400">代價高，會遺失細節</text>
+</svg>

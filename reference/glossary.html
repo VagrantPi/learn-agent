@@ -554,6 +554,10 @@
 <h2 id="s-8">Context 管理</h2>
 <p>決定每次要放什麼進去，舊的怎麼處理。</p>
 <dl class="glossary">
+<dt id="g-prompt-engineering">Prompt engineering</dt>
+<dd><b>定義</b><span>研究指示怎麼寫，模型才會照做。</span></dd>
+<dd><b>後端類比</b><span>把一份需求單寫清楚，讓接手的人不會誤解。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04 該放什麼進 context</a></span></dd>
 <dt id="g-context-engineering">Context engineering</dt>
 <dd><b>定義</b><span>每次呼叫模型前，挑選並管理要放進 context 的內容。<br><small>避免說：進階的 prompt engineering</small></span></dd>
 <dd><b>後端類比</b><span>設計一支 API 要回哪些欄位：太少不能用，太多浪費頻寬。</span></dd>
@@ -570,39 +574,67 @@
 <dd><b>定義</b><span>指示具體到能引導行為，又保留彈性讓模型判斷。介於寫死的 if-else 與空泛的原則之間。</span></dd>
 <dd><b>後端類比</b><span>好的 code review 準則：比「程式要乾淨」具體，又不會規定每一行怎麼寫。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04 該放什麼進 context</a></span></dd>
+<dt id="g-few-shot">Few-shot</dt>
+<dd><b>定義</b><span>在 prompt 裡附上幾個範例，示範想要的行為。</span></dd>
+<dd><b>後端類比</b><span>API 文件附上請求與回應的範例，比只列欄位說明好懂。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04 該放什麼進 context</a></span></dd>
 <dt id="g-canonical-examples">代表性範例（canonical examples）</dt>
 <dd><b>定義</b><span>少量、彼此不同，能示範預期行為的範例。</span></dd>
 <dd><b>後端類比</b><span>API 文件裡精選的幾個請求範例，而不是列出所有參數組合。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04 該放什麼進 context</a></span></dd>
-<dt id="g-just-in-time">Just-in-time 載入</dt>
+<dt id="g-just-in-time">Just-in-time 載入（just-in-time context retrieval）</dt>
 <dd><b>定義</b><span>context 只放識別符，模型需要時再用工具讀取內容。</span></dd>
 <dd><b>後端類比</b><span>ORM 的 lazy loading：先拿 id，用到才查。代價一樣是多幾次來回。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04 該放什麼進 context</a></span></dd>
-<dt id="g-lightweight-id">輕量識別符</dt>
+<dt id="g-lightweight-id">輕量識別符（lightweight identifier）</dt>
 <dd><b>定義</b><span>指向內容的短參照，例如檔案路徑、查詢語句或網址。</span></dd>
 <dd><b>後端類比</b><span>外鍵或指標：只存位置，不存內容。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04 該放什麼進 context</a></span></dd>
+<dt id="g-hybrid-strategy">混合策略（hybrid strategy）</dt>
+<dd><b>定義</b><span>一定會用到的先放進 context，其他按需載入。</span></dd>
+<dd><b>後端類比</b><span>網站先載入首屏資料，其餘等捲動到才抓。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04 該放什麼進 context</a></span></dd>
+<dt id="g-token-threshold">觸發門檻（token threshold）</dt>
+<dd><b>定義</b><span>歷史超過多長，就開始清理或壓縮。要比上限低，留空間給寫摘要的請求。</span></dd>
+<dd><b>後端類比</b><span>磁碟用量超過設定值就觸發清理，不會等到寫滿。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html">M1-05 清理與壓縮歷史</a></span></dd>
 <dt id="g-tool-result-clearing">清除工具結果（tool result clearing）</dt>
 <dd><b>定義</b><span>把歷史中較早的工具結果換成佔位文字，保留呼叫紀錄與模型的文字。</span></dd>
 <dd><b>後端類比</b><span>log rotation：舊的詳細內容移走，留下發生過什麼事的索引。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html">M1-05 清理與壓縮歷史</a></span></dd>
+<dt id="g-summarization">摘要（summarization）</dt>
+<dd><b>定義</b><span>請模型把一段長內容改寫成短的。可能遺漏或寫錯，要另外檢查。</span></dd>
+<dd><b>後端類比</b><span>同事寫的交接事項。不像程式輸出：每次寫的都可能不同。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html">M1-05 清理與壓縮歷史</a></span></dd>
 <dt id="g-compaction">壓縮（compaction）</dt>
 <dd><b>定義</b><span>把接近上限的歷史整理成摘要，再用摘要開始新的 context。</span></dd>
 <dd><b>後端類比</b><span>event sourcing 的 snapshot：不重播全部事件，從快照接續。不像的地方：摘要會遺漏細節。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html">M1-05 清理與壓縮歷史</a></span></dd>
-<dt id="g-recall-precision">Recall／precision（摘要）</dt>
+<dt id="g-recall-precision">Recall（召回率）／precision（精確率）</dt>
 <dd><b>定義</b><span>recall 是該保留的留下多少，precision 是留下的有多少真的有用。</span></dd>
 <dd><b>後端類比</b><span>告警規則的取捨：recall 低會漏報，precision 低會誤報。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html">M1-05 清理與壓縮歷史</a></span></dd>
+<dt id="g-context-reset">重置 context（context reset）</dt>
+<dd><b>定義</b><span>丟掉目前的 messages，從全新的開始。</span></dd>
+<dd><b>後端類比</b><span>重新啟動 process：記憶體清空，只剩事先存下來的資料。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html">M1-05 清理與壓縮歷史</a></span></dd>
+<dt id="g-external-state">外部狀態（external state）</dt>
+<dd><b>定義</b><span>存在 context 外面的資料，重置之後還讀得到。</span></dd>
+<dd><b>後端類比</b><span>把 session 存進 Redis，而不是放在 process 的記憶體裡。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06 筆記與 sub-agent</a></span></dd>
 <dt id="g-structured-notes">外部筆記（structured note-taking、agentic memory）</dt>
 <dd><b>定義</b><span>agent 定期寫到 context 外面，之後再讀回來的進度與結論。</span></dd>
 <dd><b>後端類比</b><span>把執行狀態寫進資料庫，程序重啟後可以讀回來。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06 筆記與 sub-agent</a></span></dd>
+<dt id="g-lead-agent">主 agent（lead agent、coordinator）</dt>
+<dd><b>定義</b><span>負責計畫、派工與彙整，只看 sub-agent 交回的摘要。</span></dd>
+<dd><b>後端類比</b><span>tech lead：分派調查、看結論，不會自己讀每一行 log。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06 筆記與 sub-agent</a></span></dd>
 <dt id="g-sub-agent">Sub-agent</dt>
 <dd><b>定義</b><span>由主 agent 派出，在自己的 context 裡完成一項工作的 agent。</span></dd>
 <dd><b>後端類比</b><span>另外開一個 process 處理工作，記憶體互相獨立，只交換結果。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06 筆記與 sub-agent</a></span></dd>
-<dt id="g-context-isolation">Context 隔離</dt>
+<dt id="g-context-isolation">Context 隔離（context isolation）</dt>
 <dd><b>定義</b><span>讓 sub-agent 的中間過程留在它自己的 context，只把摘要交回主 agent。</span></dd>
 <dd><b>後端類比</b><span>函式的區域變數：執行完就消失，外面只看得到回傳值。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06 筆記與 sub-agent</a></span></dd>

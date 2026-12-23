@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1l8 4-8 4" fill="none" stroke="#5b5d54" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="440" fill="#fff"/>
+<text x="190" y="40" fill="#33342f" font-size="22" font-weight="700">預先載入</text>
+<rect x="30" y="62" width="320" height="320" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/>
+<rect x="50" y="80" width="280" height="36" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="190" y="104" fill="#33342f" font-size="17" font-weight="400">規則與問題</text>
+<rect x="50" y="128" width="136" height="50" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="118" y="159" fill="#5a4fae" font-size="16" font-weight="400">文件 1 全文</text>
+<rect x="194" y="128" width="136" height="50" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="262" y="159" fill="#3f7a1d" font-size="16" font-weight="700">文件 2 全文</text>
+<rect x="50" y="188" width="136" height="50" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="118" y="219" fill="#5a4fae" font-size="16" font-weight="400">文件 3 全文</text>
+<rect x="194" y="188" width="136" height="50" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="262" y="219" fill="#5a4fae" font-size="16" font-weight="400">文件 4 全文</text>
+<rect x="50" y="248" width="136" height="50" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="118" y="279" fill="#5a4fae" font-size="16" font-weight="400">文件 5 全文</text>
+<rect x="194" y="248" width="136" height="50" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="262" y="279" fill="#5a4fae" font-size="16" font-weight="400">文件 6 全文</text>
+<rect x="50" y="308" width="136" height="50" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="118" y="339" fill="#5a4fae" font-size="16" font-weight="400">文件 7 全文</text>
+<rect x="194" y="308" width="136" height="50" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="262" y="339" fill="#5a4fae" font-size="16" font-weight="400">文件 8 全文</text>
+<text x="190" y="412" fill="#5b5d54" font-size="18" font-weight="400">8 份都在，只用到 1 份</text>
+<text x="570" y="40" fill="#33342f" font-size="22" font-weight="700">Just-in-time</text>
+<rect x="430" y="62" width="280" height="320" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/>
+<rect x="450" y="80" width="240" height="36" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="570" y="104" fill="#33342f" font-size="17" font-weight="400">規則與問題</text>
+<rect x="450" y="128" width="240" height="110" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="570" y="177" fill="#33342f" font-size="17" font-weight="400">索引：8 行標題</text><text x="570" y="201" fill="#33342f" font-size="17" font-weight="400">路徑、名稱、長度</text>
+<rect x="450" y="290" width="240" height="60" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="570" y="326" fill="#3f7a1d" font-size="17" font-weight="700">文件 2 全文</text>
+<text x="570" y="412" fill="#5b5d54" font-size="18" font-weight="400">只有讀過的才進來</text>
+<rect x="800" y="128" width="170" height="222" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2" stroke-dasharray="7 5"/><text x="885" y="210" fill="#5a4fae" font-size="17" font-weight="400">context 外的</text><text x="885" y="233" fill="#5a4fae" font-size="17" font-weight="400">文件庫</text><text x="885" y="257" fill="#5a4fae" font-size="17" font-weight="400"></text><text x="885" y="280" fill="#5a4fae" font-size="17" font-weight="400">8 份全文</text>
+<path d="M696 183H792" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="746" y="170" fill="#33342f" font-size="15" font-weight="400">要求讀取</text>
+<path d="M794 320H698" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="746" y="346" fill="#33342f" font-size="15" font-weight="400">載入 1 份</text>
+</svg>

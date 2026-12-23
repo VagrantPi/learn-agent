@@ -146,13 +146,57 @@
 </dl>
 <h2>Context 管理</h2>
 <p>目標是用最少的高訊號 token 得到想要的結果。由上往下，先用簡單的。</p>
+<dl class="glossary">
+<dt id="p-right-altitude">適當高度的 system prompt</dt>
+<dd><b>定義</b><span>寫出目標、判斷依據與界線，不列每種情況的答案，也不只喊口號。</span></dd>
+<dd><b>後端類比</b><span>好的 code review 準則。</span></dd>
+<dd><b>適合</b><span>規則越加越多、互相矛盾，或模型不知道怎樣算好。</span></dd>
+<dd><b>不要用</b><span>條件明確又不能出錯時，寫在程式裡，不要靠 prompt。</span></dd>
+<dd><b>失敗時</b><span>先測最精簡的版本，再依實際的失敗補上。範例挑不同行為各一個，不要堆同一種。</span></dd>
+<dd><b>成本</b><span>Token 減少。要花時間看失敗案例，才知道該補什麼。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04</a></span></dd>
+<dt id="p-just-in-time">Just-in-time 載入</dt>
+<dd><b>定義</b><span>context 只放識別符，模型需要時再用工具讀內容。</span></dd>
+<dd><b>後端類比</b><span>ORM 的 lazy loading。</span></dd>
+<dd><b>適合</b><span>資料很多、常變動，每次只用到一小部分。</span></dd>
+<dd><b>不要用</b><span>資料本來就少、必須立即回應，或漏讀的代價很高。每次都適用的規則要一開始就放。</span></dd>
+<dd><b>失敗時</b><span>找錯時，先改善標題與路徑。最可能用到的先附上，其他留索引，變成混合策略。</span></dd>
+<dd><b>成本</b><span>每讀一次多一次來回。只用到少數幾份時較省 token，逐份讀很多時可能比預載更貴。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04</a></span></dd>
+<dt id="p-tool-clearing">清除舊的工具結果</dt>
+<dd><b>定義</b><span>把較早的工具結果換成佔位文字，保留呼叫紀錄與模型的文字。</span></dd>
+<dd><b>後端類比</b><span>log rotation。</span></dd>
+<dd><b>適合</b><span>歷史裡大多是用過的工具輸出，而且需要時可以再查一次。</span></dd>
+<dd><b>不要用</b><span>結果無法重新取得、任務要一直對照原文，或任務很短。</span></dd>
+<dd><b>失敗時</b><span>重要的值要先寫進模型的文字，錯誤結果保留原文。佔位文字寫出工具與參數，模型才知道怎麼再查。</span></dd>
+<dd><b>成本</b><span>不呼叫模型，很便宜。會讓 prompt cache 失效，所以一次清夠多。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html">M1-05</a></span></dd>
+<dt id="p-compaction">壓縮（compaction）</dt>
+<dd><b>定義</b><span>把較早的歷史換成摘要，再接著做。</span></dd>
+<dd><b>後端類比</b><span>event sourcing 的 snapshot，但會遺漏細節。</span></dd>
+<dd><b>適合</b><span>需要大量來回，清理之後仍然太長。</span></dd>
+<dd><b>不要用</b><span>清理就夠短，或任務快結束了。</span></dd>
+<dd><b>失敗時</b><span>先求不漏，再求精簡。摘要要讀還沒清理過的歷史；是空的就報錯，保留原歷史。用固定的事實清單檢查遺漏。</span></dd>
+<dd><b>成本</b><span>多一次讀完整段歷史的呼叫，之後每次請求變短。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html">M1-05</a></span></dd>
+<dt id="p-structured-notes">外部筆記</dt>
+<dd><b>定義</b><span>工作途中把結論與進度寫到 context 外，重新開始時讀回。</span></dd>
+<dd><b>後端類比</b><span>把執行狀態寫進資料庫。</span></dd>
+<dd><b>適合</b><span>有明確里程碑，或 context、程式可能中途中斷。</span></dd>
+<dd><b>不要用</b><span>一個 context 就做得完，而且重做很便宜。</span></dd>
+<dd><b>失敗時</b><span>一有結論就寫，附上依據。同一件事用固定的 id 覆蓋，避免過時的內容留著。不要存機密。</span></dd>
+<dd><b>成本</b><span>每次寫入多一次工具呼叫。筆記太長時，本身也會占 context。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06</a></span></dd>
+<dt id="p-sub-agent">Sub-agent 隔離</dt>
+<dd><b>定義</b><span>把過程很長的工作交給另一個 context，只收回摘要。</span></dd>
+<dd><b>後端類比</b><span>另開一個 process，只交換結果。</span></dd>
+<dd><b>適合</b><span>搜尋過程雜訊很多，但只需要結論，而且後面還有很多事要做。</span></dd>
+<dd><b>不要用</b><span>查一兩次就有答案、篩選規則寫得成程式，或主 agent 需要原文。</span></dd>
+<dd><b>失敗時</b><span>問題要寫完整，它看不到主對話。要求附上依據；摘要太長或沒做完就報錯，不要截斷。</span></dd>
+<dd><b>成本</b><span>主 context 變小，但總 token 通常變多，也要等它跑完。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06</a></span></dd>
+</dl>
 <dl>
-<dt><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">適當高度的 system prompt</a></dt><dd>用在：規則越加越多，或模型不知道怎樣算好。<br>小心：先測最精簡的版本，再依實際的失敗補上。</dd>
-<dt><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">Just-in-time 載入</a></dt><dd>用在：資料很多、常變動，每次只用到一小部分。<br>小心：會多幾次來回；每次都適用的規則仍要一開始就放。</dd>
-<dt><a href="../lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html">清除舊的工具結果</a></dt><dd>用在：歷史裡大多是用過的工具輸出。<br>小心：重要的結論要先寫進模型的文字；一次清夠多，避免一直讓 prompt cache 失效。</dd>
-<dt><a href="../lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html">壓縮</a></dt><dd>用在：需要大量來回，歷史接近上限。<br>小心：先求不漏，再求精簡；摘要要讀還沒清理過的歷史。</dd>
-<dt><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">外部筆記</a></dt><dd>用在：有明確里程碑，或 context 可能中途清空。<br>小心：一有結論就寫，附上依據；同一件事用固定的 id 覆蓋。</dd>
-<dt><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">Sub-agent 隔離</a></dt><dd>用在：搜尋過程很長，但只需要結論。<br>小心：總 token 會變多；它看不到主對話，問題要寫完整。</dd>
 <dt><a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">用程式呼叫工具</a></dt><dd>用在：工具很多，或大量資料只需要篩選、彙總與搬移。<br>小心：需要 sandbox、資源上限與監控；高風險動作仍要在工具端核准。</dd>
 <dt><a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">個資代號</a></dt><dd>用在：工具要用到個資，但模型不需要知道內容。<br>小心：錯誤訊息和 log 也要遮蔽。</dd>
 <dt><a href="../lessons/01-tool-context-mcp/08-state-and-skills.html">保存中間結果</a></dt><dd>用在：批次工作很長，中斷後不想全部重來。<br>小心：每完成一筆就存；重做同一筆也要安全。</dd>

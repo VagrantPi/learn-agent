@@ -3,69 +3,297 @@
 <title>M1-04：該放什麼進 context</title><link rel="stylesheet" href="../../assets/style.css">
 <link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
-<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#why-context-engineering-is-important-to-building-capable-agents">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#why-context-engineering-is-important-to-building-capable-agents">原文（選讀）</a></nav>
 <main>
 <h1>放得下，不代表該放進去</h1>
-<p class="lead">Context 是模型這一次請求讀到的全部內容：system prompt、工具規格、文件與對話歷史。這課把它當成有限的預算來管理。學完後，你能決定哪些內容一開始就放，哪些等需要時再載入。</p>
-<blockquote><p>原文的原則：找出<b>最少的一組高訊號 token</b>，讓得到理想結果的機會最大。</p></blockquote>
+<p class="lead">Context 是模型這一次請求讀到的<b>全部</b>內容：system prompt、工具規格、文件與對話歷史。它有上限，但在碰到上限之前，品質就已經開始下降了。學完後，你能決定哪些內容一開始就放、哪些等需要時再載入，也能把 system prompt 寫得不死板又不空泛。</p>
+<p>先備知識：<a href="../00-foundations/02-augmented-llm.html">M0-02</a> 的檢索、<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的 agent 迴圈，以及 <a href="01-tool-naming-and-scoping.html">M1-01</a> 說的「工具規格每次都要重送」。</p>
 
-<h2>同一個問題，兩種準備方式</h2>
-<p>客人問：「耳機拆封後才發現左耳沒聲音，可以退款嗎？」切換看看模型各讀了什麼。</p>
-<div class="trace" id="trace"></div>
-<p>兩種做法在這個問題上總共送出的長度（近似 token）：</p>
-<div class="bars"><div><span>預載</span><span><i style="display:block;width:100%"></i></span><b>4,079</b></div><div><span>按需</span><span><i style="display:block;width:32%"></i></span><b>1,320</b></div></div>
-<p class="soft">資料來自 <code>node 01-tool-context-mcp/04-context-rot-and-altitude/main.ts</code>。這是課程用字數估算的值，回答由假模型提供，所以只能比較長短，不能證明哪一種答得比較好。</p>
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Prompt engineering</dt><dd>研究指示怎麼寫，模型才會照做。像把一份需求單寫清楚。</dd>
+<dt>Context engineering</dt><dd>每次呼叫模型前，挑選並管理要放進 context 的內容，指示只是其中一部分。像設計一支 API 要回哪些欄位：太少不能用，太多浪費。</dd>
+<dt>Context rot</dt><dd>context 越長，模型正確取出其中資訊的能力越差。像資料表沒有索引，資料越多查得越慢。不像的地方：變差的是<b>正確率</b>，不只是速度。</dd>
+<dt>Attention budget（注意力預算）</dt><dd>模型處理 context 的有限能力，每個 token 都會用掉一點。像共用的 CPU 額度，一個功能用多了，其他的就分到比較少。</dd>
+<dt>Right altitude（適當的高度）</dt><dd>指示具體到能引導行為，又保留彈性讓模型判斷。像好的 code review 準則：比「程式要乾淨」具體，又不會規定每一行怎麼寫。</dd>
+<dt>Few-shot／canonical examples（代表性範例）</dt><dd>Few-shot 是在 prompt 裡附上幾個範例。Canonical 是指挑得好的那種：數量少、彼此不同、有代表性。像 API 文件裡精選的幾個請求範例。</dd>
+<dt>Lightweight identifier（輕量識別符）</dt><dd>指向內容的短參照，例如檔案路徑、查詢語句或網址。像外鍵：只存位置，不存內容。</dd>
+<dt>Just-in-time 載入</dt><dd>context 先只放識別符，需要時再用工具讀內容。像 ORM 的 lazy loading，代價一樣是多幾次來回。</dd>
+<dt>Hybrid strategy（混合策略）</dt><dd>一定會用到的先放，其他按需載入。像網站先載入首屏的資料，其餘等使用者捲到再抓。</dd>
+</dl>
 
-<h2>從寫 prompt，到管理 context</h2>
-<p><b>Prompt engineering</b> 關心指示怎麼寫。<b>Context engineering</b> 關心每一次請求該放哪些內容，指示只是其中一部分。</p>
-<p>差別在於次數。Prompt 寫好可以一直用；agent 每跑一輪就多出新的資料，所以<b>每次呼叫模型之前，都要重新決定一次</b>。</p>
+<h2>問題：答案就在 context 裡，模型卻漏看了</h2>
+<p>你替客服 agent 準備了 8 份文件，一次全部放進 system prompt。長度離上限還很遠，也沒有任何錯誤。大部分問題都答得不錯，直到有客人問：</p>
+<blockquote><p>耳機拆封後才發現左耳沒聲音，可以退款嗎？</p></blockquote>
+<p>正確答案在第 2 份文件：「耳機拆封後，<b>只有故障才能退款</b>，並由本店負擔運費。」但第 1 份文件也寫著「到貨 7 天內可以退款，商品要保持完整」。模型抓到第 1 份，回答「已拆封不能退款」。文字很有禮貌，語氣很肯定，而且是錯的。</p>
+<p>這是示意的情境，不是實測。但這類錯誤有個特徵值得記住：<b>系統不會報錯，因為資料確實有放進去。</b></p>
+
+<h2>一次請求裡，到底有什麼？</h2>
+<p>先回到 M0-00 的基本事實：模型是無狀態的，每次請求都從頭讀一遍你送的東西。下面是 agent 已經讀過一份文件之後，程式送出的第 2 次請求，標出每個部分的長度（近似 token，用字數估算）：</p>
+<pre data-lang="json">{
+  "system": "&lt;instructions&gt;…3 條規則…&lt;/instructions&gt;&lt;document_index&gt;…8 份文件的標題…&lt;/document_index&gt;",
+  "tools": [{ "name": "kb_read", "description": "讀取一份客服文件的全文。…", "input_schema": { … } }],
+  "messages": [
+    { "role": "user", "content": "耳機拆封後才發現左耳沒聲音，可以退款嗎？" },
+    { "role": "assistant", "content": [{ "type": "tool_use", "id": "call_1", "name": "kb_read",
+        "input": { "doc_id": "policy/refund-opened" } }] },
+    { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": "call_1",
+        "content": "已拆封商品的退款\n耳機拆封後，只有故障才能退款，並由本店負擔運費。…" }] }
+  ]
+}</pre>
+<table><thead><tr><th>部分</th><th>約</th><th>誰決定放什麼</th></tr></thead><tbody>
+<tr><td><code>system</code></td><td>261</td><td>你的程式</td></tr>
+<tr><td><code>tools</code></td><td>91</td><td>你的程式，每次都重送（M1-01）</td></tr>
+<tr><td><code>messages</code></td><td>588</td><td>使用者、模型與工具，每一輪都變長</td></tr>
+</tbody></table>
+<p><b>Prompt engineering</b> 只管得到 <code>system</code> 裡的那幾句指示。<b>Context engineering</b> 管的是整個 JSON。</p>
+<p>另一個差別是時機。Prompt 寫好可以一直用；agent 每跑一輪，就多出新的工具結果。所以<b>每次呼叫模型之前，都要重新決定一次該放什麼</b>。這是程式的工作，因為模型只看得到你送進去的東西。</p>
+<p>原文把目標濃縮成一句話：找出<b>最少的一組高訊號 token</b>，讓得到理想結果的機會最大。高訊號就是 M1-02 說的，會影響模型下一步或最後回答的內容。</p>
 
 <h2>Context rot：越長，越容易漏看</h2>
-<p><b>Context rot</b> 是指 context 的 token 越多，模型從中正確取出資訊的能力就越差。原文說每個模型都有這個現象，只是程度不同。Chroma 在 2025 年測試了 18 個模型，即使是簡單的任務，<a href="https://www.trychroma.com/research/context-rot">表現也隨輸入變長而下降</a>。</p>
-<p>原因可以想成<b>注意力預算（attention budget）</b>：模型要處理每個 token 和其他所有 token 的關係，每多一個 token，就多用掉一點預算。而且訓練資料裡短的內容比長的多，模型比較不熟悉很長的 context。</p>
-<p>這是<b>漸漸變差，不是超過某個長度就壞掉</b>。所以系統不會報錯，你只會看到答案偶爾漏掉一條規定。這也是「還沒到上限」不能當成標準的原因。</p>
+<p>把 10 萬行 log 交給剛到職的同事，跟他說「bug 就在裡面」。你沒有說謊，資訊也很完整，但他很可能看漏，或盯著一個無關的警告查半天。先篩出相關的 50 行再給他，結果會好得多。</p>
+<p>模型也有類似的現象，叫做 <b>context rot</b>：context 的 token 越多，從中正確取出資訊的能力就越差。原文說每個模型都有，只是程度不同。Chroma 在 2025 年測試了 18 個模型，連簡單的任務，表現也會隨輸入長度改變。</p>
+<h3>為什麼會這樣？</h3>
+<p>原文提到兩個原因，不用懂數學也能理解：</p>
+<ul>
+<li><b>注意力要分給所有內容。</b>模型處理每個 token 時，都會衡量它和其他所有 token 的關係。內容越多，需要衡量的關係增加得更快，每一個分到的就越薄。</li>
+<li><b>長的內容練習得比較少。</b>訓練資料裡，短的內容通常比長的多，所以模型對很長的 context 比較不熟。</li>
+</ul>
+<p>所以可以把它想成一筆<b>注意力預算</b>：每放進一個 token 都要付出一點，不管它有沒有用。</p>
+<h3>是斜坡，不是懸崖</h3>
+<p>原文特別說明，這是<b>漸漸變差，不是超過某個長度就壞掉</b>。這對後端工程師反而比較麻煩：</p>
+<ul>
+<li>沒有錯誤碼可以監控，只能靠評估或抽查發現（M0-10）。</li>
+<li>「還沒到上限」不能當成標準。上限說的是放不放得下，不是讀不讀得好。</li>
+<li>換成 context window 更大的模型，也不會自動解決。原文認為，不論視窗多大，都還是會受到無關內容的干擾。</li>
+</ul>
 
 <h2>System prompt 要寫在適當的高度</h2>
-<p><b>適當的高度（right altitude）</b>，是具體到能引導行為，又保留彈性讓模型自己判斷。兩邊各有一種常見的錯誤：</p>
+<p>最常被塞爆的地方是 system prompt。模型每犯一次錯，就加一條規則，半年後變成沒人敢動的 80 條。原文說這是兩種常見錯誤的其中一種。</p>
 <figure><img src="../../assets/img/right-altitude.svg" width="1000" height="360" alt="三種寫法：太低是寫死的 if-else，沒列到的情況就失靈；適當的高度給判斷依據並保留彈性；太高則空泛，模型不知道怎樣算好">
 <figcaption>同一件事的三種寫法：客人說包裹還沒到。</figcaption></figure>
-<p>原文建議先用手邊最好的模型測試<b>最精簡的 prompt</b>，再依實際失敗的情況補上指示與範例。精簡不等於短：該給的資訊還是要給足。</p>
+<h3>太低：把 if-else 寫進 prompt</h3>
+<pre data-lang="text">- 如果客人說「沒收到」，而且訂單在 3 天內，回覆「請再等等」。
+- 如果客人說「沒收到」，而且訂單超過 3 天但未滿 7 天，回覆「我們正在查詢」。
+- 如果客人說「沒收到」，而且訂單超過 7 天，回覆「很抱歉，已轉交專人」。
+- 如果客人用了驚嘆號，先道歉再回答。</pre>
+<p>看起來很嚴謹，但找得到兩個洞：<b>剛好第 7 天</b>沒有任何一條適用；客人寫「收到了，謝謝！」也會先被道歉。每補一個洞就多一條規則，規則之間又開始互相矛盾。</p>
+<p>如果條件真的這麼明確，就<b>寫在程式裡</b>：結果固定、可以測試，也不占 context。</p>
+<h3>太高：只有口號</h3>
+<pre data-lang="text">你是專業的客服，請提供良好的服務，並依照公司的標準流程處理。</pre>
+<p>「良好」怎樣算？「標準流程」是什麼？模型沒看過你們公司的流程。原文說的這種錯誤，是<b>誤以為模型和你有共同的背景知識</b>。</p>
+<h3>剛好：目標、判斷依據、界線</h3>
+<pre data-lang="text">- 你是電商客服。目標是讓客人知道現在的狀況，以及接下來會發生什麼。
+- 只說查得到的事實。文件沒寫、或超出你的權限，就說明會轉交專人，不要猜。
+- 包裹延遲時，先給目前位置與預計日期，再說超過那天會怎麼處理。</pre>
+<p>三句話就涵蓋了第 2 天、第 7 天和第 30 天，因為它說的是<b>怎麼判斷</b>，不是每種情況的答案。簡單的檢查方法：交給新到職的同事，他能不能用同一段話處理一個沒列出來的情況？</p>
+<h3>怎麼寫出來？從少的開始加</h3>
+<p>原文建議先用手邊最好的模型測試<b>最精簡的 prompt</b>，再依<b>實際看到的失敗</b>補上指示與範例。順序反過來，先寫滿再刪，你不會知道哪一條有用。</p>
+<p><b>精簡不等於短。</b>該給的資訊還是要給足。模型需要知道的界線就算要寫半頁，也是必要的；刪到它開始用猜的，就刪過頭了。</p>
+<p>內容多時分段，用 <code>&lt;instructions&gt;</code> 這種標籤或 Markdown 標題隔開，讓指示和資料分得清楚。原文也說，隨著模型變強，格式的影響正在變小，不用花太多時間挑選。</p>
 <h3>範例要有代表性，不要列清單</h3>
-<p>原文仍然強烈建議給範例，但不建議把所有邊緣情況塞進去。挑幾個<b>各不相同、有代表性（canonical）</b>的範例就好。三個都在示範「符合條件，可以退款」，不如換成符合、拒絕、轉交專人各一個。</p>
+<p>原文仍然強烈建議給範例，但不建議把所有邊緣情況塞進去。比較這兩組：</p>
+<table><thead><tr><th>三個範例，一種行為</th><th>三個範例，三種行為</th></tr></thead><tbody>
+<tr><td>到貨 3 天，可以退款</td><td>到貨 3 天，可以退款</td></tr>
+<tr><td>到貨 4 天，可以退款</td><td>超過期限，說明原因並婉拒</td></tr>
+<tr><td>到貨 5 天，可以退款</td><td>金額有爭議，轉交專人</td></tr>
+</tbody></table>
+<p>長度差不多，左邊卻像在告訴模型「答案都是可以」。右邊才示範了界線在哪裡。</p>
 
 <h2>Just-in-time：先給目錄，需要時再讀</h2>
-<p><b>Just-in-time</b> 的做法，是 context 裡只放<b>輕量的識別符</b>，例如檔案路徑、查詢語句或網址，模型需要時再用工具載入內容。就像你不會背下整個 wiki，只記得去哪裡找。</p>
-<pre data-lang="ts">&lt;document_index&gt;
+<p>規則精簡了，還有那 8 份文件。你不會背下整個公司的 wiki，只會記得去哪裡找。模型也可以這樣做：</p>
+<figure><img src="../../assets/img/preload-vs-jit.svg" width="1000" height="440" alt="左邊預先載入：8 份文件全文都在 context，只有 1 份用得到。右邊 just-in-time：context 只有 8 行標題，模型要求讀取其中一份，程式才從外部的文件庫載入那一份">
+<figcaption>紫色是文件全文，綠色是真正用到的那一份。</figcaption></figure>
+<p>System prompt 只放索引，每份文件一行：</p>
+<pre data-lang="text">&lt;document_index&gt;
 - policy/refund：退款條件（約 462 tokens）
 - policy/refund-opened：已拆封商品的退款（約 505 tokens）
+- policy/shipping：配送時間（約 460 tokens）
 …
-&lt;/document_index&gt;
-
-kb_read({ doc_id: "policy/refund-opened" })   // 需要時才載入全文</pre>
-<p>識別符本身就是線索。路徑、名稱、大小和更新時間，都能幫模型判斷要不要打開，所以命名要像 M1-01 說的一樣清楚。</p>
-<p>代價也很明確：</p>
+&lt;/document_index&gt;</pre>
+<p>模型看過標題，回傳 <code>tool_use</code> 要求讀 <code>policy/refund-opened</code>，<b>你的程式</b>才去載入那一份。切換看看兩種做法的過程：</p>
+<div class="trace" id="trace"></div>
+<p>回答這個問題，總共送出的長度（近似 token）：</p>
+<div class="bars"><div><span>預載</span><span><i style="display:block;width:100%"></i></span><b>4,079</b></div><div><span>按需</span><span><i style="display:block;width:32%"></i></span><b>1,320</b></div></div>
+<h3>識別符本身就是線索</h3>
+<p>模型選文件時只看得到這一行，所以它要帶有足夠的資訊。原文的例子是 <code>test_utils.py</code>：放在 <code>tests/</code> 和放在 <code>src/core_logic/</code>，用途明顯不同，光看路徑就知道。名稱、資料夾、大小和更新時間，都能幫忙判斷要不要打開。</p>
+<p>反過來說，索引如果寫成 <code>doc_1</code>、<code>doc_2</code>，模型只能一份份打開來看，還不如全部預載。這和 M1-01 的工具命名是同樣的道理。</p>
+<h3>代價：不一定比較省</h3>
 <table><thead><tr><th></th><th>預先載入</th><th>Just-in-time</th></tr></thead><tbody>
-<tr><td>延遲</td><td>一次請求</td><td>多幾次來回</td></tr>
-<tr><td>context</td><td>放了很多用不到的</td><td>只有讀過的</td></tr>
+<tr><td>延遲</td><td>一次請求</td><td>每讀一次，多一次來回</td></tr>
+<tr><td>Context</td><td>放了很多用不到的</td><td>只有讀過的</td></tr>
 <tr><td>資料新舊</td><td>可能已經過期</td><td>讀取當下的版本</td></tr>
 <tr><td>主要風險</td><td>重點被淹沒</td><td>找錯地方，或沒想到要找</td></tr></tbody></table>
-<p>所以常見的是<b>混合</b>。原文以 Claude Code 為例：<code>CLAUDE.md</code> 一開始就放進去，其他檔案用 <code>glob</code> 和 <code>grep</code> 按需尋找。原文也提到，內容較少變動的領域，例如法律或金融，可能更適合混合策略。</p>
+<p>上一節省了三分之二，是因為<b>只讀一份</b>。讀過的內容會留在歷史裡，之後每次請求都重送。用同一份程式，讓模型一次讀一份，讀的份數不同時，總量是這樣（近似 token）：</p>
+<table><thead><tr><th>讀幾份</th><th>請求次數</th><th>總共送出</th></tr></thead><tbody>
+<tr><td>1</td><td>2</td><td>約 1,300</td></tr>
+<tr><td>2</td><td>3</td><td>約 2,700</td></tr>
+<tr><td>3</td><td>4</td><td>約 4,700，已經超過全部預載的 4,079</td></tr>
+<tr><td>8</td><td>9</td><td>約 22,300</td></tr></tbody></table>
+<p>所以不能說「按需一定比較好」。要看<b>通常會用到幾成</b>。（真的模型可能一次要求讀好幾份，次數會少一些；<a href="../../reference/glossary.html#g-prompt-cache">prompt cache</a> 也會降低重送的費用。趨勢不變，但打平的位置會不同。）</p>
+<h3>怎麼選？</h3>
+<ul>
+<li><b>一開始就放</b>：每次都適用、短、很少變動的內容。例如界線規則、代表性範例。模型不會知道自己「需要去查」一條它沒看過的規則。</li>
+<li><b>需要時再讀</b>：量很大、每次只用到一小部分，或一直在變的內容。例如產品手冊、訂單、庫存。</li>
+<li><b>混合</b>：先放最可能用到的，其他留下索引。以這課的例子，程式如果先判斷出這是拆封退款，直接附上那一份，就只要 1 次請求、約 890 tokens，比兩種做法都省。但前提是<b>猜得準</b>。</li>
+</ul>
+<p>原文以 Claude Code 為例，它就是混合：<code>CLAUDE.md</code>（專案說明）一開始就放進去，其他檔案用 <code>glob</code>（找檔名）和 <code>grep</code>（找內容）按需尋找。這樣也不用維護一份可能過期的索引。原文也提到，內容較少變動的領域，例如法律或金融，可能更適合混合策略。</p>
+<h3>什麼時候不要用 just-in-time？</h3>
+<ul>
+<li><b>資料本來就很少。</b>兩份短文件，直接放進去，少一個工具、少一次等待。</li>
+<li><b>必須立即回應。</b>每次來回都是使用者的等待時間。</li>
+<li><b>漏讀的代價很高。</b>例如法規要求一定要告知的事項，不能賭模型會想到要查。</li>
+<li><b>標題寫不清楚。</b>原文提醒，沒有好的工具和指引，agent 會用錯工具、走進死路，反而浪費 context。</li>
+</ul>
 
-<h2>一開始就放，還是需要時再讀？</h2>
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/01-tool-context-mcp/04-context-rot-and-altitude/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>兩種組裝方式：<code>eagerSystem()</code> 全部塞入，<code>leanSystem()</code> 只放規則與索引，以及讀文件的 <code>kb_read</code>。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試：規則分層、索引不含內容、讀了才進 context、總量不到一半、識別符打錯</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：有預算上限的 context 組裝器</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 5 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
+</tbody></table>
+<p>跑迴圈的 <code>runAgent()</code> 直接沿用 M0-08，沒有重寫。</p>
+
+<h3>這課又換回 fakeLlm</h3>
+<p>M1-03 用的是規則模型，會真的讀工具規格，再決定下一步。這課的 <code>main.ts</code> 換回 Module 0 的 <code>fakeLlm</code>，照寫好的劇本回答：</p>
+<pre data-lang="ts">const lean = fakeLlm({ tool: "kb_read", input: { doc_id: "policy/refund-opened" } }, answer);</pre>
+<p>注意，<b>要讀哪一份，是劇本寫死的</b>，假模型根本沒看索引。換回來的原因是目的不同：M1-03 要比較「改了工具，選擇會不會變好」，模型必須對工具有反應；這課只想看清楚<b>程式在每次請求裡放了什麼</b>，劇本固定反而比較好對照。練習則完全沒有模型，只測組裝的函式。</p>
+<p>所以測試能證明：無關的規則不會進去、文件讀取後才出現、總長度變短。它<b>證明不了</b>：</p>
+<ul>
+<li><b>真的模型會選對文件。</b>它可能選成 <code>policy/refund</code>，或沒讀就直接回答，而且每次不一定相同。</li>
+<li><b>Context rot。</b>假模型不管收到多長的內容，都一字不差地念劇本，永遠不會漏看。</li>
+<li><b>回答變好了。</b>兩邊的答案是同一個字串。要比較品質，得用真的模型跑評估（M1-03）。</li>
+</ul>
+<p>課文裡的 token 都來自 <code>approxTokens</code>：中文一字算 1，其他每 4 個字元算 1。它是<b>估算值，不是真的 tokenizer 算出來的，也不能用來算費用</b>，只適合比較長短。準確的數字要看 API 回傳的 <code>usage</code>。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">為了方便閱讀，以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：規則依主題分層。</b></p>
+<pre data-lang="ts">export const RULES: Rule[] = [
+  { topics: [], text: "只說查得到的事實。…不要猜。" },                    // 1
+  { topics: ["refund"], text: "談退款前，先確認訂單日期與商品狀態。…" },
+  { topics: ["shipping"], text: "包裹延遲時，先給目前位置與預計日期…" },
+  …
+];
+
+export function rulesFor(rules: Rule[], topics: Topic[]): string[] {
+  return rules.filter((r) =&gt; r.topics.length === 0                    // 2
+    || r.topics.some((t) =&gt; topics.includes(t))).map((r) =&gt; r.text);
+}</pre>
+<ol>
+<li><code>topics</code> 是空的，代表每次都要帶上。界線規則屬於這種。</li>
+<li>共用的一定留下，其餘只留主題有重疊的。少了前半句，「不要猜」就會在某些請求裡悄悄消失。</li>
+</ol>
+<p>主題 <code>["refund"]</code> 是呼叫時直接傳入的。真實系統要先判斷這是哪一類問題，可以用 M0-04 的 routing。</p>
+<p><b>第二段：索引與組裝。</b></p>
+<pre data-lang="ts">export const indexLine = (d: Doc): string =&gt; `- ${d.id}：${d.title}（約 ${approxTokens(d.body)} tokens）`; // 1
+
+const section = (name: string, lines: string[]) =&gt; `&lt;${name}&gt;\n${lines.join("\n")}\n&lt;/${name}&gt;`;
+
+export const leanSystem = (topics: Topic[]): string =&gt;
+  [section("instructions", rulesFor(RULES, topics)),
+   section("document_index", DOCS.map(indexLine))].join("\n\n");                                        // 2</pre>
+<ol>
+<li>附上長度，模型才能衡量值不值得打開，像 <code>ls -l</code> 顯示檔案大小。</li>
+<li>索引列出<b>全部</b>文件，不依主題篩選。篩掉的話，主題判斷錯了，模型連「還有別的文件」都不會知道。</li>
+</ol>
+<p><b>第三段：需要時才載入的工具。</b></p>
+<pre data-lang="ts">run: (input) =&gt; {
+  const id = stringField(input, "doc_id");
+  const found = docs.find((d) =&gt; d.id === id);
+  if (!found) throw new Error(`沒有文件 ${id}。可用的識別符：${docs.map((d) =&gt; d.id).join("、")}`);  // 1
+  return found.body;                                                                              // 2
+}</pre>
+<ol>
+<li>M1-02 的可行動錯誤：模型填成 <code>refund</code>，看到清單就能改對。文件有上千份時不能全列，要改成提示怎麼搜尋。</li>
+<li>這裡直接回傳全文，<b>沒有長度上限</b>，因為範例的文件都很短。真實文件要加上 M1-02 的截斷與提示。</li>
+</ol>
+<p><b>第四段：量整個請求。</b></p>
+<pre data-lang="ts">export const requestTokens = (r) =&gt;
+  approxTokens(String(r.system ?? "")) + (r.tools ? schemaTokens(r.tools) : 0)
+  + approxTokens(JSON.stringify(r.messages));</pre>
+<p>三個部分都要算。只量 <code>system</code>，會忽略工具規格，也看不到讀進來的文件。</p>
+
+<h2>確認你真的懂了</h2>
+<p>前六題判斷：這項內容該一開始就放，還是需要時再讀？</p>
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：寫一個有預算的 Context Assembler</h2>
-<ol><li>打開 <code>code/01-tool-context-mcp/04-context-rot-and-altitude/exercise.ts</code>，完成 <code>assembleContext</code>。規格寫在註解裡。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 01-tool-context-mcp/04-context-rot-and-altitude/exercise.test.ts</pre></li></ol>
-<p>重點在超出預算時的順序：範例先捨棄，文件退回索引，規則放不下就報錯。悄悄少一條規則，比直接失敗更難查。</p>
+<p>打開 <code>exercise.ts</code>，完成 <code>assembleContext(task, library, maxTokens, maxExamples)</code>。它走混合策略：呼叫端已經確定會用到的文件（<code>task.preload</code>）直接附上全文，其他只留索引。如果預算不夠，就依序捨棄。</p>
+<p>以測試的資料為例，主題是退款、預載兩份文件，預算充足時會得到：</p>
+<pre data-lang="text">&lt;instructions&gt;
+共用規則：不要猜。
+退款規則：先確認日期。
+&lt;/instructions&gt;
+
+&lt;examples&gt;
+範例甲：到貨三天，可以退款。
+範例丁：超過期限，說明原因。
+&lt;/examples&gt;
+
+&lt;document_index&gt;
+- policy/refund：退款條件
+- policy/lost：包裹遺失
+- guide/pairing：耳機配對
+&lt;/document_index&gt;
+
+&lt;documents&gt;
+policy/refund
+退款全文。…
+&lt;/documents&gt;</pre>
+<p>標籤名稱和排列方式由你決定，測試只檢查內容。除了 <code>system</code>，還要回傳 <code>loaded</code>（真的附上全文的 id）和 <code>dropped</code>（捨棄了什麼，依順序）。</p>
+<h3>建議的順序</h3>
+<ol>
+<li><b>先檢查，再載入。</b><code>preload</code> 有不認識的 id 就立刻報錯。<code>load</code> 很慢，不要做到一半才發現要失敗。</li>
+<li><b>選規則。</b>直接從 <code>main.ts</code> 匯入 <code>rulesFor</code>。</li>
+<li><b>選範例。</b>主題符合 → 同一種 <code>kind</code> 只留第一個 → 最多 <code>maxExamples</code> 個。順序不能換：先取兩個再去重複，可能只剩一個。</li>
+<li><b>載入 <code>preload</code> 的文件</b>，其他一律不載入。</li>
+<li><b>放不下就捨棄。</b>見下面。</li>
+</ol>
+<h3>怎麼處理預算？</h3>
+<p>想法和 M1-02 的練習相同：<b>量真正會送出的東西</b>。寫一個小函式，用目前剩下的範例和文件組出完整的 <code>system</code>。太長就拿掉一項，重新組一次、重新量，直到放得下。</p>
+<p>捨棄的順序是有理由的：</p>
+<ol>
+<li><b>範例先走</b>，從最後一個開始。少了範例，規則還在。</li>
+<li><b>文件退回索引</b>，也從最後一份開始。模型仍然知道有這份文件，需要時可以自己讀。</li>
+<li><b>規則與索引不能捨棄</b>，放不下就拋出 <code>Error</code>。悄悄少一條「不要猜」，比直接失敗更難查。</li>
+</ol>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>有共用規則和退款規則，沒有故障規則</td></tr>
+<tr><td>2</td><td>範例主題符合、種類不重複；上限改成 3，就多一個</td></tr>
+<tr><td>3</td><td>三份文件都有索引，但 <code>load</code> 只被呼叫一次；有不認識的 id 時，一次都不能呼叫</td></tr>
+<tr><td>4</td><td>預算一點一點變小，每次都不超過，而且捨棄順序固定、被退回的文件仍在索引裡</td></tr>
+<tr><td>5</td><td>連規則和索引都放不下時報錯；沒有主題也沒有預載時，正常運作</td></tr>
+</tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 5 項全過：</p>
+<pre data-lang="sh">node --test 01-tool-context-mcp/04-context-rot-and-altitude/exercise.test.ts</pre>
+<p>還沒動手時，5 項都顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 2 說結果不符合 <code>/範例丁/</code>，而且 Input 裡有範例乙：忘了同一種 <code>kind</code> 只留一個。</li>
+<li>測試 3 多出 <code>policy/lost</code> 和 <code>guide/pairing</code>：把所有文件都載入了，再決定要不要放。</li>
+<li>測試 3 顯示「索引少了 policy/lost」：索引只列了預載的文件。</li>
+<li>測試 4 顯示「用了 402，上限 397」：把各段分開量再加總，漏掉了標籤和換行。</li>
+<li>測試 4 期待 <code>拒絕</code>，卻得到一整句範例：<code>dropped</code> 要放範例的 <code>kind</code>，不是內容。</li>
+<li>測試 5 顯示 <code>Missing expected rejection</code>：沒東西可以捨棄時，要報錯，不是照樣回傳。</li>
+</ul>
+<p><b>測試抓不到的一種錯</b>：超出預算時，一次把範例全部丟掉。這個寫法 5 項都會過，但只超出一點點時，會白白少掉一個放得下的範例。請自己確認，每拿掉一項就重新量一次。</p>
+<p>想看各部分的長度，可以執行：</p>
+<pre data-lang="sh">node 01-tool-context-mcp/04-context-rot-and-altitude/main.ts</pre>
 
 <h2>回想前幾課</h2>
-<p>1. M0-02 是先檢索再呼叫模型，這課讓模型自己呼叫 <code>kb_read</code>。由誰決定要讀什麼？<br>2. M1-01 說工具太多會怎樣？用這課的說法再解釋一次。</p>
-<details><summary>看答案</summary><ol><li>M0-02 由你的程式決定，模型只看得到檢索的結果。這課由模型決定，所以它可以讀完一份再決定下一份，但也可能找錯。</li><li>規格每次請求都會送出，占用注意力預算，用途重疊的工具還會讓模型難以選擇。原文說，連工程師都說不準該用哪個工具時，不能期待 agent 做得更好。</li></ol></details>
+<p>1. M0-02 是先檢索再呼叫模型，這課讓模型自己要求 <code>kb_read</code>。由誰決定要讀什麼？<br>2. M1-01 說工具太多會怎樣？用這課的說法再解釋一次。<br>3. 規則「退款超過 5,000 元要主管核准」，該寫在 system prompt 還是程式裡？</p>
+<details><summary>看答案</summary><ol><li>M0-02 由你的程式決定，模型只看得到檢索的結果。這課由模型決定，所以它可以讀完一份再決定下一份，但也可能找錯。不論哪一種，實際讀取的都是你的程式。</li><li>規格每次請求都會送出（schema bloat），占用注意力預算；用途重疊的工具還會讓模型難以選擇。原文說，連工程師都說不準該用哪個工具時，不能期待 agent 做得更好。</li><li>程式。條件明確，而且不能出錯，要由程式強制執行（M0-08 的核准）。Prompt 裡可以說明有這條限制，讓模型先告訴客人，但不能只靠它。</li></ol></details>
 
 <h2>接下來</h2>
-<p><b>貼一段你的 system prompt 給我（先拿掉機密）</b>，我們一起標出哪些句子太死、哪些太空，哪些可以改成按需載入。這課有哪裡不清楚，也可以直接問。</p>
-<p>主要來源：原文 <a href="https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#the-anatomy-of-effective-context">The anatomy of effective context</a> 與 <a href="https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#context-retrieval-and-agentic-search">Context retrieval and agentic search</a> 兩節。</p>
+<p>這課決定了一開始放什麼。但 agent 一跑起來，工具結果就一直往歷史裡堆，再精簡的開頭也會被淹沒。<a href="05-compaction-and-tool-clearing.html">M1-05</a> 處理已經在歷史裡的舊內容。</p>
+<p><b>貼一段你的 system prompt 給我（先拿掉機密）</b>，我們一起標出哪些句子太死、哪些太空，哪些可以改成按需載入。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#the-anatomy-of-effective-context">Effective context engineering for AI agents</a>〉的 The anatomy of effective context 與 <a href="https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#context-retrieval-and-agentic-search">Context retrieval and agentic search</a> 兩節；Chroma 的 <a href="https://www.trychroma.com/research/context-rot">Context rot 研究</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
@@ -75,14 +303,21 @@ trace(document.getElementById("trace"), {
     ["code", "放入全部 8 份文件（約 3,743 tokens）"],
     ["model", "讀完配對教學、充電器、離島配送……，從中找出退款規定"],
     ["model", "回答客人"]],
-    sum: "1 次請求，約 4,079 tokens。真正用到的只有一份文件，而且之後每一輪對話，這些內容都會再送一次。" },
+    sum: "1 次請求，約 4,079 tokens（估算）。真正用到的只有一份文件，而且之後每一輪對話，這些內容都會再送一次。" },
   "精簡規則 + 按需載入": { steps: [
     ["code", "放入共用規則與退款規則，共 3 條（約 114 tokens）"],
-    ["code", "放入 8 份文件的索引，只有識別符與標題（約 131 tokens）"],
-    ["model", "看標題，選擇讀取 policy/refund-opened"],
+    ["code", "放入 8 份文件的索引，只有識別符、標題與長度（約 131 tokens）"],
+    ["model", "看標題，要求讀取 policy/refund-opened"],
     ["code", "載入那一份文件（約 505 tokens）"],
     ["model", "回答客人"]],
-    sum: "2 次請求，約 380 與 940 tokens，合計 1,320。代價是多一次來回，而且標題要寫得夠清楚，模型才選得對。" }
+    sum: "2 次請求，約 380 與 940 tokens，合計 1,320（估算）。代價是多一次來回，而且標題要寫得夠清楚，模型才選得對。" },
+  "標題寫不清楚": { steps: [
+    ["code", "索引只有 doc_1 到 doc_8，看不出內容"],
+    ["model", "猜 doc_1，要求讀取"],
+    ["code", "載入一般退款條件"],
+    ["model", "好像不對，再讀 doc_4、doc_5"],
+    ["model", "文件越堆越多，最後用第一份的規定回答"]],
+    sum: "示意過程，不是程式輸出。多了好幾次來回，讀錯的內容也留在 context 裡，還不如一開始全部放進去。" }
 });
 quiz(document.getElementById("quiz"), ["一開始就放", "需要時再讀"], [
   { q: "「超出權限就轉交專人，不要猜。」", a: 0, why: "每次都適用的規則要一直在。等模型想到要查，通常已經猜了。" },
@@ -90,7 +325,9 @@ quiz(document.getElementById("quiz"), ["一開始就放", "需要時再讀"], [
   { q: "這個 repo 的架構說明，半頁長，每個任務都會用到。", a: 0, why: "短、穩定、每次都用。這就是 Claude Code 直接放入 CLAUDE.md 的理由。" },
   { q: "客人的歷史訂單，可能有上百筆。", a: 1, why: "多數問題只和一兩筆有關，而且訂單狀態會變，讀取當下的才準。" },
   { q: "目前庫存，每分鐘都在變。", a: 1, why: "預先載入的數字很快就過期。" },
-  { q: "三個有代表性的回覆範例。", a: 0, why: "範例用來示範預期的行為，模型不會知道自己需要去查。" }
+  { q: "三個有代表性的回覆範例。", a: 0, why: "範例用來示範預期的行為，模型不會知道自己需要去查。" },
+  { q: "Context 只用了上限的三成，但模型開始漏掉規定。最合理的第一步是？", options: ["換成視窗更大的模型", "看請求裡有哪些內容和任務無關，先拿掉", "把漏掉的規定再重複寫三次"], a: 1, why: "Context rot 在碰到上限之前就會發生。視窗更大不會讓無關的內容消失，重複規定則又多用了預算。" },
+  { q: "模型把「剛好第 7 天」的訂單處理錯了，因為規則只寫未滿 7 天和超過 7 天。怎麼改比較好？", options: ["再加一條：剛好 7 天時回覆……", "改寫成判斷依據：先給位置與預計日期，再說逾期怎麼處理", "把規則全部刪掉，寫「請妥善處理」"], a: 1, why: "加一條只補上這個洞，下一個洞還會出現。全部刪掉則變成空泛。如果 7 天真的是不能錯的界線，就由程式計算，不要交給 prompt。" }
 ]);
 </script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
 </body></html>
