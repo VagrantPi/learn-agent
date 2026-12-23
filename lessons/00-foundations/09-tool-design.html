@@ -14,7 +14,7 @@
 <h2>改了哪四件事</h2>
 <p>兩個版本都在 <code>code/00-foundations/09-tool-design/main.ts</code>，可以對照著看。</p>
 <h3>1. 說明寫給新同事看</h3>
-<pre>// 改良前
+<pre data-lang="ts">// 改良前
 name: "query", description: "查詢資料。"
 
 // 改良後
@@ -24,15 +24,15 @@ description: "列出目前這位客人的訂單，由新到舊，最多 5 筆。
   "不包含物流細節，要查包裹位置請改用 get_shipment。"</pre>
 <p>官方文件認為，詳細的說明是<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#best-practices-for-tool-definitions">影響工具表現最重要的因素</a>，建議每個工具至少寫 3 到 4 句，包括何時用、何時不用。</p>
 <h3>2. 拿掉模型不該決定的參數</h3>
-<pre>searchMyOrders(orders, customerId)   // customerId 來自登入狀態，不在 input_schema 裡</pre>
+<pre data-lang="ts">searchMyOrders(orders, customerId)   // customerId 來自登入狀態，不在 input_schema 裡</pre>
 <p>改良前的 <code>user</code> 由模型填寫，填錯就會看到別人的訂單。拿掉參數，就不可能填錯。</p>
 <h3>3. 只回傳下一步用得到的資料</h3>
-<pre>1042｜2026-12-16｜運送中｜藍牙耳機｜1280 元
+<pre data-lang="text">1042｜2026-12-16｜運送中｜藍牙耳機｜1280 元
 ……（最多列出 5 筆）
 還有 2 筆較舊的訂單沒有列出，請用 status 縮小範圍。</pre>
 <p>工具回傳的內容會占用 context。Anthropic 後來的<a href="https://www.anthropic.com/research/writing-tools-for-agents">工具設計文章</a>建議加上篩選、分頁或截斷；截斷時要告訴模型接下來該怎麼做。</p>
 <h3>4. 錯誤訊息是給模型的指示</h3>
-<pre>// 改良前
+<pre data-lang="ts">// 改良前
 E4001
 
 // 改良後
@@ -50,9 +50,9 @@ E4001
 
 <h2>動手：從零設計重新配送工具</h2>
 <ol><li>打開 <code>code/00-foundations/09-tool-design/exercise.ts</code>，完成 <code>redeliveryTool</code>。規格寫在註解裡。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 00-foundations/09-tool-design/exercise.test.ts</pre></li></ol>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 00-foundations/09-tool-design/exercise.test.ts</pre></li></ol>
 <p>原文建議的自我檢查：只看名稱、說明和參數，你自己用得出來嗎？如果還要想一下，模型大概也一樣。</p>
-<details><summary>選做：用真的模型比較兩個版本（會產生少量費用）</summary><p>設定憑證的方式見<a href="02-augmented-llm.html">第 2 課</a>。</p><pre>node 00-foundations/09-tool-design/main.ts</pre><p>比較兩個版本各走了幾步、填了什麼參數。一次結果不足以下結論，第 10 課會教你怎麼正式比較。</p></details>
+<details><summary>選做：用真的模型比較兩個版本（會產生少量費用）</summary><p>設定憑證的方式見<a href="02-augmented-llm.html">第 2 課</a>。</p><pre data-lang="sh">node 00-foundations/09-tool-design/main.ts</pre><p>比較兩個版本各走了幾步、填了什麼參數。一次結果不足以下結論，第 10 課會教你怎麼正式比較。</p></details>
 
 <h2>回想前幾課</h2>
 <p>1. 第 2 課的 <code>get_order</code> 讓模型填訂單編號。它有什麼授權漏洞？用這課的方法怎麼補？<br>2. 「單筆退款不得超過 5000 元」應該用上面四種方式的哪一種？</p>
@@ -86,5 +86,5 @@ quiz(document.getElementById("quiz"), ["改說明", "改介面"], [
   { q: "模型偶爾在 user 參數填入其他客人。", a: 1, why: "拿掉這個參數，由程式從登入狀態帶入。授權不能靠提醒。" },
   { q: "模型不知道回傳的金額已包含運費，又多加了一次。", a: 0, why: "在說明裡寫清楚回傳值的意義。也可以把欄位命名得更明確，但首先要說清楚。" }
 ]);
-</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

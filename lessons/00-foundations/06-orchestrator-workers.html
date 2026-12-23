@@ -15,7 +15,7 @@
 
 <h2>三個階段：規劃、執行、彙整</h2>
 <p>完整程式在 <code>code/00-foundations/06-orchestrator-workers/main.ts</code>。</p>
-<pre>const tasks = await plan(llm, change, articles);            // 模型決定有哪些任務
+<pre data-lang="ts">const tasks = await plan(llm, change, articles);            // 模型決定有哪些任務
 if (tasks.length === 0) return { drafts: {}, summary: "沒有需要修改的文章。" };
 
 const texts = await mapLimit(tasks, 3, (task) =&gt;            // 第 5 課的 mapLimit
@@ -25,7 +25,7 @@ const drafts = Object.fromEntries(tasks.map((t, i) =&gt; [t.article, texts[i]]))
 const summary = await ask(llm, "……說明改了哪些文章……",      // 彙整給審核者
   JSON.stringify({ change, drafts }));</pre>
 <h3>計畫是模型寫的，執行前先檢查</h3>
-<pre>if (unknown.length) throw new Error(`計畫提到不存在的文章：${unknown.join("、")}`);
+<pre data-lang="ts">if (unknown.length) throw new Error(`計畫提到不存在的文章：${unknown.join("、")}`);
 if (有重複) throw new Error("同一篇文章被分派兩次");
 if (tasks.length &gt; MAX_TASKS) throw new Error(`任務過多：${tasks.length}`);</pre>
 <div class="note"><p><b>補充：彈性帶來的三個新風險</b></p>
@@ -39,7 +39,7 @@ if (tasks.length &gt; MAX_TASKS) throw new Error(`任務過多：${tasks.length}
 
 <h2>動手：補上 main.ts 的兩個弱點</h2>
 <ol><li>打開 <code>code/00-foundations/06-orchestrator-workers/exercise.ts</code>。<code>missedArticles</code> 找出計畫漏掉的文章，<code>runWorkers</code> 讓單一失敗不拖垮全部。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 00-foundations/06-orchestrator-workers/exercise.test.ts</pre></li></ol>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 00-foundations/06-orchestrator-workers/exercise.test.ts</pre></li></ol>
 <p>可以直接使用第 5 課的 <code>mapLimit</code>。</p>
 
 <h2>回想前幾課</h2>
@@ -76,5 +76,5 @@ quiz(document.getElementById("quiz"), ["固定分工", "動態分工"], [
   { q: "一份報告有幾章，就開幾個呼叫各自摘要。", a: 0, why: "數量雖然會變，但拆分規則是固定的，一個 for 迴圈就能做到。" },
   { q: "每篇公告都要翻成英文、日文和韓文。", a: 0, why: "語言清單事先就知道，不需要模型來規劃。" }
 ]);
-</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

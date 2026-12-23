@@ -14,7 +14,7 @@
 
 <h2>迴圈的重點在停止條件</h2>
 <p>完整程式在 <code>code/00-foundations/07-evaluator-optimizer/main.ts</code>。</p>
-<pre>for (let round = 1; round &lt;= maxRounds; round++) {
+<pre data-lang="ts">for (let round = 1; round &lt;= maxRounds; round++) {
   const draft = await generate(llm, task, current);              // 附上一版和意見
   current = { draft, problems: await evaluate(llm, task, draft) };
   if (!best || current.problems.length &lt; best.problems.length) best = current;
@@ -23,7 +23,7 @@
 return { ...best, passed: false, rounds: maxRounds };            // 沒通過，交給真人</pre>
 <p>回傳的是問題最少的一版，因為改到最後一版，不一定比前一版好。</p>
 <h3>評估標準要具體到能指出哪一句有問題</h3>
-<pre>1. 先承認客人的不便，再談處理方式
+<pre data-lang="text">1. 先承認客人的不便，再談處理方式
 2. 說清楚下一步是什麼、何時完成
 3. 不承諾事實中沒有提到的補償
 4. 不把責任推給客人或物流</pre>
@@ -39,7 +39,7 @@ return { ...best, passed: false, rounds: maxRounds };            // 沒通過，
 
 <h2>動手：何時停，以及能不能信</h2>
 <ol><li>打開 <code>code/00-foundations/07-evaluator-optimizer/exercise.ts</code>。<code>decide</code> 判斷要繼續、通過還是放棄，<code>calibrate</code> 比較 evaluator 和真人的判斷。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 00-foundations/07-evaluator-optimizer/exercise.test.ts</pre></li></ol>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 00-foundations/07-evaluator-optimizer/exercise.test.ts</pre></li></ol>
 <p>做完後想一想：一致率 90% 的 evaluator，如果錯的全都是「放行壞信」，你敢用嗎？</p>
 
 <h2>回想五個 workflow</h2>
@@ -75,5 +75,5 @@ quiz(document.getElementById("quiz"), ["值得", "不值得"], [
   { q: "主管說文案「再有感一點」，但沒有人說得出標準。", a: 1, why: "沒有清楚的標準，evaluator 只能給出模糊的意見。先和主管把標準談出來。" },
   { q: "客訴回信有四條明確準則，依意見修改後，合格率明顯提高。", a: 0, why: "標準清楚，改善也量得到，兩個條件都符合。" }
 ]);
-</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

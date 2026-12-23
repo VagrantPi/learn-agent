@@ -16,7 +16,7 @@
 
 <h2>識別符要讓人看得懂</h2>
 <p><b>語意化識別符</b>，是看得出指的是什麼的名稱或編號，例如「王小明」或訂單 1042。<code>7c9e6679-7425-…</code> 這種 UUID 則看不出來。</p>
-<pre>// 改良前
+<pre data-lang="ts">// 改良前
 {"uuid":"7c9e6679-…","requester_uuid":"550e8400-…",
  "status_code":1,"created_at":1797724800000,…}
 
@@ -27,7 +27,7 @@
 <h2>response_format：讓模型選擇要多詳細</h2>
 <p>有時模型確實需要技術性的 ID，因為下一個工具要用。原文的做法是加一個 enum 參數 <code>response_format</code>：</p>
 <ul><li><b>concise（精簡）</b>：只有內容，不含 ID。適合閱讀和摘要。</li><li><b>detailed（詳細）</b>：多附上後續呼叫需要的 ID。</li></ul>
-<pre>description: "……只是閱讀就用 concise；" +
+<pre data-lang="ts">description: "……只是閱讀就用 concise；" +
   "接下來要呼叫 helpdesk_tickets_reply 時才用 detailed，它會多附 thread_id。",
 
 response_format: {
@@ -39,14 +39,14 @@ response_format: {
 <h2>設定上限，並告訴模型怎麼繼續</h2>
 <p>任何可能很長的回傳，都要有篩選、分頁或截斷，並設定合理的預設值。原文提到 Claude Code 預設把工具回傳限制在 25,000 tokens。</p>
 <p>截斷之後，最後一行最重要：</p>
-<pre>還有 7 筆。先用更精確的 query 縮小範圍，真的需要全部才用 offset=5 看下一頁。</pre>
+<pre data-lang="text">還有 7 筆。先用更精確的 query 縮小範圍，真的需要全部才用 offset=5 看下一頁。</pre>
 <p>這一行說了三件事：資料不完整、比較省的做法、繼續讀的方法。少了它，模型會把前 5 筆當成全部。</p>
 <div class="note"><p><b>補充：依 token 截斷時，用 offset，不要用頁碼</b></p>
 <p>假設一頁 10 筆，但 token 上限讓這次只列得出 6 筆。模型接著要第 2 頁，會從第 11 筆開始，第 7 到 10 筆就消失了，而且沒有任何錯誤。改成回報下一筆的位置（<code>offset=6</code>），就不會漏。</p></div>
 
 <h2>錯誤訊息：說出下一步</h2>
 <p>M0-09 說過，錯誤訊息是給模型的指示。原文的好範例包含三個部分，缺一個，模型就得靠猜：</p>
-<pre>沒有訂單 b3f1c2d4-…。                      // 1. 哪個值有問題
+<pre data-lang="ts">沒有訂單 b3f1c2d4-…。                      // 1. 哪個值有問題
 order_id 是 4 位數字，例如 1042，            // 2. 正確的格式與例子
 可用 shop_orders_search 查詢。             // 3. 去哪裡取得</pre>
 
@@ -55,7 +55,7 @@ order_id 是 4 位數字，例如 1042，            // 2. 正確的格式與例
 
 <h2>動手：寫一個有預算的轉換器</h2>
 <ol><li>打開 <code>code/01-tool-context-mcp/02-tool-response-design/exercise.ts</code>，完成 <code>formatOrders</code>。規格寫在註解裡。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 01-tool-context-mcp/02-tool-response-design/exercise.test.ts</pre></li></ol>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 01-tool-context-mcp/02-tool-response-design/exercise.test.ts</pre></li></ol>
 <p>第 3、4 項最容易出錯：提示本身也占 token，而且上限再小，翻頁也要能前進。</p>
 
 <h2>回想前幾課</h2>
@@ -93,5 +93,5 @@ quiz(document.getElementById("quiz"), ["concise", "detailed"], [
   { q: "確認有沒有人反映過同樣的問題。", a: 0, why: "看主旨就能判斷。真的要處理某一張時，再用 detailed 查一次。" },
   { q: "把三張重複的工單合併成一張。", a: 1, why: "合併是後續動作，要用 ID 指明是哪三張。" }
 ]);
-</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

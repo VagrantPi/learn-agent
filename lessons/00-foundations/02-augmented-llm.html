@@ -18,11 +18,11 @@
 <h2>三種能力，各寫幾行</h2>
 <p>完整程式在 <code>code/00-foundations/02-augmented-llm/main.ts</code>。以下是三個關鍵片段。</p>
 <h3>檢索：程式先找好資料，放進這一輪的訊息</h3>
-<pre>const policies = retrieve(question);
+<pre data-lang="ts">const policies = retrieve(question);
 const context = policies.length ? `&lt;policy&gt;\n${policies.join("\n")}\n&lt;/policy&gt;\n\n` : "";
 history.push({ role: "user", content: context + question });</pre>
 <h3>工具：說明書給模型看，run 給程式跑</h3>
-<pre>export const getOrder: Tool = {
+<pre data-lang="ts">export const getOrder: Tool = {
   spec: {
     name: "get_order",
     description: "用訂單編號查詢訂單目前的狀態。客人提到特定訂單時使用。",
@@ -35,7 +35,7 @@ history.push({ role: "user", content: context + question });</pre>
   },
 };</pre>
 <h3>記憶：API 不記得上一輪，由你整份重送</h3>
-<pre>if (reply.stop_reason === "tool_use") {
+<pre data-lang="ts">if (reply.stop_reason === "tool_use") {
   history.push(await runTools(reply, tools));
   reply = await llm({ ...request, tool_choice: { type: "none" } });
   history.push({ role: "assistant", content: reply.content });
@@ -50,12 +50,12 @@ history.push({ role: "user", content: context + question });</pre>
 
 <h2>動手：讓模型決定要記住什麼</h2>
 <p>對話歷史只在這段對話有效。做一個 <code>remember</code> 工具，讓模型能存下「客人習慣超商取貨」，下次對話再用。</p>
-<ol><li>第一次使用先安裝：<pre>cd code
+<ol><li>第一次使用先安裝：<pre data-lang="sh">cd code
 npm install</pre></li>
 <li>打開 <code>code/00-foundations/02-augmented-llm/exercise.ts</code>，完成兩個函式。</li>
-<li>在 <code>code/</code> 執行測試，做到 4 項全過：<pre>node --test 00-foundations/02-augmented-llm/exercise.test.ts</pre></li></ol>
+<li>在 <code>code/</code> 執行測試，做到 4 項全過：<pre data-lang="sh">node --test 00-foundations/02-augmented-llm/exercise.test.ts</pre></li></ol>
 <p>測試用的是照劇本回覆的假模型，不用 API key，也不花錢。卡住 10 分鐘以上再看 <code>solution.ts</code>。</p>
-<details><summary>選做：呼叫真的模型（會產生少量費用）</summary><p>先設定憑證：用 <a href="https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart">ant CLI</a> 執行 <code>ant auth login</code>，或設定環境變數 <code>ANTHROPIC_API_KEY</code>。再執行：</p><pre>node 00-foundations/02-augmented-llm/main.ts</pre><p>不要把 key 寫進程式或 commit。</p></details>
+<details><summary>選做：呼叫真的模型（會產生少量費用）</summary><p>先設定憑證：用 <a href="https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart">ant CLI</a> 執行 <code>ant auth login</code>，或設定環境變數 <code>ANTHROPIC_API_KEY</code>。再執行：</p><pre data-lang="sh">node 00-foundations/02-augmented-llm/main.ts</pre><p>不要把 key 寫進程式或 commit。</p></details>
 
 <h2>回想第 1 課</h2>
 <p><code>answer()</code> 裡的模型會自己決定要不要查訂單。那它是 agent 嗎？先說出理由，再打開。</p>
@@ -88,5 +88,5 @@ quiz(document.getElementById("quiz"), ["模型", "程式"], [
   { q: "確認這筆訂單真的屬於這位客人。", a: 1, why: "授權不能交給模型。main.ts 為了簡短沒有做這項檢查，正式環境一定要有。" },
   { q: "限制最多只能用一輪工具。", a: 1, why: "第二次請求設定 tool_choice 為 none，模型就只能回答。" }
 ]);
-</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

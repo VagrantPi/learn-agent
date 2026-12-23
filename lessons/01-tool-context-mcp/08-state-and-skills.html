@@ -19,7 +19,7 @@
 
 <h2>保存狀態：中斷後從哪裡繼續？</h2>
 <p>程式可以把中間結果寫成檔案，下一段程式再讀回來，內容不必經過模型：</p>
-<pre>// 第一段程式：下載一次，存起來
+<pre data-lang="ts">// 第一段程式：下載一次，存起來
 await files.write("workspace/leads.json", JSON.stringify(leads));
 
 // 之後的程式：接著做
@@ -31,7 +31,7 @@ const leads = JSON.parse(await files.read("workspace/leads.json"));</pre>
 
 <h2>Skill：附說明的可重用程式</h2>
 <p><b>Skill</b> 是一個資料夾，裡面有說明、程式和相關檔案，讓模型在特定工作上做得更好。核心是一份 <code>SKILL.md</code>：</p>
-<pre>---
+<pre data-lang="ts">---
 name: tag_pending_customers
 description: 把試算表中待付款的客戶，在 CRM 加上標籤。每月催款時使用。
 ---
@@ -54,7 +54,7 @@ console.log(await skills.tag_pending_customers({
 
 <h2>動手：可以接續的匯入，和有門檻的 skill 庫</h2>
 <ol><li>打開 <code>code/01-tool-context-mcp/08-state-and-skills/exercise.ts</code>，完成 <code>resumableImport</code> 和 <code>createSkillLibrary</code>。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 01-tool-context-mcp/08-state-and-skills/exercise.test.ts</pre></li></ol>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 01-tool-context-mcp/08-state-and-skills/exercise.test.ts</pre></li></ol>
 <p>第 5 項是 skill 版的回歸測試：新版要通過舊版所有的範例，沒通過時舊版要繼續可用。</p>
 
 <h2>回想前幾課</h2>
@@ -91,5 +91,5 @@ quiz(document.getElementById("quiz"), ["中間結果", "Skill"], [
   { q: "第一階段分析的輸出，第二階段要讀取。", a: 0, why: "兩段程式之間交換資料，不必經過模型。" },
   { q: "呼叫某個 API 時，處理分頁與重試的函式。", a: 1, why: "寫好並驗證一次，之後的任務都能用。" }
 ]);
-</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

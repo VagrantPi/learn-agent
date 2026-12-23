@@ -16,7 +16,7 @@
 
 <h2>合併：以工作為單位，不以 endpoint 為單位</h2>
 <p>完整程式在 <code>code/01-tool-context-mcp/01-tool-naming-and-scoping/main.ts</code>。</p>
-<pre>run: async (input) =&gt; {
+<pre data-lang="ts">run: async (input) =&gt; {
   const customer = await backend.findCustomer(email);
   if (!customer) throw new Error(`找不到 ${email} 的客人。請向客人確認……`);
   const orders = await backend.listOrders(customer.id);  // 內部 id 不經過模型
@@ -35,7 +35,7 @@
 
 <h2>命名空間：名稱先回答「這是誰的」</h2>
 <p>客服 agent 常同時接上好幾個系統，每個系統都有自己的「搜尋」。</p>
-<pre>// 改良前：該用哪一個？
+<pre data-lang="ts">// 改良前：該用哪一個？
 search        search_items        find
 
 // 改良後：服務_資源_動作
@@ -57,7 +57,7 @@ helpcenter_articles_search</pre>
 <h2>動手：把五個 CRUD 變成兩個工具</h2>
 <p>客服要先了解來電的客人，現在得呼叫好幾次。把它們重構成 <code>crm_customers_search</code> 和 <code>crm_customers_get_context</code>。</p>
 <ol><li>打開 <code>code/01-tool-context-mcp/01-tool-naming-and-scoping/exercise.ts</code>，完成 <code>crmTools</code>。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 01-tool-context-mcp/01-tool-naming-and-scoping/exercise.test.ts</pre></li></ol>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 01-tool-context-mcp/01-tool-naming-and-scoping/exercise.test.ts</pre></li></ol>
 <p>第 5 項是合併帶來的新問題：三個來源壞了一個，不該讓整個工具都失敗。</p>
 
 <h2>回想前幾課</h2>
@@ -94,5 +94,5 @@ quiz(document.getElementById("quiz"), ["應該合併", "應該分開"], [
   { q: "讀出整份 log，再從裡面找錯誤訊息。", a: 0, why: "原文的 search_logs：在程式裡過濾，只把相關的幾行交給模型。" },
   { q: "查包裹狀態，再依狀態決定要補寄、退款還是等待。", a: 1, why: "下一步取決於查到什麼，這正是需要模型判斷的地方。" }
 ]);
-</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

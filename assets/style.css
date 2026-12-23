@@ -44,12 +44,17 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 /* 本課新名詞、術語表 */
 .terms{margin:20px 0;padding:4px 18px 16px;border:1px solid var(--line);border-radius:6px}.terms dt{margin-top:14px;font-size:17px}.terms dd{font-size:16px}
 .glossary dd{display:grid;grid-template-columns:72px 1fr;gap:12px}.glossary dd>b{color:var(--soft);font-size:14px;line-height:2.15}
-.glossary dt:target{color:var(--model)}pre b{color:var(--act)}
+.glossary dt:target{color:var(--model)}
+/* highlight.js 程式碼上色；<b> 是這一段的重點，用底色標示，不蓋掉語法顏色 */
+pre b{background:light-dark(#fff3c4,#453a12)}
+.hl-indent{background:var(--bg)}
+.hl-key{color:light-dark(#0b5cad,#8cc4ff)}.hl-string{color:var(--model)}.hl-value{color:light-dark(#9a3f00,#ffb77a)}
+.hl-keyword{color:var(--code)}.hl-name{color:light-dark(#00626b,#7fd6d6)}.hl-comment,.hl-url{color:var(--soft)}
 .jump{display:flex;flex-wrap:wrap;gap:4px 18px;padding:0;list-style:none}
 dt{font-weight:700;font-size:19px;margin-top:28px}dd{margin:2px 0 0}
 @media(max-width:480px){.trace li{grid-template-columns:1fr;gap:0}}
 @media print{button,textarea,.top{display:none}body{font-size:12pt}h2,figure,li{break-inside:avoid}}
-table{width:100%;border-collapse:collapse;margin:16px 0}th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line)}td code{overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;margin:16px 0}th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line)}td code{overflow-wrap:anywhere}td:first-child code{overflow-wrap:break-word}
 /* 課號徽章 */
 .code-badge{font:600 13px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:2px 7px;border-radius:5px;background:var(--code-bg);color:var(--code);white-space:nowrap}
 /* nav.js 課程目錄 */

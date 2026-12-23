@@ -33,7 +33,7 @@
 
 <h2>Just-in-time：先給目錄，需要時再讀</h2>
 <p><b>Just-in-time</b> 的做法，是 context 裡只放<b>輕量的識別符</b>，例如檔案路徑、查詢語句或網址，模型需要時再用工具載入內容。就像你不會背下整個 wiki，只記得去哪裡找。</p>
-<pre>&lt;document_index&gt;
+<pre data-lang="ts">&lt;document_index&gt;
 - policy/refund：退款條件（約 462 tokens）
 - policy/refund-opened：已拆封商品的退款（約 505 tokens）
 …
@@ -54,7 +54,7 @@ kb_read({ doc_id: "policy/refund-opened" })   // 需要時才載入全文</pre>
 
 <h2>動手：寫一個有預算的 Context Assembler</h2>
 <ol><li>打開 <code>code/01-tool-context-mcp/04-context-rot-and-altitude/exercise.ts</code>，完成 <code>assembleContext</code>。規格寫在註解裡。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 01-tool-context-mcp/04-context-rot-and-altitude/exercise.test.ts</pre></li></ol>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 01-tool-context-mcp/04-context-rot-and-altitude/exercise.test.ts</pre></li></ol>
 <p>重點在超出預算時的順序：範例先捨棄，文件退回索引，規則放不下就報錯。悄悄少一條規則，比直接失敗更難查。</p>
 
 <h2>回想前幾課</h2>
@@ -90,5 +90,5 @@ quiz(document.getElementById("quiz"), ["一開始就放", "需要時再讀"], [
   { q: "目前庫存，每分鐘都在變。", a: 1, why: "預先載入的數字很快就過期。" },
   { q: "三個有代表性的回覆範例。", a: 0, why: "範例用來示範預期的行為，模型不會知道自己需要去查。" }
 ]);
-</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

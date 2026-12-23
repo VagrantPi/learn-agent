@@ -22,7 +22,7 @@
 
 <h2>第一招：清除舊的工具結果</h2>
 <p><b>Tool result clearing</b> 把較早的工具結果換成一句佔位文字，工具呼叫本身和模型的文字都留著。原文的理由是：很久以前呼叫過的工具，agent 為什麼還要再看一次原始結果？原文稱它是<b>最安全、影響最小</b>的壓縮方式之一。</p>
-<pre>// 之前
+<pre data-lang="ts">// 之前
 tool_use    read_file({ path: "src/payments/client.ts" })
 tool_result 1: export const field0 = …（90 行）
 
@@ -38,7 +38,7 @@ tool_result [已清除 read_file({"path":"src/payments/client.ts"}) 的結果，
 <h3>先求不漏，再求精簡</h3>
 <p>摘要的品質可以用兩個指標看：<b>recall</b> 是該留的留下多少，<b>precision</b> 是留下的有多少真的有用。原文建議用複雜的真實紀錄調整 prompt，<b>先把 recall 做到最高，再提高 precision</b>。</p>
 <p>順序不能反過來。多留一句只是多花一點 token；漏掉一個決定，可能要到十輪之後才會發現，那時原文已經不在了。</p>
-<pre>// 調整 prompt 時：從真實紀錄列出一定要留下的事實，再檢查漏了哪些
+<pre data-lang="ts">// 調整 prompt 時：從真實紀錄列出一定要留下的事實，再檢查漏了哪些
 missingFacts(compacted, ["E_SIGNATURE_MISMATCH", "order_id 加上嘗試次數"]);</pre>
 <p>這就是 M1-03 的方法：先有固定的檢查，再改 prompt。</p>
 <div class="note"><p><b>補充：三個實作上的坑</b></p>
@@ -52,7 +52,7 @@ missingFacts(compacted, ["E_SIGNATURE_MISMATCH", "order_id 加上嘗試次數"])
 
 <h2>動手：寫一條壓縮管線</h2>
 <ol><li>打開 <code>code/01-tool-context-mcp/05-compaction-and-tool-clearing/exercise.ts</code>，完成 <code>clearOldToolResults</code>、<code>extractState</code> 和 <code>compactContext</code>。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 01-tool-context-mcp/05-compaction-and-tool-clearing/exercise.test.ts</pre></li></ol>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 01-tool-context-mcp/05-compaction-and-tool-clearing/exercise.test.ts</pre></li></ol>
 <p>練習讓 agent 用「決策：」這類固定開頭記錄重點，程式就能直接取出，不必請模型摘要。第 4 項最容易出錯：任務夠長就會壓縮第二次，第一次的摘要不能因此消失。</p>
 
 <h2>回想前幾課</h2>
@@ -92,5 +92,5 @@ quiz(document.getElementById("quiz"), ["一定要留", "可以丟掉"], [
   { q: "使用者說：不要動到 public API。", a: 0, why: "限制條件。這種話通常只說一次，漏掉就會違反。" },
   { q: "已經修好的型別錯誤，完整的編譯輸出。", a: 1, why: "問題已經解決，最多留一句怎麼修的。" }
 ]);
-</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

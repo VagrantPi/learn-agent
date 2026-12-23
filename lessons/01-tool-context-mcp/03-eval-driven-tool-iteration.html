@@ -42,7 +42,7 @@
 <p>反覆對著同一批任務修改，工具可能只是背下了那幾題，這叫 <b>overfit</b>。所以要把任務分成兩組：<b>開發任務</b>用來找問題、改工具；<b>保留任務（held-out）</b>平常不看，最後才用來確認。原文也用這個方法確認改進不是假象。</p>
 <div class="note"><p><b>補充：請 agent 幫忙改</b></p>
 <p>原文的做法很直接：把所有 transcript 接在一起，貼給 Claude Code，請它分析並重構工具。它擅長一次改很多工具，並保持說明和實作一致。可以這樣開始：</p>
-<pre>這是 7 個評估任務的 transcript，以及目前的工具定義。
+<pre data-lang="text">這是 7 個評估任務的 transcript，以及目前的工具定義。
 1. 找出重複呼叫、參數錯誤與選錯工具的地方，引用原文。
 2. 每個問題說明根本原因，是規格還是回傳。
 3. 一次只提一個修改，並預測哪個指標會改善。
@@ -55,9 +55,9 @@
 
 <h2>動手：決定 v2 能不能上線</h2>
 <ol><li>打開 <code>code/01-tool-context-mcp/03-eval-driven-tool-iteration/exercise.ts</code>，完成四個函式：摘要、診斷、上線條件，以及實際比較 v1 和 v2。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 01-tool-context-mcp/03-eval-driven-tool-iteration/exercise.test.ts</pre></li></ol>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 01-tool-context-mcp/03-eval-driven-tool-iteration/exercise.test.ts</pre></li></ol>
 <p>想看每一步的過程，加上 <code>--transcript</code>：</p>
-<pre>node 01-tool-context-mcp/03-eval-driven-tool-iteration/main.ts --transcript</pre>
+<pre data-lang="sh">node 01-tool-context-mcp/03-eval-driven-tool-iteration/main.ts --transcript</pre>
 
 <h2>回想前幾課</h2>
 <p>1. M0-10 的 <code>observe.ts</code> 和 <code>eval.ts</code>，在這課各負責什麼？<br>2. M0-07 的 evaluator-optimizer，和這課的迴圈很像。改的東西有什麼不同？</p>
@@ -98,5 +98,5 @@ quiz(document.getElementById("quiz"), ["先改規格", "先改回傳"], [
   { q: "任務都通過，但每次查詢都帶回三千個 token，只用到兩個欄位。", a: 1, why: "通過率看不出這個問題，token 用量才看得出來。" },
   { q: "參數叫 user，agent 有時填姓名，有時填編號。", a: 0, why: "原文的建議：把 user 改成 user_id，名稱就說清楚要填什麼。" }
 ]);
-</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

@@ -14,7 +14,7 @@
 
 <h2>Router 的輸出要限制在名單內</h2>
 <p>用 <a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs">structured outputs</a> 要求模型只能回傳指定的類別。完整程式在 <code>code/00-foundations/04-routing/main.ts</code>。</p>
-<pre>const result = await askJson(llm, CLASSIFY, message, {
+<pre data-lang="ts">const result = await askJson(llm, CLASSIFY, message, {
   type: "object",
   properties: { category: { type: "string", enum: CATEGORIES } },
   required: ["category"],
@@ -22,7 +22,7 @@
 });
 return CATEGORIES.find((c) =&gt; c === result.category) ?? "unclear";  // 不在名單就轉真人</pre>
 <p>接著查表，執行對應的流程：</p>
-<pre>const ROUTES = {
+<pre data-lang="ts">const ROUTES = {
   refund:    (llm, message) =&gt; answer(llm, [], message),  // 第 2 課，有查訂單工具
   technical: (llm, message) =&gt; ask(llm, "你是技術客服……", message),
   general:   (llm, message) =&gt; ask(llm, "你是客服……", message),
@@ -43,7 +43,7 @@ return CATEGORIES.find((c) =&gt; c === result.category) ?? "unclear";  // 不在
 <h2>動手：你的 router 有多準？</h2>
 <p>「感覺還不錯」在產品會議上不夠用。寫一個評估函式，再用固定規則省下不必要的模型呼叫。</p>
 <ol><li>打開 <code>code/00-foundations/04-routing/exercise.ts</code>，完成 <code>evaluate</code> 和 <code>rulesFirst</code>。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 00-foundations/04-routing/exercise.test.ts</pre></li></ol>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 00-foundations/04-routing/exercise.test.ts</pre></li></ol>
 <p>注意測試裡的「退款頁面打不開」。它有「退款」兩個字，卻是技術問題，這種案例最能看出規則的極限。</p>
 
 <h2>回想前幾課</h2>
@@ -80,5 +80,5 @@ quiz(document.getElementById("quiz"), ["適合", "不宜"], [
   { q: "類別定義模糊，兩位客服主管分類也常常不一致。", a: 1, why: "人都分不準，就沒有可靠的正確答案，也無法評估 router。先把類別定義清楚。" },
   { q: "所有問題都用同一份 FAQ、同一種語氣回答。", a: 1, why: "分開後做的事一樣，只是多一次呼叫的延遲、成本和出錯機會。" }
 ]);
-</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

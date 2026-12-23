@@ -19,7 +19,7 @@
 
 <h2>功能清單：先寫下「完成」是什麼意思</h2>
 <p><b>功能清單（feature list）</b>由 initializer 依需求展開，每一項都寫出使用者會做的步驟，一開始全部標成沒通過。原文做 claude.ai 的複製品時，列了 <b>200 多項</b>。</p>
-<pre>{
+<pre data-lang="json">{
   "category": "functional",
   "description": "使用者可以建立匯出工作",
   "steps": ["選擇日期範圍", "按下「匯出」", "確認畫面顯示工作編號"],
@@ -53,7 +53,7 @@
 
 <h2>動手：做一個守門器和增量執行器</h2>
 <ol><li>打開 <code>code/02-harnesses-and-memory/02-feature-list-and-incremental-progress/exercise.ts</code>，完成 <code>checkListEdit</code>、<code>runStep</code> 和 <code>runAll</code>。</li>
-<li>在 <code>code/</code> 執行測試，做到 6 項全過：<pre>node --test 02-harnesses-and-memory/02-feature-list-and-incremental-progress/exercise.test.ts</pre></li></ol>
+<li>在 <code>code/</code> 執行測試，做到 6 項全過：<pre data-lang="sh">node --test 02-harnesses-and-memory/02-feature-list-and-incremental-progress/exercise.test.ts</pre></li></ol>
 <p>第 4 項列出 agent 會用的五種捷徑，每一種都要被擋下，而且不能留下痕跡。</p>
 
 <h2>回想前幾課</h2>
@@ -98,5 +98,5 @@ quiz(document.getElementById("quiz2"), ["一次一項", "端到端驗證"], [
   { q: "出現一個 bug，但變更橫跨 40 個檔案，找不到是哪裡造成的。", a: 0, why: "步驟越小，要檢查和還原的範圍就越小。" },
   { q: "API 用 curl 測都正常，畫面上的資料卻是空的。", a: 1, why: "原文提到的真實情況：只測後端，看不出整個流程走不通。" }
 ]);
-</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

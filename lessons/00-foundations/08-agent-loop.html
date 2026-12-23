@@ -13,7 +13,7 @@
 
 <h2>整個 agent 就是這個迴圈</h2>
 <p>和第 2 課相比，只是把 <code>if</code> 換成了 <code>for</code>。完整程式在 <code>code/00-foundations/08-agent-loop/main.ts</code>。</p>
-<pre>for (let step = 1; step &lt;= maxSteps; step++) {
+<pre data-lang="ts">for (let step = 1; step &lt;= maxSteps; step++) {
   const reply = await llm({ system, tools: specs, messages: history });
   history.push({ role: "assistant", content: reply.content });
 
@@ -44,9 +44,9 @@ return { status: "step_limit", ... };            // 程式強制結束，交給�
 
 <h2>動手：擋下原地打轉和重複退款</h2>
 <ol><li>打開 <code>code/00-foundations/08-agent-loop/exercise.ts</code>。<code>isStuck</code> 偵測連續重複的呼叫，<code>once</code> 保證相同的退款只執行一次。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 00-foundations/08-agent-loop/exercise.test.ts</pre></li></ol>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 00-foundations/08-agent-loop/exercise.test.ts</pre></li></ol>
 <p><code>once</code> 就是後端常見的 idempotency，只是這次重複送出請求的是模型。</p>
-<details><summary>選做：看真的 agent 自己決定步驟（會產生少量費用）</summary><p>設定憑證的方式見<a href="02-augmented-llm.html">第 2 課</a>。退款是模擬的，不會動到真的訂單。</p><pre>node 00-foundations/08-agent-loop/main.ts</pre><p>跑兩次，一次核准，一次拒絕，看看它怎麼反應。</p></details>
+<details><summary>選做：看真的 agent 自己決定步驟（會產生少量費用）</summary><p>設定憑證的方式見<a href="02-augmented-llm.html">第 2 課</a>。退款是模擬的，不會動到真的訂單。</p><pre data-lang="sh">node 00-foundations/08-agent-loop/main.ts</pre><p>跑兩次，一次核准，一次拒絕，看看它怎麼反應。</p></details>
 
 <h2>回想前幾課</h2>
 <p>1. 第 7 課也有迴圈，為什麼不算 agent？<br>2. 第 4 課的 router 能怎麼和這個 agent 搭配？</p>
@@ -82,5 +82,5 @@ quiz(document.getElementById("quiz"), ["交給模型", "寫在程式"], [
   { q: "退款前必須有真人核准。", a: 1, why: "核准要由程式強制執行，模型無法跳過。" },
   { q: "工具回傳「查無訂單」後，接著該怎麼處理。", a: 0, why: "可以請客人確認編號，也可以換個方式查詢。模型能依情況選擇。" }
 ]);
-</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

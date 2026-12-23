@@ -20,7 +20,7 @@
 
 <h2>Sub-agent：隔離搜尋的雜訊</h2>
 <p><b>Sub-agent</b> 是主 agent 派出去的另一個 agent，有自己全新的 context。對主 agent 來說，它就是一個工具：輸入是問題，輸出是摘要。</p>
-<pre>run: async (input) =&gt; {
+<pre data-lang="ts">run: async (input) =&gt; {
   // runAgent 每次都從新的歷史開始，這就是隔離
   const result = await runAgent(llm, { system, tools, approve }, input.question);
   if (result.status !== "done") throw new Error("調查超過步數上限……");
@@ -37,7 +37,7 @@
 
 <h2>外部筆記：清空之後還接得上</h2>
 <p><b>Structured note-taking</b>，也叫 <b>agentic memory</b>，是讓 agent 定期把進度寫到 context 外面，之後再讀回來。可以是一份 <code>NOTES.md</code>、一張待辦清單，或資料庫的一筆紀錄。</p>
-<pre>- [完成] 原因是連線池太小：worker 從 4 增加到 16，連線仍只有 20（deploy.log、db.log）
+<pre data-lang="text">- [完成] 原因是連線池太小：worker 從 4 增加到 16，連線仍只有 20（deploy.log、db.log）
 - [待辦] 提出修正方案</pre>
 <p>原文的例子是玩寶可夢的 Claude：它記下訓練了幾步、升了幾級、探索過哪些地方。Context 重置後先讀自己的筆記，再接著玩好幾個小時。</p>
 <p>好的筆記，要讓<b>完全沒看過對話的人</b>接得下去：哪些做完了、結論是什麼、依據在哪裡、下一步做什麼。而且要<b>一有結論就寫</b>，等到 context 快滿才寫就太晚了。</p>
@@ -59,7 +59,7 @@
 
 <h2>動手：做一個可以中斷的調查</h2>
 <ol><li>打開 <code>code/01-tool-context-mcp/06-structured-notes-and-subagents/exercise.ts</code>，完成 <code>openNotes</code>、<code>runSubagent</code> 和 <code>runProject</code>。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 01-tool-context-mcp/06-structured-notes-and-subagents/exercise.test.ts</pre></li></ol>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 01-tool-context-mcp/06-structured-notes-and-subagents/exercise.test.ts</pre></li></ol>
 <p>第 4 項模擬 context 清空：記憶體裡的東西都沒了，只剩 <code>disk</code>。做完的調查如果重做，測試就會失敗。</p>
 
 <h2>回想前幾課</h2>
@@ -98,5 +98,5 @@ quiz(document.getElementById("quiz"), ["外部筆記", "Sub-agent"], [
   { q: "同時確認三個互不相關的故障假設。", a: 1, why: "彼此獨立，各自用乾淨的 context 調查，不會互相干擾。" },
   { q: "程式可能隨時重啟，不能重做已完成的步驟。", a: 0, why: "進度要存在外面。Sub-agent 的 context 也會跟著程式一起消失。" }
 ]);
-</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

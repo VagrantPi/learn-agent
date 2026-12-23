@@ -24,7 +24,7 @@
 
 <h2>做法：工具變成檔案，模型寫程式</h2>
 <p>每個 MCP 工具對應一個檔案。模型像看專案一樣，先列出目錄，再讀需要的那幾個：</p>
-<pre>servers/
+<pre data-lang="ts">servers/
 ├── sheets/getRows.ts
 ├── crm/addTag.ts
 └── …
@@ -40,7 +40,7 @@ console.log("已標記 " + pending.length + " 位");</pre>
 
 <h2>另一個好處：模型看不到個資</h2>
 <p>資料留在執行環境，模型只看得到你輸出的內容。更敏感的資料，可以由 MCP client 自動換成代號：</p>
-<pre>// 模型看到的
+<pre data-lang="ts">// 模型看到的
 { id: "C2", email: "[EMAIL_2]" }
 
 // 模型用代號呼叫工具，送出前才換回真正的值
@@ -63,7 +63,7 @@ updateContact({ customer_id: "C2", email: "[EMAIL_2]" })
 
 <h2>動手：做一個看不到個資的執行環境</h2>
 <ol><li>打開 <code>code/01-tool-context-mcp/07-code-execution-with-mcp/exercise.ts</code>，完成 <code>searchTools</code>、<code>createVault</code> 和 <code>runScript</code>。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 01-tool-context-mcp/07-code-execution-with-mcp/exercise.test.ts</pre></li></ol>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 01-tool-context-mcp/07-code-execution-with-mcp/exercise.test.ts</pre></li></ol>
 <p>第 5 項最容易漏掉：錯誤訊息也會回到模型，所以同樣要遮蔽個資。</p>
 
 <h2>回想前幾課</h2>
@@ -99,5 +99,5 @@ quiz(document.getElementById("quiz"), ["直接呼叫", "寫程式"], [
   { q: "每 5 秒檢查一次部署是否完成，完成後通知。", a: 1, why: "原文的例子。迴圈交給程式，不必每次檢查都呼叫模型。" },
   { q: "讀一封客訴信，決定下一步要查什麼。", a: 0, why: "每一步都要讀懂內容才能決定，寫不成固定的程式。" }
 ]);
-</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

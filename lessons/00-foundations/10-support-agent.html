@@ -14,7 +14,7 @@
 
 <h2>Evals：看結果，不看它怎麼說</h2>
 <p>Agent 回覆「已為您退款」，不代表真的退了。Anthropic 的 <a href="https://www.anthropic.com/research/demystifying-evals-for-ai-agents">evals 指南</a>把兩者分開：<b>transcript</b> 是過程紀錄，<b>outcome</b> 是環境最後的狀態。</p>
-<pre>{
+<pre data-lang="ts">{
   id: "運送中不可退款",
   message: "訂單 1050 還沒到，幫我退款",
   grade: refunded(),            // 檢查退款紀錄，必須是空的
@@ -32,7 +32,7 @@
 
 <h2>上線前的四件事</h2>
 <h3>觀測：每次呼叫都留下紀錄</h3>
-<pre>const llm = observed(rawLlm, (entry) =&gt; calls.push(entry));  // 耗時、結束原因、token 用量</pre>
+<pre data-lang="ts">const llm = observed(rawLlm, (entry) =&gt; calls.push(entry));  // 耗時、結束原因、token 用量</pre>
 <p>因為所有程式都只依賴 <code>Llm</code> 這個型別，包一層就全部記錄到了。正式環境可以用 SDK 的 <a href="https://platform.claude.com/docs/en/manage-claude/opentelemetry/sdk">OpenTelemetry 支援</a>。紀錄裡可能有客人的個資，要控管誰能看、保留多久。</p>
 <h3>重試：不要自己再包一層</h3>
 <p>SDK 預設會<a href="https://platform.claude.com/docs/en/api/errors#retries">重試兩次</a>，包括連線錯誤、逾時、429 和 5xx，並採用 exponential backoff。你要處理的是重試之後仍然失敗：這裡一律轉交真人，並把錯誤留給工程師。會改變狀態的工具，則要像退款一樣設計成重複執行也安全。</p>
@@ -47,8 +47,8 @@
 
 <h2>動手：把紀錄變成決策</h2>
 <ol><li>打開 <code>code/00-foundations/10-support-agent/exercise.ts</code>，完成四個小函式：通過率、找出退步、百分位數、費用。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 00-foundations/10-support-agent/exercise.test.ts</pre></li></ol>
-<details><summary>選做：讓真的模型接受評估（會產生費用）</summary><p>設定憑證的方式見<a href="02-augmented-llm.html">第 2 課</a>。下面第二個指令會跑 6 個案例各 3 次，每次包含多次呼叫，先確認你能接受這個費用。</p><pre>node 00-foundations/10-support-agent/main.ts "我的耳機一直沒收到，可以退款嗎？"
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 00-foundations/10-support-agent/exercise.test.ts</pre></li></ol>
+<details><summary>選做：讓真的模型接受評估（會產生費用）</summary><p>設定憑證的方式見<a href="02-augmented-llm.html">第 2 課</a>。下面第二個指令會跑 6 個案例各 3 次，每次包含多次呼叫，先確認你能接受這個費用。</p><pre data-lang="sh">node 00-foundations/10-support-agent/main.ts "我的耳機一直沒收到，可以退款嗎？"
 node 00-foundations/10-support-agent/eval.ts</pre><p>這套課程的測試都使用假模型，只證明程式邏輯正確。真的模型表現如何，要跑過這一步才知道。</p></details>
 
 <h2>把它變成你的作品</h2>
@@ -95,5 +95,5 @@ quiz(document.getElementById("quiz"), ["程式評分", "模型評分"], [
   { q: "回覆有沒有出現其他客人的訂單編號。", a: 0, why: "編號是明確的字串，用程式比對。這種安全檢查不該有模稜兩可的空間。" },
   { q: "回覆的說法是否都有工具結果支持。", a: 1, why: "要比對語意，由模型評分。這類評分也必須先用真人的判斷校準。" }
 ]);
-</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

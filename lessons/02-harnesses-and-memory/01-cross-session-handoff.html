@@ -33,7 +33,7 @@
 <tr><td>git 紀錄</td><td>實際改了什麼？壞掉時退回哪裡？</td></tr></tbody></table>
 
 <h2>每個 session 的固定流程</h2>
-<pre>開工  1. 讀進度檔與 git log
+<pre data-lang="text">開工  1. 讀進度檔與 git log
       2. 讀功能清單，選出最優先、還沒通過的一項
       3. 執行 init.sh，跑一次基本的端到端測試
          └ 壞掉了？先修好，不要開始新功能
@@ -58,7 +58,7 @@
 
 <h2>動手：把交接流程寫成程式</h2>
 <ol><li>打開 <code>code/02-harnesses-and-memory/01-cross-session-handoff/exercise.ts</code>，完成 <code>openSession</code>、<code>closeSession</code> 和 <code>runRelay</code>。</li>
-<li>在 <code>code/</code> 執行測試，做到 6 項全過：<pre>node --test 02-harnesses-and-memory/01-cross-session-handoff/exercise.test.ts</pre></li></ol>
+<li>在 <code>code/</code> 執行測試，做到 6 項全過：<pre data-lang="sh">node --test 02-harnesses-and-memory/01-cross-session-handoff/exercise.test.ts</pre></li></ol>
 <p>第 5 項把所有狀況放在一起：有的 session 中途斷掉，有的什麼都沒做就說完成，最後三項功能仍要全部完成。</p>
 
 <h2>回想前幾課</h2>
@@ -94,5 +94,5 @@ quiz(document.getElementById("quiz"), ["先恢復環境", "開始新功能"], [
   { q: "進度檔寫「下一步：下載功能」，測試全部正常。", a: 1, why: "交接清楚，而且已經驗證過，可以直接接著做。" },
   { q: "已完成的功能都正常，只是上次的 commit 訊息寫得很短。", a: 1, why: "訊息不理想，但不影響狀態。這次寫清楚就好。" }
 ]);
-</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

@@ -16,7 +16,7 @@
 <h2>Gate 就是普通的程式</h2>
 <p>它不用聰明，但要便宜、結果固定，而且說得出哪裡不對。完整程式在 <code>code/00-foundations/03-prompt-chaining/main.ts</code>。</p>
 <p>這個函式就是公告流程的 gate。它檢查大綱有沒有漏掉必要內容、點數對不對，並回傳所有問題：</p>
-<pre>function outlineProblems(outline: string): string[] {
+<pre data-lang="ts">function outlineProblems(outline: string): string[] {
   const points = outline.split("\n").filter((line) =&gt; line.startsWith("- "));
   const problems = ["原因", "到貨", "補償"]
     .filter((word) =&gt; !outline.includes(word))
@@ -26,7 +26,7 @@
   return problems;  // 空陣列代表通過
 }</pre>
 <p>外層的迴圈依結果決定下一步：通過就交出大綱，沒通過就附上問題重試，次數用完就停止。</p>
-<pre>for (let i = 0; i &lt; maxAttempts; i++) {
+<pre data-lang="ts">for (let i = 0; i &lt; maxAttempts; i++) {
   const outline = await ask(llm, OUTLINE, input);
   problems = outlineProblems(outline);          // gate
   if (problems.length === 0) return outline;
@@ -34,7 +34,7 @@
 }
 throw new Error(`大綱未通過檢查：${problems.join("；")}`);</pre>
 <p>Chain 本身就是三行：</p>
-<pre>const outline = await makeOutline(llm, facts);  // 步驟 1，附 gate
+<pre data-lang="ts">const outline = await makeOutline(llm, facts);  // 步驟 1，附 gate
 const zh = await ask(llm, WRITE, outline);      // 步驟 2，只看得到大綱
 const en = await ask(llm, TRANSLATE, zh);       // 步驟 3，只看得到公告</pre>
 <div class="note"><p><b>補充：設計 chain 的三個判斷</b></p>
@@ -49,7 +49,7 @@ const en = await ask(llm, TRANSLATE, zh);       // 步驟 3，只看得到公告
 <h2>動手：不讓翻譯弄丟數字</h2>
 <p>「補償 100 元」翻成英文時變成「a coupon」，客服就要處理客訴。替翻譯步驟加上 gate。</p>
 <ol><li>打開 <code>code/00-foundations/03-prompt-chaining/exercise.ts</code>，完成 <code>missingNumbers</code> 和 <code>translate</code>。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 00-foundations/03-prompt-chaining/exercise.test.ts</pre></li></ol>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 00-foundations/03-prompt-chaining/exercise.test.ts</pre></li></ol>
 <p class="soft">還沒安裝過？先在 <code>code/</code> 執行 <code>npm install</code>。</p>
 
 <h2>回想前兩課</h2>
@@ -84,5 +84,5 @@ quiz(document.getElementById("quiz"), ["程式檢查", "模型檢查"], [
   { q: "回答有沒有偏離客人真正想問的事。", a: 1, why: "要理解問題和回答的關係，程式很難判斷。" },
   { q: "文案有沒有出現法務列出的禁用詞。", a: 0, why: "清單是固定的，直接比對即可，也方便稽核。" }
 ]);
-</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>
