@@ -41,6 +41,11 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 /* 長條 */
 .bars{display:grid;gap:8px;margin:16px 0}.bars div{display:grid;grid-template-columns:64px 1fr 48px;gap:12px;align-items:center}
 .bars i{height:18px;background:var(--model);border-radius:3px}
+/* 本課新名詞、術語表 */
+.terms{margin:20px 0;padding:4px 18px 16px;border:1px solid var(--line);border-radius:6px}.terms dt{margin-top:14px;font-size:17px}.terms dd{font-size:16px}
+.glossary dd{display:grid;grid-template-columns:72px 1fr;gap:12px}.glossary dd>b{color:var(--soft);font-size:14px;line-height:2.15}
+.glossary dt:target{color:var(--model)}pre b{color:var(--act)}
+.jump{display:flex;flex-wrap:wrap;gap:4px 18px;padding:0;list-style:none}
 dt{font-weight:700;font-size:19px;margin-top:28px}dd{margin:2px 0 0}
 @media(max-width:480px){.trace li{grid-template-columns:1fr;gap:0}}
 @media print{button,textarea,.top{display:none}body{font-size:12pt}h2,figure,li{break-inside:avoid}}

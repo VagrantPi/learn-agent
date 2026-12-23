@@ -15,6 +15,7 @@ const CURRICULUM = {
           title: "Building effective agents（2024/12）",
           sourceUrl: "https://www.anthropic.com/research/building-effective-agents",
           lessons: [
+            { code: "M0-00", title: "LLM 是一個不記得你的 API", short: "LLM API 與 tool_use", summary: "請求與回應的 JSON、messages、token，以及 tool_use 的兩趟往返", path: "lessons/00-foundations/00-llm-api-basics.html" },
             { code: "M0-01", title: "下一步由誰決定？", short: "workflow 還是 agent", summary: "workflow 與 agent 的差別，以及何時不該用 agent", path: "lessons/00-foundations/01-workflow-vs-agent.html" },
             { code: "M0-02", title: "模型只會提出要求，動手的是你的程式", short: "augmented LLM", summary: "檢索、工具與記憶，一次工具呼叫的完整往返", path: "lessons/00-foundations/02-augmented-llm.html", codePath: "code/00-foundations/02-augmented-llm" },
             { code: "M0-03", title: "把一件難事拆成幾件簡單的事", short: "Prompt chaining", summary: "Prompt chaining，以及步驟之間的 gate", path: "lessons/00-foundations/03-prompt-chaining.html", codePath: "code/00-foundations/03-prompt-chaining" },

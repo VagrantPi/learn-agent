@@ -2,6 +2,15 @@
 
 把 Anthropic 的工程文章變成動手做的繁體中文互動課程，依模組分組，每個單元對應一篇原文。從判斷何時不需要 agent 開始，做出能上線的客服 agent，再逐一深入工具設計、context 管理與長任務。每課有觀念與練習，從 M0-02 起有可執行的 TypeScript。
 
+## 閱讀指南
+
+這套教材的標準是：**會寫後端、但沒接觸過 LLM 的工程師，不點開任何原文也能讀懂課文並完成練習。** 寫作規則在 [TEACHING_SPEC.md](TEACHING_SPEC.md)。
+
+- 沒串過 LLM API，從 [M0-00 LLM API 與 tool_use](lessons/00-foundations/00-llm-api-basics.html) 開始，後面每一課都建立在它上面
+- 遇到不認識的詞，查[術語表](reference/glossary.html)，每個詞都有白話定義、後端類比與出處
+
+目前 M0-00 與術語表已符合這個標準。M0-01 之後的課文寫得比較精簡，正在依序補充。
+
 ## 怎麼上課
 
 線上閱讀：<https://vagrantpi.github.io/learn-agent/>
@@ -16,8 +25,9 @@
 
 ### Module 0：Agent 基礎與工作流
 
-來源是〈[Building effective agents](https://www.anthropic.com/research/building-effective-agents)〉（Anthropic，2024/12）。
+來源是〈[Building effective agents](https://www.anthropic.com/research/building-effective-agents)〉（Anthropic，2024/12）。M0-00 是另外補充的基礎課，依 Claude 官方文件撰寫。
 
+- M0-00 [LLM API 與 tool_use](lessons/00-foundations/00-llm-api-basics.html)
 - M0-01 [workflow 還是 agent](lessons/00-foundations/01-workflow-vs-agent.html)
 - M0-02 [augmented LLM](lessons/00-foundations/02-augmented-llm.html)
 - M0-03 [Prompt chaining](lessons/00-foundations/03-prompt-chaining.html)
@@ -82,9 +92,10 @@ lessons/<模組>/<課號>-<名稱>.html
 code/<模組>/<課號>-<名稱>/      該課的範例、練習與測試
 code/shared/                  各課共用的程式
 reference/                    術語表與速查表
+TEACHING_SPEC.md              課文的寫作規格與檢查清單
 ```
 
-新增一課：
+新增一課（內容依 [TEACHING_SPEC.md](TEACHING_SPEC.md)）：
 
 1. 新增 `lessons/<模組>/<課號>-<名稱>.html`。可以複製同模組的一課來改，`<html>` 的 `data-root="../.."` 要保留
 2. 有練習的話，新增 `code/<模組>/<課號>-<名稱>/`，測試指令會自動包含它

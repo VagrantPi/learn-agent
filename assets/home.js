@@ -5,7 +5,7 @@
   const refreshers = [];
   const external = { target: "_blank", rel: "noopener" };
 
-  // ---- 統計與繼續學習 ----
+  // ---- 統計，以及開始或繼續學習 ----
 
   refreshers.push(() => {
     const stat = (value, label) => el("li", {}, el("b", {}, String(value)), label);
@@ -14,9 +14,10 @@
       stat(COURSE.lessons.length, "課"),
       stat(PROGRESS.count(COURSE.lessons), "課已完成"),
     );
-    const next = PROGRESS.resume(COURSE.lessons);
+    const resumed = PROGRESS.resume(COURSE.lessons);
+    const next = resumed ?? COURSE.lessons.find((lesson) => !PROGRESS.isDone(lesson.code)); // 沒有紀錄時，從第一課開始
     slot("resume").replaceChildren(...(next
-      ? [el("a", { className: "resume", href: url(next.path) }, el("small", {}, "繼續學習"), el("span", { className: "code-badge" }, next.code), el("b", {}, next.title))]
+      ? [el("a", { className: "resume", href: url(next.path) }, el("small", {}, resumed ? "繼續學習" : "開始學習"), el("span", { className: "code-badge" }, next.code), el("b", {}, next.title))]
       : []));
   });
 

@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M0-00：LLM API 與 tool_use</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a></nav>
+<main>
+<h1>LLM 是一個不記得你的 API</h1>
+<p class="lead">這一課給會寫後端、但從來沒串過 LLM 的你。我們只看 HTTP 請求和 JSON：送出什麼、收到什麼、中間誰做了事。學完後，你能看懂一次完整的工具呼叫，也看得懂這套課程共用的程式碼。</p>
+<p>你需要會的只有 HTTP、JSON、函式和基本的 TypeScript。內容比其他課長，可以讀到「tool_use」之前先休息，分兩次完成。</p>
+
+<h2>先認識六個詞</h2>
+<p>其他名詞會在用到的時候解釋。忘記了，隨時可以查<a href="../../reference/glossary.html">術語表</a>。</p>
+<dl class="terms">
+<dt>LLM（large language model，大型語言模型）</dt><dd>讀進一段文字，預測接下來該出現什麼文字的程式。可以想成一個輸入文字、輸出文字的遠端函式。和一般函式不同的是，同樣的輸入不保證得到同樣的輸出。這套課程說的「模型」都是指它。</dd>
+<dt>Prompt</dt><dd>你送給模型的文字，包含指示、資料和問題。就像函式的輸入參數，只是用自然語言寫成。</dd>
+<dt>Token</dt><dd>模型讀寫文字的計量單位，一個 token 可能是一個字、一個詞，或詞的一部分。API 依 token 數量計費，像雲端服務依流量計費。</dd>
+<dt>Context window</dt><dd>模型在一次請求裡，最多能處理多少 token，輸入和輸出加起來算。像請求內容的大小上限，差別是輸出也占用同一個額度。</dd>
+<dt>SDK</dt><dd>官方提供的程式庫，把 HTTP 請求包成函式呼叫。和你用過的 AWS SDK、Stripe SDK 是同一種東西。</dd>
+<dt>Schema</dt><dd>描述資料長什麼樣子的規格，例如「<code>order_id</code> 是字串，必填」。和 API 文件裡的欄位定義一樣。</dd>
+</dl>
+
+<h2>把 LLM 當成一個 HTTP 服務</h2>
+<p>先忘掉聊天視窗。對你的後端來說，LLM 就是一個第三方 API，和金流、簡訊服務沒有兩樣：你送出 HTTP POST，等幾秒，收到 JSON。</p>
+<p>它有兩個特性，決定了之後所有的程式該怎麼寫：</p>
+<ol>
+<li><b>它只產生文字。</b>模型不會執行程式、不會連你的資料庫，也不會寄信。它可以寫出「我已經幫您退款了」，但實際上什麼都沒發生。任何真正的動作，都必須由你的程式執行。</li>
+<li><b>它是無狀態的（stateless）。</b>和 REST API 一樣，伺服器預設不保存上一次請求的內容。你剛剛說過什麼，下一次請求它完全不知道，除非你再送一次。</li>
+</ol>
+<p>那聊天軟體為什麼記得前面的對話？因為軟體的後端把對話存了下來，每次都整份重送。這件事接下來也由你負責。</p>
+
+<h2>一次文字請求長什麼樣？</h2>
+<p>假設你在做電商客服。客人問：「你們幾點營業？」你的後端送出：</p>
+<pre>POST https://api.anthropic.com/v1/messages
+x-api-key: &lt;你的 API key&gt;
+anthropic-version: 2026-10-21
+content-type: application/json
+
+{
+  "model": "&lt;模型名稱&gt;",
+  "max_tokens": 1024,
+  "system": "你是電商客服。營業時間是每天 9:00 到 18:00。",
+  "messages": [
+    { "role": "user", "content": "你們幾點營業？" }
+  ]
+}</pre>
+<p><b>API key</b> 是識別身分與計費的密鑰，只能放在後端。用 SDK 時，前面那幾行標頭會自動加上，你只要處理 JSON。</p>
+<table><thead><tr><th>欄位</th><th>意思</th></tr></thead><tbody>
+<tr><td><code>model</code></td><td>要用哪一個模型。不同模型的能力、速度和價格不同。</td></tr>
+<tr><td><code>max_tokens</code></td><td>這次最多輸出多少 token。這是硬上限，到了就會直接截斷，不會幫你把話說完。</td></tr>
+<tr><td><code>system</code></td><td>你給模型的整體指示，叫做 <b>system prompt</b>：它是什麼角色、要遵守什麼規則、有哪些背景資料。像服務的設定檔，由開發者寫，不是使用者寫的。</td></tr>
+<tr><td><code>messages</code></td><td>對話內容，依時間順序排列的陣列。</td></tr>
+<tr><td><code>role</code></td><td>這則訊息是誰說的。<code>user</code> 是你的後端送進去的內容，<code>assistant</code> 是模型之前的回覆。</td></tr>
+</tbody></table>
+<p>收到的回應（省略了幾個目前用不到的欄位）：</p>
+<pre>{
+  "role": "assistant",
+  "content": [
+    { "type": "text", "text": "我們每天 9:00 到 18:00 營業。" }
+  ],
+  "stop_reason": "end_turn",
+  "usage": { "input_tokens": 52, "output_tokens": 18 }
+}</pre>
+<p class="soft">token 數字只是示意，實際數量依模型而異。</p>
+<p>有三個地方和直覺不同：</p>
+<ul>
+<li><b><code>content</code> 是陣列，不是字串。</b>模型一次可以回傳好幾個區塊，每個區塊用 <code>type</code> 標示種類，稱為 <b>content block</b>。文字是 <code>text</code>，等一下會看到另一種。請求裡的 <code>content</code> 則可以是字串，也可以是陣列。</li>
+<li><b><code>stop_reason</code> 說明模型為什麼停下來。</b>HTTP 200 只代表請求成功，不代表回答完整。使用內容之前，要先看這個欄位。</li>
+<li><b><code>usage</code> 是這次的用量</b>，計費和監控都看它。</li>
+</ul>
+<table><thead><tr><th><code>stop_reason</code></th><th>發生什麼事</th><th>你的程式該做什麼</th></tr></thead><tbody>
+<tr><td><code>end_turn</code></td><td>模型說完了</td><td>使用回答</td></tr>
+<tr><td><code>max_tokens</code></td><td>撞到輸出上限，話說到一半</td><td>當成不完整。提高上限再試，不要直接顯示給客人</td></tr>
+<tr><td><code>tool_use</code></td><td>模型要求你呼叫函式</td><td>執行，再把結果送回去。這課後半的主題</td></tr>
+<tr><td><code>refusal</code></td><td>模型拒絕回答</td><td>準備另一種回應，例如轉給真人</td></tr>
+</tbody></table>
+<p class="soft">這是最常遇到的四種，不是全部。所以程式要寫成「只有 <code>end_turn</code> 才當成完整回答」，而不是「只要不是 <code>max_tokens</code> 就沒問題」。</p>
+
+<h2>第二句話：為什麼要重送整份對話？</h2>
+<p>客人接著問：「那假日呢？」如果你只送出這一句，模型看到的就是一個沒頭沒尾的問題，它不知道你們在談營業時間。</p>
+<p>所以第二次請求的 <code>messages</code> 要包含<b>前面所有的訊息</b>：</p>
+<pre>"messages": [
+  { "role": "user", "content": "你們幾點營業？" },
+  {
+    "role": "assistant",
+    "content": [{ "type": "text", "text": "我們每天 9:00 到 18:00 營業。" }]
+  },
+  <b>{ "role": "user", "content": "那假日呢？" }</b>
+]</pre>
+<p>只有最後一則是新的。前兩則是你上次送出和收到的，由你的後端保存，再原封不動送一次。這和你把 session 存在資料庫、每次請求時讀出來，是同樣的工作。</p>
+<p>這個設計帶來兩個直接的後果：</p>
+<ul>
+<li><b>對話越長，每次請求越貴、越慢。</b>第 1 輪送 1 則訊息，第 2 輪送 3 則，第 3 輪送 5 則。前面的內容每一輪都要重新計費。</li>
+<li><b>對話不能無限長。</b><code>system</code>、所有 <code>messages</code>、工具說明，加上模型的輸出，全部要放得進 context window。這些一起被模型讀到的內容，統稱為 <b>context</b>。有些模型的上限是 100 萬 token，看起來很大，但放得下不代表該放，Module 1 會談怎麼取捨。</li>
+</ul>
+<p>它也帶來一個好處：狀態完全在你手上。你可以換一台機器處理下一次請求，可以重播某一段對話來除錯，也可以在測試裡直接準備任何一段歷史。</p>
+
+<h2>模型不知道你的資料</h2>
+<p>客人問：「訂單 1042 到哪了？」模型讀過很多公開的文字，但從來沒看過你的資料庫。如果直接問它，它可能老實說不知道，也可能<b>編出一個聽起來很合理的答案</b>。這種內容錯誤、語氣卻很肯定的輸出，叫做 <b>hallucination（幻覺）</b>。</p>
+<p>有兩種方法可以讓它知道答案：</p>
+<table><thead><tr><th></th><th>先查好，放進 prompt</th><th>讓模型提出要求，你再查</th></tr></thead><tbody>
+<tr><td>做法</td><td>程式先查訂單，把結果寫進訊息</td><td>告訴模型有哪些函式可用，由它決定要不要用</td></tr>
+<tr><td>適合</td><td>事先就知道要查什麼，例如客人從訂單頁面點進客服</td><td>要看客人說了什麼，才知道該查什麼</td></tr>
+<tr><td>代價</td><td>可能放進用不到的資料</td><td>至少多一趟請求，而且模型可能選錯函式或填錯參數</td></tr>
+</tbody></table>
+<p>能用左邊就用左邊，比較快也比較單純。右邊的做法叫做 <b>tool use（工具使用）</b>，也有人稱為 function calling。</p>
+
+<h2>tool_use：模型開工單，你的後端執行</h2>
+<p>「工具」就是你寫好的函式，加上一份給模型看的說明。整個過程是<b>兩趟 HTTP 請求</b>，中間夾著一段在你機器上執行的程式：</p>
+<figure><img src="../../assets/img/tool-use-roundtrip.svg" width="1000" height="680" alt="循序圖：你的後端第一趟把問題與工具說明送給 LLM API，收到 tool_use；後端自己查詢資料庫；第二趟把 tool_result 送回 LLM API，收到寫給客人的回覆">
+<figcaption>資料庫和 LLM API 之間沒有連線。所有資料都經過你的後端。</figcaption></figure>
+
+<h3>第 1 趟請求：問題，加上工具說明</h3>
+<pre>{
+  "model": "&lt;模型名稱&gt;",
+  "max_tokens": 1024,
+  "system": "你是電商客服。只根據提供的政策與工具結果回答，查不到就說查不到。",
+  <b>"tools": [
+    {
+      "name": "get_order",
+      "description": "用訂單編號查詢訂單目前的狀態。客人提到特定訂單時使用。",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": { "type": "string", "description": "訂單編號，例如 1042" }
+        },
+        "required": ["order_id"]
+      }
+    }
+  ],</b>
+  "messages": [
+    { "role": "user", "content": "訂單 1042 到哪了？" }
+  ]
+}</pre>
+<p>粗體是新增的部分。每個工具有三個欄位：</p>
+<ul>
+<li><code>name</code>：函式的名字，之後你的程式用它找到對應的函式。</li>
+<li><code>description</code>：這個工具做什麼、什麼時候該用。模型就是靠這段文字判斷，所以它不是給同事看的註解，而是會影響行為的程式碼。</li>
+<li><code>input_schema</code>：參數的規格，用 <b>JSON Schema</b> 寫成。JSON Schema 是用 JSON 描述 JSON 格式的標準，OpenAPI 文件裡的欄位定義也用類似的寫法。</li>
+</ul>
+<p>注意<b>這裡沒有函式的內容</b>。模型看不到你的 SQL，也拿不到資料庫連線，它只知道有一個叫 <code>get_order</code> 的東西可以要求。</p>
+
+<h3>第 1 趟回應：不是答案，是一張工單</h3>
+<pre>{
+  "role": "assistant",
+  "content": [
+    {
+      <b>"type": "tool_use",
+      "id": "call_1",
+      "name": "get_order",
+      "input": { "order_id": "1042" }</b>
+    }
+  ],
+  <b>"stop_reason": "tool_use"</b>
+}</pre>
+<p>這段 JSON 的意思是：「請幫我呼叫 <code>get_order</code>，參數是 1042，結果出來再告訴我。」到這一刻為止，<b>什麼都還沒查</b>。模型只是寫出一段格式固定的文字，然後停下來。</p>
+<ul>
+<li><code>id</code>：這張工單的編號，等一下回覆時要用。真的 API 會給一串較長的亂碼，這裡用課程測試裡的 <code>call_1</code>。</li>
+<li><code>name</code>、<code>input</code>：要呼叫哪個函式，以及參數。1042 是模型從客人的話裡抓出來的，所以可能抓錯。</li>
+</ul>
+<p>真的模型有時會在前面多放一個 <code>text</code> 區塊，例如「我來幫您查詢」，也可能一次提出好幾個 <code>tool_use</code>。所以要用迴圈逐一檢查區塊，不要假設第一個就是。</p>
+
+<h3>中間：你的後端做真正的工作</h3>
+<pre>// 示意：真正的版本在 code/shared/tools.ts
+if (response.stop_reason === "tool_use") {
+  for (const block of response.content) {
+    if (block.type !== "tool_use") continue;
+    // block.name  → "get_order"
+    // block.input → { order_id: "1042" }
+    const status = await db.findOrderStatus(block.input.order_id);
+    // status      → "運送中，已延遲 6 天"
+  }
+}</pre>
+<p>這段是普通的後端程式，和 LLM 沒有關係。所以平常該做的檢查都在這裡做：</p>
+<ul>
+<li><b>驗證參數。</b><code>input</code> 是外部輸入，和使用者送來的表單一樣不能相信。</li>
+<li><b>檢查權限。</b>這位客人能看訂單 1042 嗎？模型不知道，也不該由它決定。</li>
+<li><b>處理失敗。</b>查無訂單、資料庫逾時，都要準備好怎麼回報。</li>
+</ul>
+
+<h3>第 2 趟請求：把工單和結果一起送回去</h3>
+<p>還記得 API 是無狀態的嗎？模型已經不記得自己剛才要求過什麼。所以第 2 趟要送出<b>完整的三則訊息</b>：</p>
+<pre>{
+  "model": "&lt;模型名稱&gt;",
+  "max_tokens": 1024,
+  "system": "（和第 1 趟相同）",
+  "tools": [ （和第 1 趟相同） ],
+  "messages": [
+    { "role": "user", "content": "訂單 1042 到哪了？" },
+    <b>{
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "call_1",
+          "name": "get_order",
+          "input": { "order_id": "1042" }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "call_1",
+          "content": "運送中，已延遲 6 天"
+        }
+      ]
+    }</b>
+  ]
+}</pre>
+<p>新增的兩則是：</p>
+<ol>
+<li><b>模型剛才的回覆</b>，原封不動放回去。少了它，後面的結果就找不到對應的要求，API 會回傳 400 錯誤。</li>
+<li><b>執行結果</b>，放在 <code>tool_result</code> 區塊裡。它的 <code>role</code> 是 <code>user</code>，容易讓人誤會是客人說的。其實 <code>user</code> 的意思是「從你的後端送進去的內容」，不一定是真人打的字。</li>
+</ol>
+<p><b><code>tool_use_id</code> 為什麼必要？</b>假設客人問：「1042 和 1043 到哪了？」模型可能一次開兩張工單：</p>
+<pre>{ "type": "tool_use", "id": "call_a",
+  "name": "get_order", "input": { "order_id": "1042" } }
+{ "type": "tool_use", "id": "call_b",
+  "name": "get_order", "input": { "order_id": "1043" } }</pre>
+<p>兩張的函式名稱一樣，你又同時執行，1043 可能先查完。<code>tool_use_id</code> 讓每個結果都能對回正確的工單，就像用 correlation ID 配對非同步的請求與回應。每一張工單都必須有一個結果，少一個也會收到 400 錯誤。</p>
+
+<h3>第 2 趟回應：這次才是給客人的答案</h3>
+<pre>{
+  "role": "assistant",
+  "content": [
+    { "type": "text", "text": "訂單 1042 還在運送中，已延遲 6 天。" }
+  ],
+  "stop_reason": "end_turn"
+}</pre>
+<p><code>stop_reason</code> 變成 <code>end_turn</code>，流程結束。客人只看到最後這一句，但你付了兩次請求的費用，客人也等了兩次的時間。</p>
+
+<h3>工具失敗的時候</h3>
+<p>客人打錯編號，問的是訂單 999。查詢失敗時，不要讓整個請求回傳 500，而是把錯誤也當成一種結果送回去：</p>
+<pre>{
+  "type": "tool_result",
+  "tool_use_id": "call_1",
+  "content": "Error: 查無訂單 999",
+  <b>"is_error": true</b>
+}</pre>
+<p>模型讀到之後，就能向客人說明，或換一個參數再試。錯誤訊息會變成模型的輸入，所以要寫清楚發生了什麼，但不要放進堆疊追蹤或內部的連線資訊。</p>
+
+<h2>切換看看：誰在做決定？</h2>
+<p>三種情況的完整過程。綠色是模型產生文字，紫色是你的程式在執行。</p>
+<div class="trace" id="trace"></div>
+
+<h2>對照這套課程的程式碼</h2>
+<p>所有課程共用 <code>code/shared/</code> 裡的三個檔案。它們沒有新概念，只是把剛才的 JSON 寫成 TypeScript。以下的片段為了方便閱讀，換行和註解與檔案略有不同，邏輯一樣。</p>
+<table><thead><tr><th>檔案</th><th>負責什麼</th></tr></thead><tbody>
+<tr><td><code>llm.ts</code></td><td>定義「呼叫模型」這個函式的型別，並提供真的會連到 API 的版本</td></tr>
+<tr><td><code>tools.ts</code></td><td>定義工具，並執行兩趟請求中間的那一段</td></tr>
+<tr><td><code>fake.ts</code></td><td>假的模型，照你寫好的劇本回覆，給測試用</td></tr>
+</tbody></table>
+
+<h3>llm.ts：把 HTTP 呼叫變成一個函式</h3>
+<pre>export type Request =
+  Omit&lt;Anthropic.MessageCreateParamsNonStreaming, "model" | "max_tokens"&gt;;
+export type Reply =
+  Pick&lt;Anthropic.Message, "content" | "stop_reason"&gt;
+  &amp; Partial&lt;Pick&lt;Anthropic.Message, "usage"&gt;&gt;;
+export type Llm = (request: Request) =&gt; Promise&lt;Reply&gt;;</pre>
+<p>這三個都只是型別，看起來複雜，其實是從 SDK 的型別裡挑欄位：</p>
+<ul>
+<li><code>Request</code> 是請求的 JSON，用 <code>Omit</code> 拿掉 <code>model</code> 和 <code>max_tokens</code>，因為這兩個固定，不想每次都寫。</li>
+<li><code>Reply</code> 是回應的 JSON，用 <code>Pick</code> 只留下 <code>content</code> 和 <code>stop_reason</code>。<code>Partial</code> 表示 <code>usage</code> 可有可無，因為假模型不會提供。</li>
+<li><code>Llm</code> 是一個函式：收請求、回傳回應。<b>這是最重要的一行。</b>所有課程的程式都只依賴這個型別，不管背後是真的 API 還是假的。這就是你熟悉的依賴注入。</li>
+</ul>
+<pre>export const claude: Llm = (request) =&gt; {
+  client ??= new Anthropic(); // 憑證從環境讀取，不寫在程式裡
+  return client.messages.create({ model: "…", max_tokens: 16000, ...request });
+};</pre>
+<p>真的版本。<code>messages.create</code> 送出的就是前面那個 <code>POST /v1/messages</code>。<code>??=</code> 的意思是「還沒有才建立」，所以只跑測試時，不會要求你提供 API key。</p>
+<pre>export function textOf(reply: Reply): string {
+  if (reply.stop_reason !== "end_turn") {
+    throw new Error(`模型沒有正常結束：${reply.stop_reason}`);
+  }
+  return reply.content
+    .filter((b) =&gt; b.type === "text")
+    .map((b) =&gt; b.text)
+    .join("");
+}</pre>
+<p>從回應取出文字。開頭的 <code>if</code> 就是前面說的原則：不是 <code>end_turn</code>，就不當成完整的回答。後半處理 <code>content</code> 是陣列這件事，只挑出 <code>text</code> 區塊再接起來。</p>
+<p>檔案裡還有兩個方便的函式。<code>ask</code> 送出一個 <code>system</code> 和一句話，拿回文字。<code>askJson</code> 多傳一份 schema，要求模型的回覆必須是符合格式的 JSON，這個功能叫做 <b>structured outputs</b>，M0-04 會用到。</p>
+
+<h3>tools.ts：兩趟請求中間的那一段</h3>
+<pre>export type Tool = {
+  spec: Anthropic.Tool;                              // 給模型看的說明書
+  run: (input: unknown) =&gt; string | Promise&lt;string&gt;; // 由你的程式執行
+};</pre>
+<p>一個工具分成兩半。<code>spec</code> 就是請求裡 <code>tools</code> 陣列的一個元素，會送給模型。<code>run</code> 是真正的函式，永遠留在你的機器上。<code>input</code> 的型別是 <code>unknown</code>，強迫你先檢查再使用。</p>
+<pre>export async function runTools(
+  reply: Reply,
+  tools: Tool[],
+): Promise&lt;Anthropic.MessageParam&gt; {
+  const calls = reply.content.filter((b) =&gt; b.type === "tool_use");        // 1
+  const content = await Promise.all(
+    calls.map(async (call): Promise&lt;Anthropic.ToolResultBlockParam&gt; =&gt; {
+      // 2
+      const result = { type: "tool_result", tool_use_id: call.id } as const;
+      try {
+        const tool = tools.find((t) =&gt; t.spec.name === call.name);         // 3
+        if (!tool) throw new Error(`沒有這個工具：${call.name}`);
+        return { ...result, content: await tool.run(call.input) };         // 4
+      } catch (error) {
+        return { ...result, content: String(error), is_error: true };      // 5
+      }
+    }),
+  );
+  return { role: "user", content };                                        // 6
+}</pre>
+<ol>
+<li>從回應裡找出所有工單，可能不只一張。</li>
+<li>先準備好結果的外殼，並記下對應的工單編號。</li>
+<li>用名稱找到函式。模型可能寫出不存在的名稱，所以找不到時要處理。</li>
+<li>執行，並把回傳值放進 <code>content</code>。</li>
+<li>任何錯誤都轉成 <code>is_error: true</code>，不讓程式中斷，也確保每張工單都有結果。</li>
+<li>組成第 2 趟請求的最後一則訊息。</li>
+</ol>
+<p>最後的 <code>stringField(input, "order_id")</code> 是參數檢查：不是字串或是空的，就丟出錯誤。錯誤會被第 5 步接住，變成模型看得懂的訊息。</p>
+
+<h3>欄位對照表</h3>
+<table><thead><tr><th>JSON 裡的欄位</th><th>程式裡的位置</th></tr></thead><tbody>
+<tr><td><code>system</code>、<code>messages</code>、<code>tools</code></td><td><code>Request</code> 的同名欄位</td></tr>
+<tr><td><code>model</code>、<code>max_tokens</code></td><td><code>claude()</code> 裡固定的值</td></tr>
+<tr><td><code>tools[]</code> 的一個元素</td><td><code>tool.spec</code></td></tr>
+<tr><td>回應的 <code>content</code>、<code>stop_reason</code></td><td><code>reply.content</code>、<code>reply.stop_reason</code></td></tr>
+<tr><td><code>tool_use</code> 的 <code>id</code>、<code>name</code>、<code>input</code></td><td><code>runTools</code> 裡的 <code>call.id</code>、<code>call.name</code>、<code>call.input</code></td></tr>
+<tr><td>含有 <code>tool_result</code> 的訊息</td><td><code>runTools()</code> 的回傳值</td></tr>
+</tbody></table>
+
+<h2>假模型：不連網路，怎麼測試？</h2>
+<p>真的模型要錢、要等、每次回答又不一樣，不適合放進單元測試。所以課程用 <code>fakeLlm</code>，和你用假的金流服務測試結帳流程一樣：</p>
+<pre>const llm = fakeLlm(
+  // 第 1 次被呼叫時，回傳這張工單
+  { tool: "get_order", input: { order_id: "1042" } },
+  // 第 2 次被呼叫時，回傳這段文字
+  "訂單 1042 還在運送中，已延遲 6 天。",
+);</pre>
+<p>參數就是劇本，依序排好。寫物件，它會組成 <code>stop_reason: "tool_use"</code> 的回應；寫字串，就組成 <code>end_turn</code> 的回應。<b>它完全不讀你送的內容</b>，不管你問什麼，第一次都回第一句。核心只有幾行：</p>
+<pre>const llm: Llm = async (request) =&gt; {
+  requests.push(structuredClone(request));      // 記下這次收到的請求
+  const next = script[requests.length - 1];     // 拿出劇本的下一句
+  // 劇本用完了還被呼叫，代表程式多呼叫了一次
+  if (next === undefined) throw new Error(…);
+  …                                             // 組成 text 或 tool_use 的回應
+};</pre>
+<ul>
+<li><code>call_1</code> 從這裡來：工單編號是「<code>call_</code> 加上第幾次呼叫」。</li>
+<li><code>llm.requests</code> 保存每一次收到的請求，測試就靠它檢查「第 2 趟有沒有帶著正確的 <code>tool_result</code>」。</li>
+<li>用 <code>structuredClone</code> 複製，是因為 <code>messages</code> 陣列之後還會繼續增加。不複製的話，之前的紀錄也會跟著變。</li>
+</ul>
+<p>把一次執行中的每個請求、回應和工具呼叫都記下來，這種完整的紀錄叫做 <b>trace</b>。能不能從外部的紀錄看出系統內部發生什麼事，叫做 <b>observability（可觀測性）</b>。這兩個詞和後端監控的用法相同，M0-10 會用在正式環境。</p>
+
+<h3>假模型省略了什麼？</h3>
+<table><thead><tr><th>真實世界的問題</th><th>假模型</th><th>實際上要怎麼處理</th></tr></thead><tbody>
+<tr><td>網路斷線、逾時</td><td>永遠立刻成功</td><td>官方 SDK 預設重試 2 次，每次等久一點再試，這種做法叫 <b>backoff</b></td></tr>
+<tr><td>429：呼叫太頻繁，超過 <b>rate limit</b>（速率限制）</td><td>沒有上限</td><td>控制同時送出的數量，M0-05 會練習</td></tr>
+<tr><td>529：服務暫時過載</td><td>不會發生</td><td>SDK 會重試；一直失敗時，要有備用的回應</td></tr>
+<tr><td>費用</td><td>免費，也沒有 <code>usage</code></td><td>記錄每次的 <code>usage</code>，M0-10 會計算成本</td></tr>
+<tr><td>參數缺漏、型別錯誤，或不是合法的 JSON</td><td>只有你寫進劇本才會發生</td><td>每次都驗證。測試裡也要故意寫幾個壞的劇本</td></tr>
+<tr><td>選錯工具、編造內容、每次回答不同</td><td>回答固定</td><td>用很多題目反覆測試真的模型並評分，這叫做 <b>eval</b>，M0-10 會教</td></tr>
+</tbody></table>
+<p>所以測試全部通過，證明的是<b>你的程式</b>正確：訊息有接好、錯誤有處理、次數沒有超過。它<b>不能</b>證明模型會選對工具，或回答得好不好。</p>
+
+<h2>自己看一次</h2>
+<p>這一課沒有要寫的程式，但值得跑一次現成的測試，確認你看得懂。第一次使用要先安裝，需要 Node.js 24.2 以上：</p>
+<pre>cd code
+npm install
+node --test 00-foundations/02-augmented-llm/main.test.ts</pre>
+<p>會看到 4 項測試通過。接著打開這個檔案，找到「工具：執行後把結果連同 id 送回模型」這一項，它檢查的正是第 2 趟請求的最後一則訊息：</p>
+<pre>assert.deepEqual(llm.requests[1]!.messages.at(-1), {
+  role: "user",
+  content: [{
+    type: "tool_result",
+    tool_use_id: "call_1",
+    content: "運送中，已延遲 6 天",
+  }],
+});</pre>
+<p><code>requests[1]</code> 是第 2 趟，因為陣列從 0 開始。在這行前面加上 <code>console.log(JSON.stringify(llm.requests, null, 2))</code>，再跑一次，就會印出兩趟的完整 JSON。和這頁的範例對照看看。</p>
+<div class="note"><p><b>你會看到一個多出來的欄位</b></p><p>第 2 趟的最外層有 <code>"tool_choice": { "type": "none" }</code>，意思是「這次不准再要求工具，一定要回答」。它是選填的。M0-02 用它把流程限制在兩趟，這樣就不會沒完沒了。</p></div>
+
+<h2>確認你真的懂了</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>最後一題：接下來該做什麼？</h2>
+<p>你的後端收到這個回應。不要往上翻，說出接下來的每一步，以及下一趟請求的 <code>messages</code> 會有哪幾則。</p>
+<pre>{
+  "role": "assistant",
+  "content": [
+    { "type": "text", "text": "我來查一下這兩張訂單。" },
+    { "type": "tool_use", "id": "t1", "name": "get_order",
+      "input": { "order_id": "1042" } },
+    { "type": "tool_use", "id": "t2", "name": "get_order",
+      "input": {} }
+  ],
+  "stop_reason": "tool_use"
+}</pre>
+<details><summary>寫完再看答案</summary>
+<ol>
+<li>看到 <code>stop_reason</code> 是 <code>tool_use</code>，知道還沒結束。「我來查一下」只是過程，不是最後的答案。</li>
+<li>執行 <code>t1</code>，得到訂單狀態。</li>
+<li><code>t2</code> 缺少 <code>order_id</code>，不能執行。準備一個 <code>is_error: true</code> 的結果，說明缺少哪個參數。</li>
+<li>送出第 2 趟，<code>messages</code> 有三則：客人的問題、上面這整段回應（包含文字區塊）、一則 <code>user</code> 訊息，裡面有 <code>t1</code> 和 <code>t2</code> 兩個 <code>tool_result</code>。</li>
+</ol>
+<p>最常見的錯誤是只回覆成功的 <code>t1</code>。每張工單都要有結果，失敗的也一樣。</p></details>
+
+<h2>接下來</h2>
+<p>你現在知道，模型只會產生文字和工單，執行的永遠是你的程式。下一課的問題是：<b>要執行哪些步驟，應該由你事先寫好，還是讓模型看情況決定？</b></p>
+<p>M0-01 會直接用到這幾個詞，先認識一下：</p>
+<dl class="terms">
+<dt>檢索（retrieval）</dt><dd>在呼叫模型之前，先由程式找出相關資料，放進 prompt。就是前面表格左邊的做法。</dd>
+<dt>Router</dt><dd>先判斷輸入屬於哪一類，再交給對應的流程處理。像 API gateway 依路徑轉送請求，只是這裡依內容判斷。</dd>
+<dt>護欄</dt><dd>由程式強制執行的限制，例如次數上限、退款要真人核准。像資料庫的 constraint，不管上層怎麼寫都擋得住。</dd>
+<dt>沙盒（sandbox）</dt><dd>和正式環境隔離的執行空間，出錯也不會影響真正的資料。</dd>
+</dl>
+<p>M0-01 的程式片段是虛擬碼，對照方式是：<code>history</code> 就是 <code>messages</code>，<code>reply.toolCall</code> 就是 <code>tool_use</code> 區塊，<code>run()</code> 就是執行工具並產生 <code>tool_result</code>。</p>
+<p>這一課有任何地方看不懂，把那一段貼給我直接問。這裡是地基，值得多花一點時間。</p>
+<p class="soft">延伸閱讀（不讀也能完成後面的課）：Claude 官方文件的 <a href="https://platform.claude.com/docs/en/build-with-claude/working-with-messages">Using the Messages API</a>、<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls">Handle tool calls</a>、<a href="https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons">Stop reasons</a>、<a href="https://platform.claude.com/docs/en/build-with-claude/context-windows">Context windows</a> 與 <a href="https://platform.claude.com/docs/en/api/errors">Errors</a>。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "需要工具": { steps: [
+    ["code", "第 1 趟：送出「訂單 1042 到哪了？」和 get_order 的說明"],
+    ["model", "產生 tool_use：呼叫 get_order，order_id 是 1042，然後停下來"],
+    ["code", "檢查參數與權限，查詢資料庫，得到「運送中，已延遲 6 天」"],
+    ["code", "第 2 趟：送出原本的問題、剛才的 tool_use，加上 tool_result"],
+    ["model", "讀完結果，寫出「訂單 1042 還在運送中，已延遲 6 天。」"]],
+    sum: "兩趟請求。模型寫了兩次文字，查資料庫的是你的程式。" },
+  "不需要工具": { steps: [
+    ["code", "第 1 趟：送出「你們幾點營業？」，同樣附上 get_order 的說明"],
+    ["model", "判斷不需要查訂單，直接寫出營業時間，stop_reason 是 end_turn"]],
+    sum: "一趟就結束。提供工具不代表一定會用，所以程式要先看 stop_reason。" },
+  "工具失敗": { steps: [
+    ["code", "第 1 趟：送出「訂單 999 到哪了？」和 get_order 的說明"],
+    ["model", "產生 tool_use：呼叫 get_order，order_id 是 999"],
+    ["code", "查無資料。準備 tool_result，標上 is_error: true 和「查無訂單 999」"],
+    ["code", "第 2 趟：送出三則訊息，錯誤也是其中一部分"],
+    ["model", "寫出「查無這筆訂單，請再確認編號。」"]],
+    sum: "流程和成功時完全一樣，只是結果的內容不同。客人看到的是說明，不是 500 錯誤。" }
+});
+quiz(document.getElementById("quiz"), [], [
+  { q: "後端剛收到 stop_reason: \"tool_use\" 的回應。這時資料庫被查過了嗎？", options: ["還沒查，要等後端執行", "查過了，結果在回應裡"], a: 0, why: "tool_use 只是一張工單。模型沒有資料庫連線，要由你的程式讀出 name 和 input 再去查。" },
+  { q: "客人第二句問「那假日呢？」，後端只送出這一句。模型會怎樣？", options: ["自動接續上一輪的對話", "不知道客人在問什麼事"], a: 1, why: "API 是無狀態的，上一輪的內容不會留下。要把之前的 user 與 assistant 訊息一起送出。" },
+  { q: "一次收到兩個 tool_use，第二個先執行完。結果怎麼對應回去？", options: ["依照執行完成的先後順序", "依照各自的 tool_use_id"], a: 1, why: "每個 tool_result 都帶著工單編號，所以完成的先後不影響對應。" },
+  { q: "收到 HTTP 200，stop_reason 是 \"max_tokens\"。這段文字可以給客人看嗎？", options: ["不行，內容被截斷了", "可以，請求已經成功"], a: 0, why: "200 只代表請求成功。max_tokens 表示話還沒說完就撞到上限，可能剛好少了最重要的那一句。" },
+  { q: "測試使用 fakeLlm，而且全部通過。這能證明什麼？", options: ["模型會選對要用的工具", "程式有正確處理往返流程"], a: 1, why: "假模型照劇本回覆，不讀你的問題。模型選得對不對，要用真的模型做 eval 才知道。" }
+]);
+</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</body></html>

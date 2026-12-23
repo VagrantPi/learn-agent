@@ -6,6 +6,16 @@
   整套課程的主線。頁首註明工具生態已改變，所以用它學 pattern 與取捨，不用它查現行 API。
 - [Cookbook: basic workflows（Anthropic）](https://platform.claude.com/cookbook/patterns-agents-basic-workflows)
   原文連結的範例實作。用於：M0-03 到 M0-05 對照程式碼。
+- [Using the Messages API（Claude Platform Docs）](https://platform.claude.com/docs/en/build-with-claude/working-with-messages)
+  請求與回應的格式，以及多輪對話。用於：M0-00。
+- [Handle tool calls（Claude Platform Docs）](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls)
+  `tool_use` 與 `tool_result` 的欄位、順序規則與錯誤處理。用於：M0-00、M0-02。
+- [Stop reasons and fallback（Claude Platform Docs）](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons)
+  每一種 `stop_reason` 的意思與處理方式。用於：M0-00。
+- [Context windows（Claude Platform Docs）](https://platform.claude.com/docs/en/build-with-claude/context-windows)
+  哪些內容會占用 context window，以及各模型的上限。用於：M0-00。
+- [Token counting（Claude Platform Docs）](https://platform.claude.com/docs/en/build-with-claude/token-counting)
+  送出前先估算 token。用於：M0-00。
 - [Tool use 文件（Claude Platform Docs）](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview)
   工具呼叫的現行官方文件。用於：M0-02、M0-08 寫程式前查證。
 - [Writing effective tools for agents — with agents（Anthropic，2025-09-11）](https://www.anthropic.com/research/writing-tools-for-agents)
@@ -19,7 +29,7 @@
 - [AI Evals FAQ（Hamel Husain）](https://hamel.dev/blog/posts/evals-faq/)
   給工程師與 PM 的 evals 實務問答。用於：M0-10 的錯誤分析。
 - [Claude API errors（Claude Platform Docs）](https://platform.claude.com/docs/en/api/errors)
-  錯誤代碼與 SDK 的重試規則。用於：決定哪些失敗要自己處理。
+  錯誤代碼與 SDK 的重試規則。用於：M0-00，以及決定哪些失敗要自己處理。
 - [OpenTelemetry with the Anthropic SDK（Claude Platform Docs）](https://platform.claude.com/docs/en/manage-claude/opentelemetry/sdk)
   把每次呼叫送到觀測平台。用於：M0-10 之後，把作品接上正式的觀測工具。
 - [Pricing（Claude Platform Docs）](https://platform.claude.com/docs/en/about-claude/pricing)

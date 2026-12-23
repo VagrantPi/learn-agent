@@ -1,86 +1,463 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-root=".."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Agent 術語表</title><link rel="stylesheet" href="../assets/style.css"></head><body>
-<nav class="top" aria-label="本頁相關連結"><a href="patterns.html">Pattern 速查表</a><a href="https://www.anthropic.com/research/building-effective-agents">原文</a></nav>
-<main><h1>術語表</h1><p>課程一律使用這裡的說法。定義依原文整理。</p>
-<dl>
-<dt>Agentic system</dt><dd>workflow 與 agent 的合稱。</dd>
-<dt>單次呼叫</dt><dd>只呼叫一次 LLM 就得到結果，可以搭配檢索與範例。不屬於 agentic system。</dd>
-<dt>Workflow</dt><dd>LLM 和工具依照預先寫好的程式路徑編排的系統。<br><small>避免說：固定流程的 agent</small></dd>
-<dt>Agent</dt><dd>由 LLM 動態決定流程與工具使用的系統。<br><small>避免說：任何有用到 LLM 的功能</small></dd>
-<dt>Routing</dt><dd>先分類輸入，再交給對應專門流程的 workflow。</dd>
-<dt>環境回饋（ground truth）</dt><dd>agent 每一步從環境取得的真實結果，例如工具回傳值或測試結果。</dd>
-<dt>停止條件</dt><dd>讓 agent 迴圈結束的規則，例如任務完成或達到步數上限。</dd>
-<dt>Augmented LLM</dt><dd>加上檢索、工具與記憶的 LLM，是所有 pattern 的基本單位。</dd>
-<dt>檢索</dt><dd>在模型回答前，找出相關資料放進輸入。</dd>
-<dt>工具</dt><dd>附有名稱、說明與參數格式的函式，由模型要求呼叫，由你的程式執行。<br><small>避免說：模型執行了某個函式</small></dd>
-<dt>記憶</dt><dd>由你的程式保存，並在之後的請求重新送給模型的內容。</dd>
-<dt>Prompt chaining</dt><dd>把任務拆成固定順序的多次呼叫，前一步的輸出是下一步輸入的 workflow。</dd>
-<dt>Gate</dt><dd>步驟之間的程式檢查，沒通過就重試或停止。</dd>
-<dt>Router</dt><dd>routing 裡負責分類的那一步，可以是 LLM、傳統模型或固定規則。</dd>
-<dt>Structured outputs</dt><dd>要求模型的回覆符合指定 JSON Schema 的 API 功能。</dd>
-<dt>Parallelization</dt><dd>同時執行多個呼叫，再由程式合併結果的 workflow。</dd>
-<dt>Sectioning（分工）</dt><dd>同時執行互相獨立的不同子任務。</dd>
-<dt>Voting（投票）</dt><dd>同一個任務執行多次，依票數門檻決定結果。</dd>
-<dt>Orchestrator-workers</dt><dd>由一個 LLM 依輸入拆出子任務，分派給其他 LLM 執行，再彙整結果的 workflow。</dd>
-<dt>Orchestrator</dt><dd>負責規劃並分派子任務的 LLM。</dd>
-<dt>Worker</dt><dd>只執行單一子任務，看不到其他子任務的 LLM。</dd>
-<dt>Evaluator-optimizer</dt><dd>由一個 LLM 產生內容、另一個評估並給意見，反覆修改的 workflow。</dd>
-<dt>Generator</dt><dd>負責產生並依意見修改內容的 LLM。</dd>
-<dt>Evaluator</dt><dd>負責依標準檢查內容並指出問題的 LLM。</dd>
-<dt>Agent 迴圈</dt><dd>反覆呼叫模型、執行它要求的工具並送回結果，直到符合停止條件的程式。</dd>
-<dt>護欄</dt><dd>由程式強制執行、模型無法跳過的限制，例如步數上限與真人核准。</dd>
-<dt>Idempotency</dt><dd>同一個動作重複要求多次，效果和執行一次相同。</dd>
-<dt>ACI（agent-computer interface）</dt><dd>agent 用來操作系統的介面，包含工具的名稱、說明、參數、回傳內容與錯誤訊息。</dd>
-<dt>Poka-yoke（防呆）</dt><dd>改變設計，讓錯誤難以發生，而不是提醒使用者小心。</dd>
-<dt>Eval</dt><dd>給 AI 系統固定的輸入，再依規則評分的測試。</dd>
-<dt>Transcript</dt><dd>一次執行的完整過程紀錄，包含訊息與工具呼叫。</dd>
-<dt>Outcome</dt><dd>執行結束後，環境的最終狀態。</dd>
-<dt>pass^k</dt><dd>同一個任務連續 k 次全部成功的機率。</dd>
-<dt>合併（consolidation）</dt><dd>讓一個工具在內部完成多個固定步驟，對應一件完整的工作。<br><small>避免說：把所有功能塞進一個工具</small></dd>
-<dt>命名空間（namespacing）</dt><dd>用共同的前綴或後綴，標明工具屬於哪個服務與資源，例如 <code>shop_orders_track</code>。</dd>
-<dt>MCP（Model Context Protocol）</dt><dd>讓 agent 連接外部工具與資料的通用協定。</dd>
-<dt>高訊號（high signal）</dt><dd>會影響 agent 下一步或最後回答的資訊。</dd>
-<dt>語意化識別符</dt><dd>看得出指的是什麼的名稱或編號，相對於 UUID 這類沒有意義的代號。</dd>
-<dt>response_format</dt><dd>讓模型選擇回傳詳細程度的 enum 參數。concise 只有內容，detailed 多附後續呼叫需要的 ID。</dd>
-<dt>省 context 的工具回傳（context-efficient tool output）</dt><dd>用篩選、分頁、截斷與預設上限控制長度，並說明如何取得其餘內容的回傳。</dd>
-<dt>用 eval 改進工具（eval-driven tool iteration）</dt><dd>用固定的任務評估工具，從 transcript 找出原因，修改後再重跑的開發迴圈。</dd>
-<dt>保留任務（held-out）</dt><dd>不用來調整工具，只在最後確認效果的評估任務。</dd>
-<dt>Overfit</dt><dd>只在調整時看過的任務上變好，換成其他任務就沒有改善。</dd>
-<dt>Context</dt><dd>模型一次請求讀到的全部內容，包含 system prompt、工具規格、文件與對話歷史。</dd>
-<dt>Context engineering</dt><dd>每次呼叫模型前，挑選並管理要放進 context 的內容。<br><small>避免說：進階的 prompt engineering</small></dd>
-<dt>Context rot</dt><dd>context 的 token 越多，模型正確取出其中資訊的能力越差。是逐漸下降，沒有明確的界線。</dd>
-<dt>注意力預算（attention budget）</dt><dd>模型處理 context 的有限能力，每個 token 都會用掉一點。</dd>
-<dt>適當的高度（right altitude）</dt><dd>指示具體到能引導行為，又保留彈性讓模型判斷。介於寫死的 if-else 與空泛的原則之間。</dd>
-<dt>代表性範例（canonical examples）</dt><dd>少量、彼此不同，能示範預期行為的範例。</dd>
-<dt>Just-in-time 載入</dt><dd>context 只放識別符，模型需要時再用工具讀取內容。</dd>
-<dt>輕量識別符</dt><dd>指向內容的短參照，例如檔案路徑、查詢語句或網址。</dd>
-<dt>清除工具結果（tool result clearing）</dt><dd>把歷史中較早的工具結果換成佔位文字，保留呼叫紀錄與模型的文字。</dd>
-<dt>壓縮（compaction）</dt><dd>把接近上限的歷史整理成摘要，再用摘要開始新的 context。</dd>
-<dt>Recall／precision（摘要）</dt><dd>recall 是該保留的留下多少，precision 是留下的有多少真的有用。</dd>
-<dt>外部筆記（structured note-taking、agentic memory）</dt><dd>agent 定期寫到 context 外面，之後再讀回來的進度與結論。</dd>
-<dt>Sub-agent</dt><dd>由主 agent 派出，在自己的 context 裡完成一項工作的 agent。</dd>
-<dt>Context 隔離</dt><dd>讓 sub-agent 的中間過程留在它自己的 context，只把摘要交回主 agent。</dd>
-<dt>用程式呼叫工具（code execution with MCP）</dt><dd>把 MCP 工具變成程式 API，由模型寫程式呼叫，中間結果留在執行環境。<br><small>避免說：讓模型直接執行工具</small></dd>
-<dt>執行環境</dt><dd>執行模型所寫程式的地方，和模型的 context 分開。只有程式輸出的內容會回到模型。</dd>
-<dt>漸進揭露（progressive disclosure）</dt><dd>先只給名稱或目錄，需要時才讀取完整的定義或內容。</dd>
-<dt>Sandbox</dt><dd>限制檔案、網路與資源的隔離執行空間，用來執行不能完全信任的程式。</dd>
-<dt>個資代號（PII tokenization）</dt><dd>送進模型前，把個資換成 <code>[EMAIL_1]</code> 這類代號，呼叫工具時再由程式換回真正的值。</dd>
-<dt>保存狀態（state persistence）</dt><dd>把中間結果與進度寫成檔案，讓之後的程式接續，不必重做。</dd>
-<dt>Skill</dt><dd>附有說明、程式與相關檔案的資料夾，讓模型在特定工作上做得更好。核心是 <code>SKILL.md</code>。</dd>
-<dt>Harness</dt><dd>包在模型外面的程式與規則，包含迴圈、工具、context 管理與流程。</dd>
-<dt>長任務 harness（long-running harness）</dt><dd>讓 agent 跨越多個 context，持續推進同一個專案的 harness。</dd>
-<dt>Session</dt><dd>從空白 context 開始，到結束或中斷為止的一段執行。</dd>
-<dt>Initializer agent</dt><dd>第一個 session，負責建立功能清單、進度檔、啟動腳本與第一個 commit。和 coding agent 只有第一則 prompt 不同。</dd>
-<dt>Coding agent</dt><dd>之後的每個 session，一次推進一項，並留下交接。</dd>
-<dt>跨 session 交接（cross-session handoff）</dt><dd>把專案狀態寫進工作區，讓下一個空白的 session 讀取、驗證後接著做。<br><small>避免說：讓模型記得上次的對話</small></dd>
-<dt>乾淨的狀態（clean state）</dt><dd>可以合併到 main branch 的程度：沒有重大 bug、有條理、有文件。</dd>
-<dt>功能清單（structured feature list）</dt><dd>用 JSON 列出每項功能、驗證步驟與是否通過。執行的 agent 只能修改 <code>passes</code>。</dd>
-<dt>逐項推進（incremental progress）</dt><dd>一次只做一項，通過驗證並存成 checkpoint，再做下一項。</dd>
-<dt>Checkpoint（incremental checkpoint）</dt><dd>可以退回或接續的已知良好狀態，例如一個通過測試的 git commit。</dd>
-<dt>端到端驗證</dt><dd>從使用者的入口走完整個流程，確認最後的結果。</dd>
+<nav class="top" aria-label="本頁相關連結"><a href="patterns.html">Pattern 速查表</a></nav>
+<main><h1>術語表</h1>
+<p>每個詞有三行：白話的定義、後端工程師熟悉的類比，以及第一次出現的課。類比只用來幫助理解，和實際情況不會完全相同。</p>
+<p>課程一律使用這裡的說法。要找特定的詞，用瀏覽器的頁面搜尋最快。</p>
+<ul class="jump">
+<li><a href="#s-1">LLM API 基礎</a></li>
+<li><a href="#s-2">工具呼叫</a></li>
+<li><a href="#s-3">系統怎麼組成</a></li>
+<li><a href="#s-4">五種 workflow</a></li>
+<li><a href="#s-5">Agent 與護欄</a></li>
+<li><a href="#s-6">評估與觀測</a></li>
+<li><a href="#s-7">工具設計</a></li>
+<li><a href="#s-8">Context 管理</a></li>
+<li><a href="#s-9">程式呼叫工具與 skill</a></li>
+<li><a href="#s-10">長任務 harness</a></li>
+<li><a href="#s-quick">快速判斷</a></li></ul>
+<h2 id="s-1">LLM API 基礎</h2>
+<p>一次請求與回應裡會看到的詞。</p>
+<dl class="glossary">
+<dt id="g-llm">LLM（large language model，大型語言模型）</dt>
+<dd><b>定義</b><span>讀進一段文字，預測接下來該出現什麼文字的程式。課程裡說的「模型」就是它。</span></dd>
+<dd><b>後端類比</b><span>輸入文字、輸出文字的遠端函式。不像的地方：同樣的輸入不保證得到同樣的輸出。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a></span></dd>
+<dt id="g-prompt">Prompt</dt>
+<dd><b>定義</b><span>送給模型的文字，包含指示、資料與問題。</span></dd>
+<dd><b>後端類比</b><span>函式的輸入參數，只是用自然語言寫成。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a></span></dd>
+<dt id="g-token">Token</dt>
+<dd><b>定義</b><span>模型讀寫文字的計量單位，可能是一個字、一個詞，或詞的一部分。計費與長度上限都用它算。</span></dd>
+<dd><b>後端類比</b><span>雲端服務計算流量用的 GB。不像的地方：同一段文字，不同模型算出來的數量可能不同。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a></span></dd>
+<dt id="g-context">Context</dt>
+<dd><b>定義</b><span>模型一次請求讀到的全部內容，包含 system prompt、工具說明、文件與對話歷史。</span></dd>
+<dd><b>後端類比</b><span>一次 HTTP 請求的完整 body。沒放進去的，對方就不知道。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04 該放什麼進 context</a></span></dd>
+<dt id="g-context-window">Context window</dt>
+<dd><b>定義</b><span>一次請求最多能處理多少 token，輸入和輸出加起來算。</span></dd>
+<dd><b>後端類比</b><span>請求大小上限（request size limit），差別是輸出也占用同一個額度。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04 該放什麼進 context</a></span></dd>
+<dt id="g-system-prompt">System prompt</dt>
+<dd><b>定義</b><span>開發者給模型的整體指示，例如角色、規則與背景資料，放在請求的 <code>system</code> 欄位。</span></dd>
+<dd><b>後端類比</b><span>服務的設定檔：由開發者寫，每次請求都生效。不像的地方：模型可能沒有完全遵守，所以不能當成權限控管。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04 該放什麼進 context</a></span></dd>
+<dt id="g-messages">messages</dt>
+<dd><b>定義</b><span>請求裡的對話內容，依時間順序排列的陣列。API 不會保存，每次都要整份送出。</span></dd>
+<dd><b>後端類比</b><span>存在資料庫的 session 紀錄，每次處理請求時讀出來帶上。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a></span></dd>
+<dt id="g-role">role</dt>
+<dd><b>定義</b><span>標示一則訊息的來源。<code>user</code> 是你的後端送進去的內容，<code>assistant</code> 是模型之前的回覆。</span></dd>
+<dd><b>後端類比</b><span>log 裡的來源欄位。注意：工具結果的 role 也是 <code>user</code>，不代表是真人說的。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a></span></dd>
+<dt id="g-content-block">Content block（內容區塊）</dt>
+<dd><b>定義</b><span>回應的 <code>content</code> 陣列裡的一個元素，用 <code>type</code> 標示種類，例如 <code>text</code> 或 <code>tool_use</code>。</span></dd>
+<dd><b>後端類比</b><span>以 <code>type</code> 欄位區分的 union 型別，要先看種類再取值。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a></span></dd>
+<dt id="g-max-tokens">max_tokens</dt>
+<dd><b>定義</b><span>這次請求最多輸出多少 token。到了上限就直接截斷。</span></dd>
+<dd><b>後端類比</b><span>回傳筆數的 <code>LIMIT</code>。不像的地方：截斷的位置可能在一句話中間。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a></span></dd>
+<dt id="g-stop-reason">stop_reason</dt>
+<dd><b>定義</b><span>回應裡說明模型為什麼停下來的欄位，例如 <code>end_turn</code>（說完了）、<code>tool_use</code>（要呼叫工具）、<code>max_tokens</code>（被截斷）。</span></dd>
+<dd><b>後端類比</b><span>HTTP 200 之外的業務狀態碼：請求成功了，還要看它才知道下一步。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a></span></dd>
+<dt id="g-usage">usage</dt>
+<dd><b>定義</b><span>回應裡的用量欄位，記錄輸入與輸出各用了多少 token。</span></dd>
+<dd><b>後端類比</b><span>帳單明細。計費、監控與預算告警都靠它。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
+<dt id="g-hallucination">Hallucination（幻覺）</dt>
+<dd><b>定義</b><span>模型寫出聽起來合理、實際上錯誤或不存在的內容。</span></dd>
+<dd><b>後端類比</b><span>函式沒有丟出例外，卻回傳了錯的值。沒有錯誤訊息，所以要另外驗證。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a></span></dd>
+<dt id="g-structured-outputs">Structured outputs</dt>
+<dd><b>定義</b><span>要求模型的回覆符合指定 JSON Schema 的 API 功能。</span></dd>
+<dd><b>後端類比</b><span>有型別檢查的回應格式。它管格式，不管內容對不對。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/04-routing.html">M0-04 Routing</a></span></dd>
+<dt id="g-prompt-cache">Prompt cache</dt>
+<dd><b>定義</b><span>重複送出相同的開頭內容時，讓 API 重用先前處理結果的功能，可以降低費用與等待時間。</span></dd>
+<dd><b>後端類比</b><span>以內容當 key 的快取，而且只比對開頭。前面改一個字，後面就全部失效。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/02-augmented-llm.html">M0-02 augmented LLM</a>，詳細說明在 <a href="../lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html">M1-05 清理與壓縮歷史</a></span></dd>
+<dt id="g-rate-limit">Rate limit</dt>
+<dd><b>定義</b><span>API 在一段時間內允許的請求或 token 上限，超過會收到 429。</span></dd>
+<dd><b>後端類比</b><span>你在自己的 API 上設定的限流，只是這次你是被限制的一方。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/05-parallelization.html">M0-05 Parallelization</a></span></dd>
+<dt id="g-backoff">Exponential backoff</dt>
+<dd><b>定義</b><span>失敗後等一段時間再重試，而且每次等得更久。</span></dd>
+<dd><b>後端類比</b><span>呼叫任何第三方服務時的標準重試策略，這裡完全一樣。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
+<dt id="g-fake-llm">假模型（fake／mock LLM）</dt>
+<dd><b>定義</b><span>照事先寫好的劇本回覆的假 API，用來測試程式邏輯，不連網路也不花錢。</span></dd>
+<dd><b>後端類比</b><span>測試結帳流程時用的假金流服務。它證明你的程式正確，不能證明模型表現好。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a></span></dd>
 </dl>
-<h2>快速判斷</h2>
+<h2 id="s-2">工具呼叫</h2>
+<p>模型怎麼要求你的程式做事。</p>
+<dl class="glossary">
+<dt id="g-tool">工具</dt>
+<dd><b>定義</b><span>附有名稱、說明與參數格式的函式，由模型要求呼叫，由你的程式執行。<br><small>避免說：模型執行了某個函式</small></span></dd>
+<dd><b>後端類比</b><span>一個內部 API endpoint，加上它的文件。呼叫的一方是模型，執行的一方是你。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/02-augmented-llm.html">M0-02 augmented LLM</a></span></dd>
+<dt id="g-tool-use">tool_use（function calling）</dt>
+<dd><b>定義</b><span>模型回傳的內容區塊，寫明想呼叫哪個工具、參數是什麼。這時什麼都還沒執行。</span></dd>
+<dd><b>後端類比</b><span>一張等你處理的工單，有編號、項目與內容。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/02-augmented-llm.html">M0-02 augmented LLM</a></span></dd>
+<dt id="g-tool-use-id">tool_use_id</dt>
+<dd><b>定義</b><span>工具結果裡的欄位，填入對應的 <code>tool_use</code> 編號，讓模型知道這是哪一次要求的結果。</span></dd>
+<dd><b>後端類比</b><span>配對非同步請求與回應的 correlation ID。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a></span></dd>
+<dt id="g-tool-result">tool_result</dt>
+<dd><b>定義</b><span>你的程式執行工具後，送回給模型的結果區塊。每個 <code>tool_use</code> 都必須有一個。</span></dd>
+<dd><b>後端類比</b><span>工單的處理回報。失敗也要回報，不能不理。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/02-augmented-llm.html">M0-02 augmented LLM</a></span></dd>
+<dt id="g-is-error">is_error</dt>
+<dd><b>定義</b><span>標示這個工具結果是失敗的欄位，搭配說明原因的文字，讓模型能改正或向使用者解釋。</span></dd>
+<dd><b>後端類比</b><span>錯誤回應的 body：不只說失敗，也說明怎麼修正。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/09-tool-design.html">M0-09 工具設計</a></span></dd>
+<dt id="g-input-schema">input_schema（JSON Schema）</dt>
+<dd><b>定義</b><span>工具參數的規格，用 JSON Schema 這種標準寫成，說明有哪些欄位、型別與是否必填。</span></dd>
+<dd><b>後端類比</b><span>OpenAPI 文件裡的 request body 定義。收到參數後，你的程式仍要自己驗證。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/09-tool-design.html">M0-09 工具設計</a></span></dd>
+<dt id="g-tool-choice">tool_choice</dt>
+<dd><b>定義</b><span>請求裡控制模型能不能、要不要使用工具的欄位。<code>none</code> 表示這次一定要直接回答。</span></dd>
+<dd><b>後端類比</b><span>呼叫端的功能開關，只影響這一次請求。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/02-augmented-llm.html">M0-02 augmented LLM</a></span></dd>
+</dl>
+<h2 id="s-3">系統怎麼組成</h2>
+<p>描述整體架構時用的詞。</p>
+<dl class="glossary">
+<dt id="g-single-call">單次呼叫</dt>
+<dd><b>定義</b><span>只呼叫一次 LLM 就得到結果，可以搭配檢索與範例。不屬於 agentic system。</span></dd>
+<dd><b>後端類比</b><span>一個 request 對應一次外部 API 呼叫，沒有後續流程。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a></span></dd>
+<dt id="g-agentic-system">Agentic system</dt>
+<dd><b>定義</b><span>workflow 與 agent 的合稱：把多次模型呼叫和工具組合起來的系統。</span></dd>
+<dd><b>後端類比</b><span>由多個服務呼叫組成的一條處理流程，相對於單一 API 呼叫。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a></span></dd>
+<dt id="g-workflow">Workflow</dt>
+<dd><b>定義</b><span>LLM 和工具依照預先寫好的程式路徑執行的系統。下一步由程式決定。<br><small>避免說：固定流程的 agent</small></span></dd>
+<dd><b>後端類比</b><span>寫死步驟的批次工作或 pipeline，看程式碼就知道會跑哪些步驟。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a></span></dd>
+<dt id="g-agent">Agent</dt>
+<dd><b>定義</b><span>由 LLM 看過每一步的結果後，自己決定下一步與何時結束的系統。<br><small>避免說：任何有用到 LLM 的功能</small></span></dd>
+<dd><b>後端類比</b><span>值班工程師查線上問題：先看 log，再決定要查資料庫還是查部署。步驟事先寫不出來。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a>，詳細說明在 <a href="../lessons/00-foundations/08-agent-loop.html">M0-08 agent 迴圈</a></span></dd>
+<dt id="g-augmented-llm">Augmented LLM</dt>
+<dd><b>定義</b><span>加上檢索、工具與記憶的 LLM，是所有 pattern 的基本單位。</span></dd>
+<dd><b>後端類比</b><span>接好資料庫、外部 API 與 session 的服務。只有運算能力，沒有資料，做不了事。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/02-augmented-llm.html">M0-02 augmented LLM</a></span></dd>
+<dt id="g-retrieval">檢索（retrieval、RAG）</dt>
+<dd><b>定義</b><span>在模型回答前，由程式找出相關資料放進 prompt。這種「先檢索、再生成」的做法，業界常稱為 RAG。</span></dd>
+<dd><b>後端類比</b><span>先查資料庫，再把結果帶進 template 算出頁面。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/02-augmented-llm.html">M0-02 augmented LLM</a></span></dd>
+<dt id="g-memory">記憶</dt>
+<dd><b>定義</b><span>由你的程式保存，並在之後的請求重新送給模型的內容。</span></dd>
+<dd><b>後端類比</b><span>使用者的 session 或偏好設定，存在你的資料庫，不在模型裡。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/02-augmented-llm.html">M0-02 augmented LLM</a>，詳細說明在 <a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06 筆記與 sub-agent</a></span></dd>
+</dl>
+<h2 id="s-4">五種 workflow</h2>
+<p>固定路徑的常見組合方式。</p>
+<dl class="glossary">
+<dt id="g-prompt-chaining">Prompt chaining</dt>
+<dd><b>定義</b><span>把任務拆成固定順序的多次呼叫，前一步的輸出是下一步的輸入。</span></dd>
+<dd><b>後端類比</b><span>Unix pipe 或 ETL：每一段只做一件事。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/03-prompt-chaining.html">M0-03 Prompt chaining</a></span></dd>
+<dt id="g-gate">Gate</dt>
+<dd><b>定義</b><span>步驟之間的程式檢查，沒通過就重試或停止。</span></dd>
+<dd><b>後端類比</b><span>CI pipeline 裡的測試關卡，沒過就不會部署。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/03-prompt-chaining.html">M0-03 Prompt chaining</a></span></dd>
+<dt id="g-routing">Routing</dt>
+<dd><b>定義</b><span>先分類輸入，再交給對應專門流程的 workflow。</span></dd>
+<dd><b>後端類比</b><span>依類型分派的 dispatcher，每一類有自己的 handler。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a>，詳細說明在 <a href="../lessons/00-foundations/04-routing.html">M0-04 Routing</a></span></dd>
+<dt id="g-router">Router</dt>
+<dd><b>定義</b><span>routing 裡負責分類的那一步，可以是 LLM、傳統模型或固定規則。</span></dd>
+<dd><b>後端類比</b><span>API gateway 的路由規則。不像的地方：依內容判斷，所以會分錯，要量測準確率。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/04-routing.html">M0-04 Routing</a></span></dd>
+<dt id="g-parallelization">Parallelization</dt>
+<dd><b>定義</b><span>同時執行多個呼叫，再由程式合併結果的 workflow。</span></dd>
+<dd><b>後端類比</b><span><code>Promise.all</code> 同時呼叫多個服務。省時間，不省錢。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/05-parallelization.html">M0-05 Parallelization</a></span></dd>
+<dt id="g-sectioning">Sectioning（分工）</dt>
+<dd><b>定義</b><span>同時執行互相獨立的不同子任務。</span></dd>
+<dd><b>後端類比</b><span>一個頁面同時呼叫商品、庫存、評論三支 API。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/05-parallelization.html">M0-05 Parallelization</a></span></dd>
+<dt id="g-voting">Voting（投票）</dt>
+<dd><b>定義</b><span>同一個任務執行多次，依票數門檻決定結果。</span></dd>
+<dd><b>後端類比</b><span>多個副本的 quorum。不像的地方：同一個模型容易犯同樣的錯，各票不完全獨立。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/05-parallelization.html">M0-05 Parallelization</a></span></dd>
+<dt id="g-orchestrator-workers">Orchestrator-workers</dt>
+<dd><b>定義</b><span>由一個 LLM 依輸入拆出子任務，分派給其他 LLM 執行，再彙整結果的 workflow。</span></dd>
+<dd><b>後端類比</b><span>把工作丟進 queue 給 worker 處理，只是工作清單由模型現場決定。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/06-orchestrator-workers.html">M0-06 Orchestrator-workers</a></span></dd>
+<dt id="g-orchestrator">Orchestrator</dt>
+<dd><b>定義</b><span>負責規劃並分派子任務的 LLM。</span></dd>
+<dd><b>後端類比</b><span>產生工作項目的 scheduler。產出的計畫要先檢查再執行。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/06-orchestrator-workers.html">M0-06 Orchestrator-workers</a></span></dd>
+<dt id="g-worker">Worker</dt>
+<dd><b>定義</b><span>只執行單一子任務，看不到其他子任務的 LLM。</span></dd>
+<dd><b>後端類比</b><span>queue 的 consumer，只處理拿到的那一筆，需要的資料都要寫在工作內容裡。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/06-orchestrator-workers.html">M0-06 Orchestrator-workers</a></span></dd>
+<dt id="g-evaluator-optimizer">Evaluator-optimizer</dt>
+<dd><b>定義</b><span>由一個 LLM 產生內容、另一個評估並給意見，反覆修改的 workflow。</span></dd>
+<dd><b>後端類比</b><span>送 PR、收到 review 意見、修改後再送，直到通過或超過次數。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/07-evaluator-optimizer.html">M0-07 Evaluator-optimizer</a></span></dd>
+<dt id="g-generator">Generator</dt>
+<dd><b>定義</b><span>負責產生並依意見修改內容的 LLM。</span></dd>
+<dd><b>後端類比</b><span>送 PR 的作者。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/07-evaluator-optimizer.html">M0-07 Evaluator-optimizer</a></span></dd>
+<dt id="g-evaluator">Evaluator</dt>
+<dd><b>定義</b><span>負責依標準檢查內容並指出問題的 LLM。</span></dd>
+<dd><b>後端類比</b><span>code reviewer。不像的地方：它也會看錯，要先和真人的判斷核對。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/07-evaluator-optimizer.html">M0-07 Evaluator-optimizer</a></span></dd>
+</dl>
+<h2 id="s-5">Agent 與護欄</h2>
+<p>把決定權交給模型時，程式要守住的部分。</p>
+<dl class="glossary">
+<dt id="g-agent-loop">Agent 迴圈（agent loop）</dt>
+<dd><b>定義</b><span>反覆呼叫模型、執行它要求的工具並送回結果，直到符合停止條件的程式。</span></dd>
+<dd><b>後端類比</b><span>處理事件的 <code>while</code> 迴圈，每次的下一步由上一次的結果決定。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/08-agent-loop.html">M0-08 agent 迴圈</a></span></dd>
+<dt id="g-ground-truth">環境回饋（ground truth）</dt>
+<dd><b>定義</b><span>agent 每一步從環境取得的真實結果，例如工具回傳值或測試結果。</span></dd>
+<dd><b>後端類比</b><span>資料庫實際的查詢結果或測試的 exit code，而不是某個人說「應該好了」。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a>，詳細說明在 <a href="../lessons/00-foundations/08-agent-loop.html">M0-08 agent 迴圈</a></span></dd>
+<dt id="g-stop-condition">停止條件</dt>
+<dd><b>定義</b><span>讓迴圈結束的規則，例如任務完成或達到步數上限。</span></dd>
+<dd><b>後端類比</b><span>重試次數上限與 timeout，避免無限迴圈。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/07-evaluator-optimizer.html">M0-07 Evaluator-optimizer</a>，詳細說明在 <a href="../lessons/00-foundations/08-agent-loop.html">M0-08 agent 迴圈</a></span></dd>
+<dt id="g-guardrail">護欄（guardrail）</dt>
+<dd><b>定義</b><span>由程式強制執行、模型無法跳過的限制，例如步數上限與真人核准。</span></dd>
+<dd><b>後端類比</b><span>資料庫的 constraint：不管上層怎麼寫，違反就擋下來。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/08-agent-loop.html">M0-08 agent 迴圈</a></span></dd>
+<dt id="g-human-approval">真人核准（human in the loop）</dt>
+<dd><b>定義</b><span>執行高風險動作前先暫停，等真人同意才繼續。</span></dd>
+<dd><b>後端類比</b><span>正式環境部署前的人工審核步驟。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/08-agent-loop.html">M0-08 agent 迴圈</a></span></dd>
+<dt id="g-idempotency">Idempotency</dt>
+<dd><b>定義</b><span>同一個動作重複要求多次，效果和執行一次相同。</span></dd>
+<dd><b>後端類比</b><span>付款 API 的 idempotency key。這裡重複送出請求的可能是模型。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/08-agent-loop.html">M0-08 agent 迴圈</a></span></dd>
+</dl>
+<h2 id="s-6">評估與觀測</h2>
+<p>怎麼知道它做得好不好、哪裡出錯。</p>
+<dl class="glossary">
+<dt id="g-eval">Eval</dt>
+<dd><b>定義</b><span>給 AI 系統固定的輸入，再依規則評分的測試。</span></dd>
+<dd><b>後端類比</b><span>測試套件。不像的地方：同一題每次結果可能不同，所以看的是通過率，不是全過或全不過。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
+<dt id="g-trace">Trace</dt>
+<dd><b>定義</b><span>一次執行中，每個請求、回應與工具呼叫依序記下來的紀錄。</span></dd>
+<dd><b>後端類比</b><span>分散式追蹤（distributed tracing）裡的一條 trace，每次模型呼叫就是一個 span。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
+<dt id="g-observability">Observability（可觀測性）</dt>
+<dd><b>定義</b><span>能從外部的紀錄，看出系統內部發生了什麼事的程度。</span></dd>
+<dd><b>後端類比</b><span>log、metrics 與 trace。這裡多記錄 token、結束原因與工具參數。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
+<dt id="g-transcript">Transcript</dt>
+<dd><b>定義</b><span>一次執行的完整過程，包含訊息與工具呼叫，用來閱讀與評分。</span></dd>
+<dd><b>後端類比</b><span>單一 request 的完整 log。和 trace 內容接近，差別是 transcript 著重對話本身。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a>，詳細說明在 <a href="../lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html">M1-03 用 eval 改進工具</a></span></dd>
+<dt id="g-outcome">Outcome</dt>
+<dd><b>定義</b><span>執行結束後，環境的最終狀態。</span></dd>
+<dd><b>後端類比</b><span>整合測試最後檢查的資料庫內容，而不是 API 回傳的「成功」訊息。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
+<dt id="g-pass-k">pass^k</dt>
+<dd><b>定義</b><span>同一個任務連續 k 次全部成功的機率。</span></dd>
+<dd><b>後端類比</b><span>把不穩定的測試（flaky test）連跑 k 次都通過的機率，越能反映使用者每次遇到的品質。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
+<dt id="g-eval-driven">用 eval 改進工具（eval-driven tool iteration）</dt>
+<dd><b>定義</b><span>用固定的任務評估工具，從 transcript 找出原因，修改後再重跑的開發迴圈。</span></dd>
+<dd><b>後端類比</b><span>先有效能測試再調校：量測、找瓶頸、修改、再量測。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html">M1-03 用 eval 改進工具</a></span></dd>
+<dt id="g-held-out">保留任務（held-out）</dt>
+<dd><b>定義</b><span>不用來調整工具，只在最後確認效果的評估任務。</span></dd>
+<dd><b>後端類比</b><span>不給開發者看的驗收測試，避免只針對考題修改。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html">M1-03 用 eval 改進工具</a></span></dd>
+<dt id="g-overfit">Overfit</dt>
+<dd><b>定義</b><span>只在調整時看過的任務上變好，換成其他任務就沒有改善。</span></dd>
+<dd><b>後端類比</b><span>為了讓某個測試通過而寫死答案，換個輸入就錯。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html">M1-03 用 eval 改進工具</a></span></dd>
+</dl>
+<h2 id="s-7">工具設計</h2>
+<p>讓模型容易選對、用對工具。</p>
+<dl class="glossary">
+<dt id="g-aci">ACI（agent-computer interface）</dt>
+<dd><b>定義</b><span>agent 用來操作系統的介面，包含工具的名稱、說明、參數、回傳內容與錯誤訊息。工具設計就是在設計它。</span></dd>
+<dd><b>後端類比</b><span>給開發者用的 API 設計（DX），只是使用者換成模型。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/09-tool-design.html">M0-09 工具設計</a></span></dd>
+<dt id="g-poka-yoke">Poka-yoke（防呆）</dt>
+<dd><b>定義</b><span>改變設計，讓錯誤難以發生，而不是提醒使用者小心。</span></dd>
+<dd><b>後端類比</b><span>用 enum 取代任意字串，或讓 USB-C 正反都能插。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/09-tool-design.html">M0-09 工具設計</a></span></dd>
+<dt id="g-consolidation">合併（consolidation）</dt>
+<dd><b>定義</b><span>讓一個工具在內部完成多個固定步驟，對應一件完整的工作。<br><small>避免說：把所有功能塞進一個工具</small></span></dd>
+<dd><b>後端類比</b><span>BFF（backend for frontend）：把三支 API 包成一支符合畫面需求的 API。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html">M1-01 工具的範圍與命名</a></span></dd>
+<dt id="g-namespacing">命名空間（namespacing）</dt>
+<dd><b>定義</b><span>用共同的前綴或後綴，標明工具屬於哪個服務與資源，例如 <code>shop_orders_track</code>。</span></dd>
+<dd><b>後端類比</b><span>package 名稱或 REST 路徑的前綴，避免撞名，也看得出歸屬。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html">M1-01 工具的範圍與命名</a></span></dd>
+<dt id="g-mcp">MCP（Model Context Protocol）</dt>
+<dd><b>定義</b><span>讓 agent 連接外部工具與資料的通用協定。</span></dd>
+<dd><b>後端類比</b><span>資料庫驅動程式的共同介面：照同一個標準實作，換一個服務不用重寫串接。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html">M1-01 工具的範圍與命名</a>，詳細說明在 <a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07 用程式呼叫工具</a></span></dd>
+<dt id="g-high-signal">高訊號（high signal）</dt>
+<dd><b>定義</b><span>會影響 agent 下一步或最後回答的資訊。</span></dd>
+<dd><b>後端類比</b><span>log 裡真正有助於除錯的那幾行，相對於洗版的訊息。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">M1-02 工具回傳設計</a></span></dd>
+<dt id="g-semantic-id">語意化識別符</dt>
+<dd><b>定義</b><span>看得出指的是什麼的名稱或編號，相對於 UUID 這類沒有意義的代號。</span></dd>
+<dd><b>後端類比</b><span>網址裡的 slug（<code>/posts/hello-world</code>），相對於 <code>/posts/8f14e45f</code>。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">M1-02 工具回傳設計</a></span></dd>
+<dt id="g-response-format">response_format</dt>
+<dd><b>定義</b><span>讓模型選擇回傳詳細程度的 enum 參數。concise 只有內容，detailed 多附後續呼叫需要的 ID。</span></dd>
+<dd><b>後端類比</b><span>REST API 的 <code>?fields=</code> 或 <code>?view=full</code>。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">M1-02 工具回傳設計</a></span></dd>
+<dt id="g-context-efficient">省 context 的工具回傳（context-efficient tool output）</dt>
+<dd><b>定義</b><span>用篩選、分頁、截斷與預設上限控制長度，並說明如何取得其餘內容的回傳。</span></dd>
+<dd><b>後端類比</b><span>有預設 <code>limit</code> 與 <code>next_cursor</code> 的列表 API。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">M1-02 工具回傳設計</a></span></dd>
+</dl>
+<h2 id="s-8">Context 管理</h2>
+<p>決定每次要放什麼進去，舊的怎麼處理。</p>
+<dl class="glossary">
+<dt id="g-context-engineering">Context engineering</dt>
+<dd><b>定義</b><span>每次呼叫模型前，挑選並管理要放進 context 的內容。<br><small>避免說：進階的 prompt engineering</small></span></dd>
+<dd><b>後端類比</b><span>設計一支 API 要回哪些欄位：太少不能用，太多浪費頻寬。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04 該放什麼進 context</a></span></dd>
+<dt id="g-context-rot">Context rot</dt>
+<dd><b>定義</b><span>context 的 token 越多，模型正確取出其中資訊的能力越差。是逐漸下降，沒有明確的界線。</span></dd>
+<dd><b>後端類比</b><span>沒有索引的資料表越大，查詢越慢。不像的地方：變差的是正確率，不只是速度。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04 該放什麼進 context</a></span></dd>
+<dt id="g-attention-budget">注意力預算（attention budget）</dt>
+<dd><b>定義</b><span>模型處理 context 的有限能力，每個 token 都會用掉一點。</span></dd>
+<dd><b>後端類比</b><span>共用的 CPU 或記憶體額度，加進一個功能，其他功能分到的就變少。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04 該放什麼進 context</a></span></dd>
+<dt id="g-right-altitude">適當的高度（right altitude）</dt>
+<dd><b>定義</b><span>指示具體到能引導行為，又保留彈性讓模型判斷。介於寫死的 if-else 與空泛的原則之間。</span></dd>
+<dd><b>後端類比</b><span>好的 code review 準則：比「程式要乾淨」具體，又不會規定每一行怎麼寫。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04 該放什麼進 context</a></span></dd>
+<dt id="g-canonical-examples">代表性範例（canonical examples）</dt>
+<dd><b>定義</b><span>少量、彼此不同，能示範預期行為的範例。</span></dd>
+<dd><b>後端類比</b><span>API 文件裡精選的幾個請求範例，而不是列出所有參數組合。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04 該放什麼進 context</a></span></dd>
+<dt id="g-just-in-time">Just-in-time 載入</dt>
+<dd><b>定義</b><span>context 只放識別符，模型需要時再用工具讀取內容。</span></dd>
+<dd><b>後端類比</b><span>ORM 的 lazy loading：先拿 id，用到才查。代價一樣是多幾次來回。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04 該放什麼進 context</a></span></dd>
+<dt id="g-lightweight-id">輕量識別符</dt>
+<dd><b>定義</b><span>指向內容的短參照，例如檔案路徑、查詢語句或網址。</span></dd>
+<dd><b>後端類比</b><span>外鍵或指標：只存位置，不存內容。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04 該放什麼進 context</a></span></dd>
+<dt id="g-tool-result-clearing">清除工具結果（tool result clearing）</dt>
+<dd><b>定義</b><span>把歷史中較早的工具結果換成佔位文字，保留呼叫紀錄與模型的文字。</span></dd>
+<dd><b>後端類比</b><span>log rotation：舊的詳細內容移走，留下發生過什麼事的索引。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html">M1-05 清理與壓縮歷史</a></span></dd>
+<dt id="g-compaction">壓縮（compaction）</dt>
+<dd><b>定義</b><span>把接近上限的歷史整理成摘要，再用摘要開始新的 context。</span></dd>
+<dd><b>後端類比</b><span>event sourcing 的 snapshot：不重播全部事件，從快照接續。不像的地方：摘要會遺漏細節。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html">M1-05 清理與壓縮歷史</a></span></dd>
+<dt id="g-recall-precision">Recall／precision（摘要）</dt>
+<dd><b>定義</b><span>recall 是該保留的留下多少，precision 是留下的有多少真的有用。</span></dd>
+<dd><b>後端類比</b><span>告警規則的取捨：recall 低會漏報，precision 低會誤報。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html">M1-05 清理與壓縮歷史</a></span></dd>
+<dt id="g-structured-notes">外部筆記（structured note-taking、agentic memory）</dt>
+<dd><b>定義</b><span>agent 定期寫到 context 外面，之後再讀回來的進度與結論。</span></dd>
+<dd><b>後端類比</b><span>把執行狀態寫進資料庫，程序重啟後可以讀回來。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06 筆記與 sub-agent</a></span></dd>
+<dt id="g-sub-agent">Sub-agent</dt>
+<dd><b>定義</b><span>由主 agent 派出，在自己的 context 裡完成一項工作的 agent。</span></dd>
+<dd><b>後端類比</b><span>另外開一個 process 處理工作，記憶體互相獨立，只交換結果。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06 筆記與 sub-agent</a></span></dd>
+<dt id="g-context-isolation">Context 隔離</dt>
+<dd><b>定義</b><span>讓 sub-agent 的中間過程留在它自己的 context，只把摘要交回主 agent。</span></dd>
+<dd><b>後端類比</b><span>函式的區域變數：執行完就消失，外面只看得到回傳值。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06 筆記與 sub-agent</a></span></dd>
+</dl>
+<h2 id="s-9">程式呼叫工具與 skill</h2>
+<p>讓資料留在程式裡，並重複使用寫好的做法。</p>
+<dl class="glossary">
+<dt id="g-code-execution">用程式呼叫工具（code execution with MCP）</dt>
+<dd><b>定義</b><span>把 MCP 工具變成程式 API，由模型寫程式呼叫，中間結果留在執行環境。<br><small>避免說：讓模型直接執行工具</small></span></dd>
+<dd><b>後端類比</b><span>把運算推到資料旁邊：寫一段 SQL 在資料庫裡彙總，而不是把整張表拉回來算。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06 筆記與 sub-agent</a>，詳細說明在 <a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07 用程式呼叫工具</a></span></dd>
+<dt id="g-runtime">執行環境</dt>
+<dd><b>定義</b><span>執行模型所寫程式的地方，和模型的 context 分開。只有程式輸出的內容會回到模型。</span></dd>
+<dd><b>後端類比</b><span>執行 CI 工作的 runner：在裡面做什麼都行，外面只看得到輸出的 log。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07 用程式呼叫工具</a></span></dd>
+<dt id="g-progressive-disclosure">漸進揭露（progressive disclosure）</dt>
+<dd><b>定義</b><span>先只給名稱或目錄，需要時才讀取完整的定義或內容。</span></dd>
+<dd><b>後端類比</b><span>先呼叫列表 API，再用 id 取得單筆的詳細資料。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07 用程式呼叫工具</a></span></dd>
+<dt id="g-sandbox">Sandbox（沙盒）</dt>
+<dd><b>定義</b><span>限制檔案、網路與資源的隔離執行空間，出錯也不影響外面，用來執行不能完全信任的程式。</span></dd>
+<dd><b>後端類比</b><span>有權限與資源限制的容器，或金流服務的測試環境。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07 用程式呼叫工具</a></span></dd>
+<dt id="g-pii-token">個資代號（PII tokenization）</dt>
+<dd><b>定義</b><span>送進模型前，把個資換成 <code>[EMAIL_1]</code> 這類代號，呼叫工具時再由程式換回真正的值。注意這裡的 token 是「代號」，不是計費用的 token。</span></dd>
+<dd><b>後端類比</b><span>金流服務用 token 代替信用卡號，你的系統從頭到尾看不到卡號。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07 用程式呼叫工具</a></span></dd>
+<dt id="g-state-persistence">保存狀態（state persistence）</dt>
+<dd><b>定義</b><span>把中間結果與進度寫成檔案，讓之後的程式接續，不必重做。</span></dd>
+<dd><b>後端類比</b><span>批次工作記錄處理到第幾筆，中斷後從那裡繼續。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/08-state-and-skills.html">M1-08 保存狀態與 skill</a></span></dd>
+<dt id="g-skill">Skill</dt>
+<dd><b>定義</b><span>附有說明、程式與相關檔案的資料夾，讓模型在特定工作上做得更好。核心是 <code>SKILL.md</code>。</span></dd>
+<dd><b>後端類比</b><span>團隊的 runbook 加上附帶的腳本，遇到對應的狀況才翻開來照做。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/08-state-and-skills.html">M1-08 保存狀態與 skill</a></span></dd>
+</dl>
+<h2 id="s-10">長任務 harness</h2>
+<p>一個 context 做不完的工作，怎麼接力完成。</p>
+<dl class="glossary">
+<dt id="g-harness">Harness</dt>
+<dd><b>定義</b><span>包在模型外面的程式與規則，包含迴圈、工具、context 管理與流程。</span></dd>
+<dd><b>後端類比</b><span>應用程式框架：業務邏輯以外，負責生命週期、錯誤處理與資源的部分。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06 筆記與 sub-agent</a>，詳細說明在 <a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">M2-01 跨 session 交接</a></span></dd>
+<dt id="g-long-running-harness">長任務 harness（long-running harness）</dt>
+<dd><b>定義</b><span>讓 agent 跨越多個 context，持續推進同一個專案的 harness。</span></dd>
+<dd><b>後端類比</b><span>可以中斷、可以接續的長時間工作流程引擎。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06 筆記與 sub-agent</a>，詳細說明在 <a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">M2-01 跨 session 交接</a></span></dd>
+<dt id="g-session">Session</dt>
+<dd><b>定義</b><span>從空白 context 開始，到結束或中斷為止的一段執行。</span></dd>
+<dd><b>後端類比</b><span>一個 worker process 的生命週期。和網頁的 login session 不同，結束後什麼都不會留下。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06 筆記與 sub-agent</a>，詳細說明在 <a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">M2-01 跨 session 交接</a></span></dd>
+<dt id="g-initializer-agent">Initializer agent</dt>
+<dd><b>定義</b><span>第一個 session，負責建立功能清單、進度檔、啟動腳本與第一個 commit。和 coding agent 只有第一則 prompt 不同。</span></dd>
+<dd><b>後端類比</b><span>只在建立環境時執行一次的 init container 或 migration。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">M2-01 跨 session 交接</a></span></dd>
+<dt id="g-coding-agent">Coding agent</dt>
+<dd><b>定義</b><span>之後的每個 session，一次推進一項，並留下交接。在其他課，這個詞泛指會寫程式的 agent。</span></dd>
+<dd><b>後端類比</b><span>從 queue 一次拿一件工作的 worker，做完就更新狀態。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">M2-01 跨 session 交接</a></span></dd>
+<dt id="g-handoff">跨 session 交接（cross-session handoff）</dt>
+<dd><b>定義</b><span>把專案狀態寫進工作區，讓下一個空白的 session 讀取、驗證後接著做。<br><small>避免說：讓模型記得上次的對話</small></span></dd>
+<dd><b>後端類比</b><span>值班交接：寫下現況與待辦，下一班先確認系統正常再動手。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">M2-01 跨 session 交接</a></span></dd>
+<dt id="g-clean-state">乾淨的狀態（clean state）</dt>
+<dd><b>定義</b><span>可以合併到 main branch 的程度：沒有重大 bug、有條理、有文件。</span></dd>
+<dd><b>後端類比</b><span>CI 全綠、隨時可以部署的 main branch。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">M2-01 跨 session 交接</a></span></dd>
+<dt id="g-feature-list">功能清單（structured feature list）</dt>
+<dd><b>定義</b><span>用 JSON 列出每項功能、驗證步驟與是否通過。執行的 agent 只能修改 <code>passes</code>。</span></dd>
+<dd><b>後端類比</b><span>鎖住內容的驗收清單：執行的人只能勾選，不能改題目。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">M2-01 跨 session 交接</a>，詳細說明在 <a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">M2-02 功能清單與逐項推進</a></span></dd>
+<dt id="g-incremental">逐項推進（incremental progress）</dt>
+<dd><b>定義</b><span>一次只做一項，通過驗證並存成 checkpoint，再做下一項。</span></dd>
+<dd><b>後端類比</b><span>小型 PR：每個都能獨立測試、獨立還原。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">M2-02 功能清單與逐項推進</a></span></dd>
+<dt id="g-checkpoint">Checkpoint（incremental checkpoint）</dt>
+<dd><b>定義</b><span>可以退回或接續的已知良好狀態，例如一個通過測試的 git commit。</span></dd>
+<dd><b>後端類比</b><span>資料庫的 savepoint 或部署前的備份。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/08-state-and-skills.html">M1-08 保存狀態與 skill</a>，詳細說明在 <a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">M2-02 功能清單與逐項推進</a></span></dd>
+<dt id="g-e2e">端到端驗證</dt>
+<dd><b>定義</b><span>從使用者的入口走完整個流程，確認最後的結果。</span></dd>
+<dd><b>後端類比</b><span>E2E 測試：從畫面按下按鈕，一路檢查到資料庫。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">M2-02 功能清單與逐項推進</a></span></dd>
+</dl>
+<h2 id="s-quick">快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>
 </main><script src="../assets/curriculum.js"></script><script src="../assets/progress.js"></script><script src="../assets/nav.js"></script>
 </body></html>
