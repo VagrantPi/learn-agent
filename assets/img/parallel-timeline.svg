@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 455" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#5b5d54" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="455" fill="#fff"/>
+<path d="M150 50V440" fill="none" stroke="#ecece4" stroke-width="2"/>
+<text x="150" y="36" font-size="16" fill="#5b5d54" text-anchor="middle" font-weight="400">0 秒</text>
+<path d="M250 50V440" fill="none" stroke="#ecece4" stroke-width="2"/>
+<text x="250" y="36" font-size="16" fill="#5b5d54" text-anchor="middle" font-weight="400">1 秒</text>
+<path d="M350 50V440" fill="none" stroke="#ecece4" stroke-width="2"/>
+<text x="350" y="36" font-size="16" fill="#5b5d54" text-anchor="middle" font-weight="400">2 秒</text>
+<path d="M450 50V440" fill="none" stroke="#ecece4" stroke-width="2"/>
+<text x="450" y="36" font-size="16" fill="#5b5d54" text-anchor="middle" font-weight="400">3 秒</text>
+<path d="M550 50V440" fill="none" stroke="#ecece4" stroke-width="2"/>
+<text x="550" y="36" font-size="16" fill="#5b5d54" text-anchor="middle" font-weight="400">4 秒</text>
+<path d="M650 50V440" fill="none" stroke="#ecece4" stroke-width="2"/>
+<text x="650" y="36" font-size="16" fill="#5b5d54" text-anchor="middle" font-weight="400">5 秒</text>
+<path d="M750 50V440" fill="none" stroke="#ecece4" stroke-width="2"/>
+<text x="750" y="36" font-size="16" fill="#5b5d54" text-anchor="middle" font-weight="400">6 秒</text>
+<path d="M850 50V440" fill="none" stroke="#ecece4" stroke-width="2"/>
+<text x="850" y="36" font-size="16" fill="#5b5d54" text-anchor="middle" font-weight="400">7 秒</text>
+<text x="24" y="100" font-size="22" fill="#33342f" text-anchor="start" font-weight="700">依序</text>
+<rect x="152" y="68" width="196" height="50" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="250.0" y="100" fill="#3f7a1d" font-size="19" font-weight="700">檢查金額</text>
+<rect x="352" y="68" width="296" height="50" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="500.0" y="100" fill="#3f7a1d" font-size="19" font-weight="700">檢查日期</text>
+<rect x="652" y="68" width="196" height="50" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="750.0" y="100" fill="#3f7a1d" font-size="19" font-weight="700">檢查責任</text>
+<path d="M850 60V132" fill="none" stroke="#b8431f" stroke-width="2" stroke-dasharray="6 6"/>
+<text x="850" y="152" font-size="18" fill="#b8431f" text-anchor="middle" font-weight="700">7 秒完成</text>
+<path d="M24 180H976" fill="none" stroke="#d9dad2" stroke-width="2"/>
+<text x="24" y="300" font-size="22" fill="#33342f" text-anchor="start" font-weight="700">平行</text>
+<text x="150" y="214" font-size="17" fill="#5a4fae" text-anchor="start" font-weight="700">fan-out：同時送出</text>
+<rect x="152" y="228" width="196" height="50" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="250.0" y="260" fill="#3f7a1d" font-size="19" font-weight="700">檢查金額</text>
+<rect x="152" y="286" width="296" height="50" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="300.0" y="318" fill="#3f7a1d" font-size="19" font-weight="700">檢查日期</text>
+<rect x="152" y="344" width="196" height="50" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="250.0" y="376" fill="#3f7a1d" font-size="19" font-weight="700">檢查責任</text>
+<path d="M450 220V410" fill="none" stroke="#b8431f" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="462" y="282" width="170" height="58" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="547.0" y="318" fill="#5a4fae" font-size="19" font-weight="700">程式合併</text>
+<text x="547" y="264" font-size="17" fill="#5a4fae" text-anchor="middle" font-weight="700">fan-in：等全部回來</text>
+<text x="450" y="430" font-size="18" fill="#b8431f" text-anchor="middle" font-weight="700">3 秒完成，等於最慢的那一個</text>
+</svg>

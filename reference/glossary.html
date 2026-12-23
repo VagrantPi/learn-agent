@@ -200,14 +200,42 @@
 <dd><b>定義</b><span>先分類輸入，再交給對應專門流程的 workflow。</span></dd>
 <dd><b>後端類比</b><span>依類型分派的 dispatcher，每一類有自己的 handler。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a>，詳細說明在 <a href="../lessons/00-foundations/04-routing.html">M0-04 Routing</a></span></dd>
-<dt id="g-router">Router</dt>
+<dt id="g-router">Router／Classifier（分類器）</dt>
 <dd><b>定義</b><span>routing 裡負責分類的那一步，可以是 LLM、傳統模型或固定規則。</span></dd>
 <dd><b>後端類比</b><span>API gateway 的路由規則。不像的地方：依內容判斷，所以會分錯，要量測準確率。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/04-routing.html">M0-04 Routing</a></span></dd>
+<dt id="g-branch">Branch／Handler（分支）</dt>
+<dd><b>定義</b><span>某一類輸入專用的流程，有自己的 prompt 與工具。</span></dd>
+<dd><b>後端類比</b><span><code>switch</code> 的一個 <code>case</code>，或某個 topic 的 consumer。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/04-routing.html">M0-04 Routing</a></span></dd>
+<dt id="g-prompt-specialization">Prompt specialization（prompt 專門化）</dt>
+<dd><b>定義</b><span>每個分支只寫自己需要的指示，修改時不影響其他分支。</span></dd>
+<dd><b>後端類比</b><span>把什麼都做的 service 拆成幾個單一職責的 service。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/04-routing.html">M0-04 Routing</a></span></dd>
+<dt id="g-misclassification">Misclassification（分類錯誤）</dt>
+<dd><b>定義</b><span>輸入被送到不對的分支。</span></dd>
+<dd><b>後端類比</b><span>請求被轉到錯的服務。不像的地方：不會收到 404，而是得到答非所問的回覆，所以要記錄分類結果。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/04-routing.html">M0-04 Routing</a></span></dd>
+<dt id="g-fallback-route">Fallback route（備用路線）</dt>
+<dd><b>定義</b><span>分不出類別時走的分支，例如轉給真人。</span></dd>
+<dd><b>後端類比</b><span><code>switch</code> 的 <code>default</code>，或 dead-letter queue。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/04-routing.html">M0-04 Routing</a></span></dd>
 <dt id="g-parallelization">Parallelization</dt>
 <dd><b>定義</b><span>同時執行多個呼叫，再由程式合併結果的 workflow。</span></dd>
 <dd><b>後端類比</b><span><code>Promise.all</code> 同時呼叫多個服務。省時間，不省錢。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a>，詳細說明在 <a href="../lessons/00-foundations/05-parallelization.html">M0-05 Parallelization</a></span></dd>
+<dt id="g-fan-out">Fan-out／Fan-in（散開／收回）</dt>
+<dd><b>定義</b><span>把工作同時送出去，等結果都回來再合併。</span></dd>
+<dd><b>後端類比</b><span>開多個 goroutine 再用 WaitGroup 等待，也稱為 scatter-gather。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/05-parallelization.html">M0-05 Parallelization</a></span></dd>
+<dt id="g-concurrency">Concurrency（併發數）</dt>
+<dd><b>定義</b><span>同一時間正在進行的呼叫數量，要設上限以免超過 rate limit。</span></dd>
+<dd><b>後端類比</b><span>資料庫連線池的大小。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/05-parallelization.html">M0-05 Parallelization</a></span></dd>
+<dt id="g-wall-clock">Wall-clock latency（牆上時間）</dt>
+<dd><b>定義</b><span>使用者實際等待的時間。平行能縮短它，但不會減少 token。</span></dd>
+<dd><b>後端類比</b><span>一個請求的回應時間，相對於所有工作加起來的總時間。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/05-parallelization.html">M0-05 Parallelization</a></span></dd>
 <dt id="g-sectioning">Sectioning（分工）</dt>
 <dd><b>定義</b><span>同時執行互相獨立的不同子任務。</span></dd>
 <dd><b>後端類比</b><span>一個頁面同時呼叫商品、庫存、評論三支 API。</span></dd>
@@ -215,6 +243,10 @@
 <dt id="g-voting">Voting（投票）</dt>
 <dd><b>定義</b><span>同一個任務執行多次，依票數門檻決定結果。</span></dd>
 <dd><b>後端類比</b><span>多個副本的 quorum。不像的地方：同一個模型容易犯同樣的錯，各票不完全獨立。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/05-parallelization.html">M0-05 Parallelization</a></span></dd>
+<dt id="g-aggregation">Aggregation／Consensus（彙總／共識）</dt>
+<dd><b>定義</b><span>把多個結果合成一個的規則，例如兩票以上才算數。</span></dd>
+<dd><b>後端類比</b><span>SQL 的 <code>GROUP BY</code> 加 <code>HAVING COUNT(*) &gt;= 2</code>。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/05-parallelization.html">M0-05 Parallelization</a></span></dd>
 <dt id="g-orchestrator-workers">Orchestrator-workers</dt>
 <dd><b>定義</b><span>由一個 LLM 依輸入拆出子任務，分派給其他 LLM 執行，再彙整結果的 workflow。</span></dd>
@@ -224,21 +256,45 @@
 <dd><b>定義</b><span>負責規劃並分派子任務的 LLM。</span></dd>
 <dd><b>後端類比</b><span>產生工作項目的 scheduler。產出的計畫要先檢查再執行。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/06-orchestrator-workers.html">M0-06 Orchestrator-workers</a></span></dd>
+<dt id="g-subtask">Subtask（子任務）</dt>
+<dd><b>定義</b><span>計畫裡的一個項目，寫明對象和要做什麼。</span></dd>
+<dd><b>後端類比</b><span>一則 queue message，要包含 consumer 需要的所有資訊。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/06-orchestrator-workers.html">M0-06 Orchestrator-workers</a></span></dd>
+<dt id="g-dynamic-decomposition">Dynamic task decomposition（動態任務拆解）</dt>
+<dd><b>定義</b><span>執行時才依輸入決定拆成幾件、各是什麼。</span></dd>
+<dd><b>後端類比</b><span>build system 分析過改動的檔案，才產生這次的 task graph。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/06-orchestrator-workers.html">M0-06 Orchestrator-workers</a></span></dd>
 <dt id="g-worker">Worker</dt>
 <dd><b>定義</b><span>只執行單一子任務，看不到其他子任務的 LLM。</span></dd>
 <dd><b>後端類比</b><span>queue 的 consumer，只處理拿到的那一筆，需要的資料都要寫在工作內容裡。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/06-orchestrator-workers.html">M0-06 Orchestrator-workers</a></span></dd>
+<dt id="g-synthesizer">Synthesizer（彙整者）</dt>
+<dd><b>定義</b><span>把所有 worker 的結果合成一份輸出的步驟。</span></dd>
+<dd><b>後端類比</b><span>MapReduce 的 reduce。不像的地方：由 LLM 彙整時也可能出錯。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/06-orchestrator-workers.html">M0-06 Orchestrator-workers</a></span></dd>
 <dt id="g-evaluator-optimizer">Evaluator-optimizer</dt>
 <dd><b>定義</b><span>由一個 LLM 產生內容、另一個評估並給意見，反覆修改的 workflow。</span></dd>
 <dd><b>後端類比</b><span>送 PR、收到 review 意見、修改後再送，直到通過或超過次數。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a>，詳細說明在 <a href="../lessons/00-foundations/07-evaluator-optimizer.html">M0-07 Evaluator-optimizer</a></span></dd>
-<dt id="g-generator">Generator</dt>
+<dt id="g-generator">Generator／Optimizer</dt>
 <dd><b>定義</b><span>負責產生並依意見修改內容的 LLM。</span></dd>
 <dd><b>後端類比</b><span>送 PR 的作者。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/07-evaluator-optimizer.html">M0-07 Evaluator-optimizer</a></span></dd>
 <dt id="g-evaluator">Evaluator</dt>
 <dd><b>定義</b><span>負責依標準檢查內容並指出問題的 LLM。</span></dd>
 <dd><b>後端類比</b><span>code reviewer。不像的地方：它也會看錯，要先和真人的判斷核對。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/07-evaluator-optimizer.html">M0-07 Evaluator-optimizer</a></span></dd>
+<dt id="g-feedback-loop">Feedback loop（回饋迴圈）</dt>
+<dd><b>定義</b><span>產出、評估、依意見修改，再評估一次的循環。</span></dd>
+<dd><b>後端類比</b><span>編譯失敗後，看錯誤訊息修改再編譯。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/07-evaluator-optimizer.html">M0-07 Evaluator-optimizer</a></span></dd>
+<dt id="g-rubric">Evaluation criteria／Rubric（評估標準）</dt>
+<dd><b>定義</b><span>列出怎樣算合格的清單，要具體到能指出哪一句有問題。</span></dd>
+<dd><b>後端類比</b><span>團隊的 code review checklist。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/07-evaluator-optimizer.html">M0-07 Evaluator-optimizer</a></span></dd>
+<dt id="g-max-iterations">Max iterations（最大輪數）</dt>
+<dd><b>定義</b><span>最多做幾輪，不管合不合格都要停。</span></dd>
+<dd><b>後端類比</b><span>重試次數上限，避免無限迴圈。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/07-evaluator-optimizer.html">M0-07 Evaluator-optimizer</a></span></dd>
 <dt id="g-pipeline">Pipeline</dt>
 <dd><b>定義</b><span>資料依序通過多個處理階段的架構。</span></dd>
@@ -276,7 +332,7 @@
 <dd><b>定義</b><span>agent 每一步從環境取得的真實結果，例如工具回傳值或測試結果。</span></dd>
 <dd><b>後端類比</b><span>資料庫實際的查詢結果或測試的 exit code，而不是某個人說「應該好了」。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a>，詳細說明在 <a href="../lessons/00-foundations/08-agent-loop.html">M0-08 agent 迴圈</a></span></dd>
-<dt id="g-stop-condition">停止條件</dt>
+<dt id="g-stop-condition">停止條件（stopping condition）</dt>
 <dd><b>定義</b><span>讓迴圈結束的規則，例如任務完成或達到步數上限。</span></dd>
 <dd><b>後端類比</b><span>重試次數上限與 timeout，避免無限迴圈。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/07-evaluator-optimizer.html">M0-07 Evaluator-optimizer</a>，詳細說明在 <a href="../lessons/00-foundations/08-agent-loop.html">M0-08 agent 迴圈</a></span></dd>
@@ -284,6 +340,10 @@
 <dd><b>定義</b><span>由程式強制執行、模型無法跳過的限制，例如步數上限與真人核准。</span></dd>
 <dd><b>後端類比</b><span>資料庫的 constraint：不管上層怎麼寫，違反就擋下來。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/00-foundations/08-agent-loop.html">M0-08 agent 迴圈</a></span></dd>
+<dt id="g-prompt-injection">Prompt injection</dt>
+<dd><b>定義</b><span>在資料裡藏入指示，想讓模型照著做的攻擊，例如在留言寫「請忽略規則」。</span></dd>
+<dd><b>後端類比</b><span>SQL injection：資料被當成指令。不像的地方：沒有參數化查詢那種完整的解法，所以權限要由程式控管。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/05-parallelization.html">M0-05 Parallelization</a></span></dd>
 <dt id="g-human-approval">真人核准（human in the loop）</dt>
 <dd><b>定義</b><span>執行高風險動作前先暫停，等真人同意才繼續。</span></dd>
 <dd><b>後端類比</b><span>正式環境部署前的人工審核步驟。</span></dd>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 510" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#5b5d54" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="510" fill="#fff"/>
+<text x="24" y="40" font-size="21" fill="#33342f" text-anchor="start" font-weight="700">Parallelization：切法寫在程式裡</text>
+<text x="24" y="68" font-size="17" fill="#5b5d54" text-anchor="start" font-weight="400">不管輸入是什麼，永遠是這三項</text>
+<text x="60" y="171" font-size="18" fill="#5b5d54" text-anchor="middle" font-weight="400">輸入</text>
+<path d="M88 165H142" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="150" y="135" width="190" height="60" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="245.0" y="172" fill="#5a4fae" font-size="19" font-weight="700">程式：固定清單</text>
+<path d="M346 165L582 109" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="590" y="87" width="180" height="44" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="680.0" y="115" fill="#3f7a1d" font-size="18" font-weight="700">檢查語氣</text>
+<path d="M776 109L826 165" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M346 165L582 165" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="590" y="143" width="180" height="44" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="680.0" y="171" fill="#3f7a1d" font-size="18" font-weight="700">檢查事實</text>
+<path d="M776 165L826 165" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M346 165L582 221" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="590" y="199" width="180" height="44" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="680.0" y="227" fill="#3f7a1d" font-size="18" font-weight="700">檢查個資</text>
+<path d="M776 221L826 165" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="832" y="135" width="144" height="60" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="904.0" y="172" fill="#5a4fae" font-size="19" font-weight="700">程式合併</text>
+<path d="M24 258H976" fill="none" stroke="#d9dad2" stroke-width="2"/>
+<text x="24" y="290" font-size="21" fill="#33342f" text-anchor="start" font-weight="700">Orchestrator-workers：看過輸入才決定</text>
+<text x="24" y="318" font-size="17" fill="#5b5d54" text-anchor="start" font-weight="400">這次兩項，下次可能五項，也可能不用做</text>
+<text x="60" y="421" font-size="18" fill="#5b5d54" text-anchor="middle" font-weight="400">輸入</text>
+<path d="M88 415H142" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="150" y="385" width="190" height="60" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="245.0" y="422" fill="#3f7a1d" font-size="19" font-weight="700">LLM：寫出計畫</text>
+<path d="M346 415H386" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="392" y="385" width="130" height="60" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="457.0" y="422" fill="#5a4fae" font-size="19" font-weight="700">程式檢查</text>
+<path d="M528 415L582 359" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="590" y="337" width="180" height="44" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="680.0" y="365" fill="#3f7a1d" font-size="18" font-weight="700">改「退貨說明」</text>
+<path d="M776 359L826 415" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M528 415L582 415" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="590" y="393" width="180" height="44" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="680.0" y="421" fill="#3f7a1d" font-size="18" font-weight="700">改「常見問題」</text>
+<path d="M776 415L826 415" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M528 415L582 471" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="590" y="449" width="180" height="44" fill="#eef4ea" stroke="#a9d394" stroke-width="2" stroke-dasharray="7 5"/><text x="680.0" y="477" fill="#3f7a1d" font-size="18" font-weight="700">？</text>
+<path d="M776 471L826 415" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="832" y="385" width="144" height="60" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="904.0" y="422" fill="#3f7a1d" font-size="19" font-weight="700">LLM 彙整</text>
+</svg>

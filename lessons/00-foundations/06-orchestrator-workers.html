@@ -1,80 +1,259 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M0-06：orchestrator-workers</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
-<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-orchestrator-workers">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-orchestrator-workers">原文（選讀）</a></nav>
 <main>
 <h1>要做哪些事，由模型看過才決定</h1>
-<p class="lead">上一課的分工寫死在程式裡。這課由 orchestrator 依輸入拆出任務，交給 workers，再合併結果。學完後，你能判斷何時需要動態分工，並檢查模型寫的計畫。</p>
-<figure><img src="../../assets/img/orchestrator-workers.png" width="2401" height="1000" alt="Orchestrator-workers：輸入進入 orchestrator，以虛線分派給三個 LLM 呼叫，再由 synthesizer 彙整後輸出">
-<figcaption>要開哪些 LLM Call，由 Orchestrator 決定。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-orchestrator-workers">Building effective agents</a></figcaption></figure>
-<blockquote><p>原文：它的形狀和 parallelization 相似，關鍵差別是<b>彈性</b>。子任務<b>不是事先定義</b>，而是由 orchestrator 依照輸入決定。</p></blockquote>
+<p class="lead">上一課的分工寫死在程式裡。但有些工作，不看內容就不知道要分成幾件。Orchestrator-workers 由一個 LLM 依輸入拆出任務，交給多個 worker 執行，再合併結果。學完後，你能判斷何時需要動態分工、檢查模型寫的計畫，並讓單一失敗不拖垮全部。</p>
+<p>先備知識：<a href="05-parallelization.html">M0-05</a> 的 sectioning 與 <code>mapLimit</code>，以及 <a href="03-prompt-chaining.html">M0-03</a> 的 gate。</p>
 
-<h2>同一個變更流程，任務數量每次不同</h2>
-<p>說明中心有很多文章。每次政策變更，要改的文章都不一樣。</p>
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Orchestrator（協調者）</dt><dd>看過輸入，決定要做哪些子任務的那一次 LLM 呼叫。像派工的 job dispatcher。不像的地方：一般的 dispatcher 照規則派工，它的清單是當場想出來的，可能會漏，也可能寫錯。</dd>
+<dt>Worker（工作者）</dt><dd>只負責一個子任務的 LLM 呼叫。像 queue 的 consumer，只看得到自己拿到的那一筆，不知道其他人在做什麼。</dd>
+<dt>Subtask（子任務）</dt><dd>計畫裡的一個項目，寫明對象和要做什麼。像一則 queue message，要包含 worker 需要的所有資訊。</dd>
+<dt>Dynamic task decomposition（動態任務拆解）</dt><dd>執行時才依輸入決定拆成幾件、各是什麼。像 build system 分析過哪些檔案有改動，才產生這次的 task graph。</dd>
+<dt>Synthesizer（彙整者）</dt><dd>把所有 worker 的結果合成一份輸出的步驟。像 MapReduce 的 reduce，只是這裡可以由 LLM 來做，所以能處理文字，也可能出錯。</dd>
+</dl>
+
+<h2>問題：寫程式的時候，還不知道有幾件事</h2>
+<p>你的電商有一個說明中心，裡面有很多文章。今天退貨期限從 7 天改成 14 天，哪些文章要改？</p>
+<ul>
+<li>「退貨說明」寫著 7 天，要改。</li>
+<li>「會員常見問題」寫著「一週內」，也要改，但搜尋「7 天」找不到它。</li>
+<li>「運費說明」沒有提到期限，不用改。</li>
+</ul>
+<p>下個月換成免運門檻調整，要改的又是另外幾篇。用上一課的 sectioning，你得在程式裡寫好清單，但這份清單每次都不同。要讀過內容才知道。</p>
+<p>讓一次呼叫讀完所有文章、全部改好呢？文章一多，輸出會很長，容易漏改，也容易順手動到不該動的地方。其中一篇改壞，還得全部重來。</p>
+
+<h2>做法：規劃、執行、彙整</h2>
+<figure><img src="../../assets/img/orchestrator-workers.png" width="2401" height="1000" alt="Orchestrator-workers：輸入進入 orchestrator，以虛線分派給三個 LLM 呼叫，再由 synthesizer 彙整後輸出">
+<figcaption>虛線表示要開哪些 LLM Call，由 Orchestrator 當場決定。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-orchestrator-workers">Building effective agents</a></figcaption></figure>
+<h3>1. Orchestrator 寫出計畫</h3>
+<p>你的程式把變更內容和所有文章送給模型，並用 <a href="../../reference/glossary.html#g-structured-outputs">structured outputs</a> 要求它回傳任務清單。注意，它<b>只規劃，不動手改</b>。回覆的文字是：</p>
+<pre data-lang="json">{
+  "tasks": [
+    { "article": "退貨說明", "instruction": "把 7 天改成 14 天" },
+    { "article": "會員常見問題", "instruction": "把一週改成 14 天" }
+  ]
+}</pre>
+<p>這份 JSON 只是一段文字。沒有任何 worker 因此啟動，要等你的程式讀出來，才會開始執行。</p>
+<h3>2. 程式檢查計畫，再派給 worker</h3>
+<p>確認文章都存在、沒有重複、數量合理之後，程式替每個任務各呼叫一次模型。第一個 worker 收到的訊息是：</p>
+<pre data-lang="text">指示：把 7 天改成 14 天
+
+文章：
+到貨 7 天內可申請退貨，商品需保持完整。</pre>
+<p>它看不到其他文章，也不知道有別的 worker。它需要知道的事，都必須寫在 <code>instruction</code> 裡。如果 orchestrator 只寫「更新期限」，worker 就不知道要改成幾天。</p>
+<h3>3. 彙整成一份結果</h3>
+<p>最後再呼叫一次模型，讀過所有草稿，寫一段摘要給審核的人，並指出各篇說法是否一致。例如一篇寫「14 天」，另一篇寫「兩週」，各自都對，放在一起卻不統一。只有這一步看得到全部。</p>
+<p>切換看看，同一份程式遇到三種變更：</p>
 <div class="trace" id="trace"></div>
 
-<h2>三個階段：規劃、執行、彙整</h2>
-<p>完整程式在 <code>code/00-foundations/06-orchestrator-workers/main.ts</code>。</p>
-<pre data-lang="ts">const tasks = await plan(llm, change, articles);            // 模型決定有哪些任務
-if (tasks.length === 0) return { drafts: {}, summary: "沒有需要修改的文章。" };
+<h2>和 M0-05 差在哪裡？</h2>
+<p>兩者都會同時開好幾個呼叫，形狀幾乎一樣。關鍵不在有沒有平行，而在<b>誰決定要切成哪幾塊</b>：</p>
+<figure><img src="../../assets/img/fixed-vs-dynamic.svg" width="1000" height="510" alt="上半：parallelization 由程式的固定清單產生三項檢查，再由程式合併。下半：orchestrator-workers 由 LLM 看過輸入寫出計畫，經過程式檢查後，產生數量不固定的任務，再由 LLM 彙整">
+<figcaption>下半多了兩個 LLM 呼叫（計畫與彙整），以及一道檢查計畫的程式。</figcaption></figure>
+<blockquote><p>原文：它的形狀和 parallelization 相似，關鍵差別是<b>彈性</b>。子任務<b>不是事先定義</b>，而是由 orchestrator 依照輸入決定。</p></blockquote>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="parallelization 與 orchestrator-workers 比較表"><table style="min-width:580px"><thead><tr><th style="width:130px"></th><th>Parallelization</th><th>Orchestrator-workers</th></tr></thead><tbody>
+<tr><td><b>誰決定子任務</b></td><td>你，寫程式的時候</td><td>模型，每次執行的時候</td></tr>
+<tr><td><b>數量</b></td><td>固定，或依明確的規則</td><td>每次不同，可能是 0</td></tr>
+<tr><td><b>呼叫次數</b></td><td>N 次</td><td>N + 2 次，多了規劃與彙整</td></tr>
+<tr><td><b>特有的風險</b></td><td>限流、部分失敗</td><td>再加上計畫寫錯、漏掉、太多</td></tr>
+</tbody></table></div>
+<p><b>容易誤判的情況</b>：一份報告有幾章，就開幾個呼叫各自摘要。數量每次不同，但規則是「每章一個」，一個 <code>for</code> 迴圈就寫得出來，所以仍是 parallelization。</p>
 
-const texts = await mapLimit(tasks, 3, (task) =&gt;            // 第 5 課的 mapLimit
-  rewrite(llm, task, articles[task.article]));
-const drafts = Object.fromEntries(tasks.map((t, i) =&gt; [t.article, texts[i]]));
+<h2>兩個適合的例子</h2>
+<h3>跨檔案的程式修改</h3>
+<p>需求是「使用者可以更改 email」。Orchestrator 讀過需求和相關程式，列出：加一個 migration、改 service、加 API、補測試。換成「修正首頁錯字」，它可能只列一項。原文舉的正是這種例子：要改幾個檔案、每個檔案怎麼改，都取決於任務。</p>
+<p>要小心的是，這些任務常常彼此相關。API 的 worker 要知道 service 的函式叫什麼名字。所以計畫裡要先寫清楚共同的約定，或把有相依的部分排成先後。</p>
+<h3>多來源的資料蒐集</h3>
+<p>問題是「競品的退貨政策和我們差在哪裡？」Orchestrator 決定要查哪幾家、各查什麼，worker 各自整理一家，最後彙整成一張比較。換一個問題，要查的來源就完全不同。</p>
+<p>這類工作的子任務天生獨立，很適合這個 pattern。前提是彙整的步驟要能處理互相矛盾的資料，而不是照單全收。</p>
 
-const summary = await ask(llm, "……說明改了哪些文章……",      // 彙整給審核者
-  JSON.stringify({ change, drafts }));</pre>
-<h3>計畫是模型寫的，執行前先檢查</h3>
-<pre data-lang="ts">if (unknown.length) throw new Error(`計畫提到不存在的文章：${unknown.join("、")}`);
-if (有重複) throw new Error("同一篇文章被分派兩次");
-if (tasks.length &gt; MAX_TASKS) throw new Error(`任務過多：${tasks.length}`);</pre>
-<div class="note"><p><b>補充：彈性帶來的三個新風險</b></p>
-<ul><li><b>成本不固定。</b>N 個任務要呼叫 N + 2 次。沒有任務上限，一次變更就可能花掉預期的十倍。</li>
-<li><b>計畫會漏。</b>模型可能改了寫「7 天」的文章，卻漏掉寫「一週」的。能用程式檢查的，就再檢查一次。</li>
-<li><b>Worker 看不到彼此。</b>一篇寫「14 天」，另一篇寫「兩週」，各自都對，放在一起卻不一致。彙整階段要負責發現這種問題。</li></ul></div>
+<h2>彈性的代價</h2>
+<ul>
+<li><b>成本不固定。</b>N 個任務要呼叫 N + 2 次。2 個任務是 4 次，10 個任務是 12 次。沒有上限的話，模型某天拆出 80 個任務，你要到帳單來了才知道。所以程式要設任務上限，而不是只在 prompt 裡寫「不要太多」。</li>
+<li><b>延遲至少三段。</b>規劃、執行、彙整要依序進行。就算 worker 全部平行，也要等三次。</li>
+<li><b>計畫會漏。</b>漏掉的任務不會有錯誤訊息，你只會看到一份看起來很完整的結果。能用程式再檢查一次的，就再檢查一次。</li>
+<li><b>Worker 看不到彼此。</b>格式和用詞可能不一致，要靠指示寫清楚，或在彙整時發現。</li>
+</ul>
+<h3>什麼時候不要用？</h3>
+<ul>
+<li><b>每次的拆法都一樣。</b>看十次執行的計畫，如果幾乎相同，就把清單寫進程式，改用 parallelization。可以省下規劃那一次呼叫，也不再有漏掉的風險。</li>
+<li><b>子任務要照順序，而且順序固定。</b>用 prompt chaining。</li>
+<li><b>一次呼叫就做得完。</b>只有三篇短文，直接請模型改好，可能更快也更一致。</li>
+<li><b>下一步要看上一步的結果才知道。</b>Orchestrator 只在開頭規劃一次。如果需要邊做邊改計畫，那是 agent，M0-08 會談。</li>
+</ul>
+<div class="note"><p><b>補充：之後還會遇到很像的東西</b></p><p>Module 1 會介紹 sub-agent，也是一個主要的模型把工作交出去。兩者的重點不同：這課關心的是<b>任務怎麼拆、怎麼派</b>；那裡關心的是<b>把冗長的搜尋過程隔離在外面</b>，不讓它塞滿主要對話。現在只要知道名字相近、目的不同就好。</p></div>
 
-<h2>固定分工，還是動態分工？</h2>
-<p>判斷方法：寫程式的當下，你能不能列出所有子任務，或寫出拆分的規則？可以，就不需要 orchestrator。</p>
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/00-foundations/06-orchestrator-workers/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>更新說明文章的完整流程。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>4 項測試：任務數量、worker 看得到什麼、提早結束、擋下不合理的計畫</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：找出漏掉的文章、處理部分失敗</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 5 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
+</tbody></table>
+<h3>假模型模擬了什麼？</h3>
+<p>劇本的順序就是呼叫的順序：先是計畫，接著每個 worker，最後是彙整。</p>
+<pre data-lang="ts">const llm = fakeLlm(
+  '{"tasks":[…兩個任務…]}', // 第 1 次：計畫
+  "14 天內可退",             // 第 2 次：worker 1
+  "兩週內可退",              // 第 3 次：worker 2
+  "改了兩篇。",              // 第 4 次：彙整
+);</pre>
+<p><b>計畫寫幾個任務，程式就會呼叫幾次 worker。</b>劇本的句數對不上，測試就會失敗。這正好用來確認數量真的由計畫決定。</p>
+<p>它沒有模擬的部分：</p>
+<ul>
+<li><b>計畫的品質。</b>真的模型可能漏掉「一週內」那篇，也可能把不相關的文章列進來。劇本裡的計畫是你寫的。</li>
+<li><b>Worker 不聽話。</b>可能順手改了其他句子，或在全文前面加一句「以下是修改後的版本」。</li>
+<li><b>逾時與 429。</b>任務越多越容易遇到，練習的 <code>runWorkers</code> 就是要處理它。</li>
+</ul>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">為了方便閱讀，以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：規劃，並檢查計畫。</b><code>plan()</code> 前半用 <code>askJson</code> 取得計畫，schema 規定每個任務都有 <code>article</code> 和 <code>instruction</code>。後半才是重點：</p>
+<pre data-lang="ts">const unknown = tasks
+  .filter((t) =&gt; !Object.hasOwn(articles, t.article)).map((t) =&gt; t.article);
+if (unknown.length) throw new Error(`計畫提到不存在的文章：${unknown.join("、")}`);  // 1
+if (new Set(tasks.map((t) =&gt; t.article)).size !== tasks.length)
+  throw new Error("同一篇文章被分派兩次");                                       // 2
+if (tasks.length &gt; MAX_TASKS) throw new Error(`任務過多：${tasks.length}`);      // 3
+return tasks;</pre>
+<ol>
+<li><b>文章要存在。</b>schema 只能保證 <code>article</code> 是字串，不能保證真的有這篇。模型可能把「退貨說明」寫成「退貨政策」。</li>
+<li><b>不能重複。</b>兩個 worker 改同一篇，後完成的會蓋掉先完成的。<code>Set</code> 會去掉重複，所以數量不同就代表有重複。</li>
+<li><b>不能太多。</b><code>MAX_TASKS</code> 是 10。這道檢查在任何 worker 開始之前，所以超過時只花了一次呼叫的錢。</li>
+</ol>
+<p>這三行就是 M0-03 的 gate。沒通過就直接丟出錯誤，由呼叫的一方決定要重試還是找真人。</p>
+
+<p><b>第二段：worker。</b></p>
+<pre data-lang="ts">export function rewrite(llm: Llm, task: Task, original: string): Promise&lt;string&gt; {
+  return ask(
+    llm,
+    "依指示修改文章，其他內容保持原樣。只輸出修改後的全文。",
+    `指示：${task.instruction}\n\n文章：\n${original}`,
+  );
+}</pre>
+<p>參數只有自己的任務和自己的那一篇。<b>看不到其他文章是刻意的</b>：內容少、便宜，也不會改錯對象。測試「worker 只拿到自己的文章」檢查的就是這件事。</p>
+
+<p><b>第三段：整條流程。</b></p>
+<pre data-lang="ts">const tasks = await plan(llm, change, articles);
+if (tasks.length === 0) return { drafts: {}, summary: "沒有需要修改的文章。" };  // 1
+
+const texts = await mapLimit(tasks, 3, (task) =&gt;
+  rewrite(llm, task, articles[task.article]!));                             // 2
+const drafts: Articles = Object.fromEntries(
+  tasks.map((task, i) =&gt; [task.article, texts[i]!]));                       // 3
+
+const summary = await ask(llm, "用三句話以內，向審核者說明…",
+  JSON.stringify({ change, drafts }));                                      // 4
+return { drafts, summary };</pre>
+<ol>
+<li>沒有任務就提早結束，不必花錢彙整空的結果。</li>
+<li>用上一課的 <code>mapLimit</code>，最多同時 3 個。</li>
+<li>把任務和結果配對成「文章名稱 → 新內容」。這裡依賴 <code>mapLimit</code> 保證結果順序和輸入相同，否則會把 A 的內容配給 B。</li>
+<li>彙整者拿到變更內容和所有草稿。</li>
+</ol>
+<p>回傳的是<b>草稿</b>，程式沒有直接覆蓋文章。最後由人審核再發布，計畫漏掉或 worker 改錯時，還有機會發現。</p>
+<p>三個階段的順序都寫在程式裡。模型決定的只有中間有哪些任務。</p>
+
+<h2>確認你真的懂了</h2>
+<p>判斷的方法：寫程式的當下，你能不能列出所有子任務，或寫出拆分的規則？可以，就不需要 orchestrator。</p>
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：補上 main.ts 的兩個弱點</h2>
-<ol><li>打開 <code>code/00-foundations/06-orchestrator-workers/exercise.ts</code>。<code>missedArticles</code> 找出計畫漏掉的文章，<code>runWorkers</code> 讓單一失敗不拖垮全部。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 00-foundations/06-orchestrator-workers/exercise.test.ts</pre></li></ol>
-<p>可以直接使用第 5 課的 <code>mapLimit</code>。</p>
+<p><code>main.ts</code> 有兩個問題。計畫漏掉文章時沒有人知道；一個 worker 失敗，<code>mapLimit</code> 就會丟出錯誤，其他改好的也拿不到。打開 <code>exercise.ts</code>，完成兩個函式。</p>
+<h3>第一個：missedArticles(articles, tasks, pattern)</h3>
+<p>用程式再檢查一次計畫。找出「內容符合 <code>pattern</code>，卻沒有任務」的文章，依原本的順序回傳名稱：</p>
+<pre data-lang="ts">const articles = {
+  退貨: "7 天內可退", 運費: "滿千免運", 問答: "一週內可退", 首頁: "7 天鑑賞期",
+};
+missedArticles(articles, [退貨的任務], /7 天|一週/);  // → ["問答", "首頁"]</pre>
+<p>要用到 <code>Object.entries</code> 取得名稱和內容，再用兩個條件篩選。這裡有一個 JavaScript 的陷阱：</p>
+<pre data-lang="ts">const p = /7 天/g;
+p.test("7 天");  // true
+p.test("7 天");  // false！</pre>
+<p>帶有 <code>g</code> 的正規表達式會<b>記住上次找到哪裡</b>，下一次 <code>test</code> 從那個位置繼續，就算換了另一個字串也一樣。測試 2 專門檢查這件事。字串有另一個方法可以找出符合的位置，而且不受 <code>g</code> 影響，或者你也可以在每次使用前重設。</p>
+<h3>第二個：runWorkers(tasks, worker, maxAttempts)</h3>
+<p>執行所有任務，把成功和失敗分開回報。假設甲、丙成功，乙一直逾時：</p>
+<pre data-lang="ts">{
+  done:   [{ task: 甲, result: "甲完成" }, { task: 丙, result: "丙完成" }],
+  failed: [{ task: 乙, error: "逾時" }],
+}</pre>
+<p>拆成三層來想：</p>
+<ol>
+<li><b>最外層</b>：用 <code>mapLimit</code> 跑所有任務。可以從 <code>../05-parallelization/solution.ts</code> 匯入，也可以用你自己寫的。</li>
+<li><b>中間</b>：每個任務有自己的重試迴圈，成功就立刻離開，失敗就記下錯誤再試。</li>
+<li><b>最內層</b>：<code>try/catch</code> 只包住一次 <code>worker(task)</code>。</li>
+</ol>
+<p>關鍵是<b>交給 <code>mapLimit</code> 的函式不能丟出錯誤</b>。試完仍失敗時，要回傳一個「這個失敗了」的結果，而不是讓錯誤往外跑。最後再把結果分成兩個清單，順序自然會和原本一樣。</p>
+<p><code>catch</code> 到的東西型別是 <code>unknown</code>，因為 JavaScript 可以丟出任何值。先用 <code>instanceof Error</code> 確認，再取 <code>message</code>。</p>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>找出漏掉的文章，沒有漏掉時回傳空陣列</td></tr>
+<tr><td>2</td><td><code>pattern</code> 帶 <code>g</code> 時結果仍正確</td></tr>
+<tr><td>3</td><td>一個失敗，其他照常完成，錯誤是原本的訊息</td></tr>
+<tr><td>4</td><td>第一次失敗、第二次成功，算完成，而且不出現在 <code>failed</code></td></tr>
+<tr><td>5</td><td>剛好試 <code>maxAttempts</code> 次，回報的是最後一次的錯誤</td></tr>
+</tbody></table><h3>執行</h3>
+<p>在 <code>code/</code> 執行。還沒安裝過，先執行 <code>npm install</code>：</p>
+<pre data-lang="sh">node --test 00-foundations/06-orchestrator-workers/exercise.test.ts</pre>
+<p>還沒動手時，5 項都顯示 <code>Error: TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 2 只得到 <code>[ '甲', '丙' ]</code>：遇到 <code>g</code> 的陷阱，每隔一篇就漏掉。</li>
+<li>測試 3 得到 <code>Error: 逾時</code> 而不是 <code>逾時</code>：用了 <code>String(e)</code>，要取 <code>message</code>。</li>
+<li>測試 5 顯示 <code>4 !== 3</code>：把 <code>maxAttempts</code> 當成重試次數了。它和 M0-03 一樣是總次數。</li>
+</ul>
 
 <h2>回想前幾課</h2>
-<p>1. 任務由模型決定，為什麼原文仍把它歸在 workflow？<br>2. <code>plan()</code> 裡的檢查，相當於第 3 課的什麼？</p>
-<details><summary>看答案</summary><ol><li>規劃、執行、彙整這三個階段和順序都寫死在程式裡，模型只決定中間有哪些任務。它做完一次計畫就結束，不會看了結果再決定下一步。這是 workflow 裡最接近 agent 的一種。</li><li>Gate。同樣是用程式擋住不合格的輸出，不讓錯誤流到下一步。</li></ol></details>
+<p>1. 任務由模型決定，為什麼原文仍把它歸在 workflow？<br>2. <code>plan()</code> 裡的檢查，相當於 M0-03 的什麼？<br>3. 為什麼 worker 一次最多同時 3 個，而不是全部？</p>
+<details><summary>看答案</summary><ol><li>規劃、執行、彙整這三個階段和順序都寫死在程式裡，模型只決定中間有哪些任務。它做完一次計畫就結束，不會看了結果再決定下一步。這是 workflow 裡最接近 agent 的一種。</li><li>Gate。同樣是用程式擋住不合格的輸出，不讓錯誤流到下一步。</li><li>避免瞬間送出太多請求而收到 429。任務數量由模型決定，所以更需要由程式控制併發。</li></ol></details>
 
 <h2>接下來</h2>
-<p><b>說說看：你會把哪些檢查交給程式，哪些留給審核的人？</b>用「更新 200 篇說明文章」當例子，寫 3 點貼給我。</p>
-<p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#workflow-orchestrator-workers">Workflow: Orchestrator-workers</a> 一節。</p>
+<p>到目前為止，每一次產出都只檢查能不能寫成規則的部分。「這封信夠不夠誠懇」這種標準，程式檢查不了。<a href="07-evaluator-optimizer.html">M0-07</a> 會用另一次模型呼叫來評估，再把意見交回去修改。</p>
+<p><b>說說看：你會把哪些檢查交給程式，哪些留給審核的人？</b>用「更新 200 篇說明文章」當例子，寫 3 點貼給我。提示：200 篇全部放進一次規劃，會遇到什麼問題？</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/building-effective-agents#workflow-orchestrator-workers">Building effective agents</a>〉的 orchestrator-workers 一節。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
 trace(document.getElementById("trace"), {
   "退貨期改 14 天": { steps: [
     ["code", "把變更內容和所有文章交給 orchestrator"],
-    ["model", "決定要改兩篇：退貨說明、會員常見問題"],
-    ["code", "檢查計畫：文章都存在、沒有重複、沒有超過上限"],
-    ["code", "同時執行兩個 worker，各改一篇"],
+    ["model", "列出 2 個任務：退貨說明、會員常見問題"],
+    ["code", "檢查計畫：文章都存在、沒有重複、沒有超過 10 個"],
+    ["code", "同時執行 2 個 worker，各改一篇"],
     ["code", "請模型彙整，交給真人審核"]],
     sum: "共呼叫 4 次模型。有哪些任務，執行前不知道。" },
-  "免運門檻改 800 元": { steps: [
+  "全面改名": { steps: [
     ["code", "把變更內容和所有文章交給 orchestrator"],
-    ["model", "決定只改一篇：運費說明"],
+    ["model", "列出 6 個任務，每篇要改的句子都不同"],
     ["code", "檢查計畫，通過"],
-    ["code", "執行一個 worker"],
-    ["code", "請模型彙整，交給真人審核"]],
-    sum: "同一份程式，這次只呼叫 3 次。" }
+    ["code", "執行 6 個 worker，最多同時 3 個"],
+    ["code", "請模型彙整，指出其中兩篇的新名稱寫法不一致"]],
+    sum: "同一份程式，這次呼叫 8 次。輸入越複雜，成本越高，所以要有上限。" },
+  "換 logo": { steps: [
+    ["code", "把變更內容和所有文章交給 orchestrator"],
+    ["model", "回傳空的任務清單，沒有文章需要修改"],
+    ["code", "沒有任務，直接結束"]],
+    sum: "呼叫 1 次。沒有事要做，就不產生 worker，也不彙整。" },
+  "計畫寫錯": { steps: [
+    ["code", "把變更內容和所有文章交給 orchestrator"],
+    ["model", "列出「退貨政策」，但實際的名稱是「退貨說明」"],
+    ["code", "檢查計畫：文章不存在，丟出錯誤，不執行任何 worker"]],
+    sum: "呼叫 1 次就停下。在派工之前檢查，錯誤的代價最低。" }
 });
 quiz(document.getElementById("quiz"), ["固定分工", "動態分工"], [
-  { q: "依照功能需求修改程式碼，要動的檔案每次都不同。", a: 1, why: "原文舉的正是這個例子：檔案數量和修改內容都取決於任務。" },
-  { q: "每則評論都要檢查語氣、事實和個資。", a: 0, why: "三項檢查永遠一樣，用第 5 課的 sectioning 就夠。" },
-  { q: "回答開放式的研究問題，要查哪些來源得看題目。", a: 1, why: "子任務由問題決定，也是原文的例子。" },
+  { q: "依照功能需求修改程式碼，要動的檔案每次都不同。", a: 1, why: "檔案數量和修改內容都取決於需求，寫程式時列不出來。這是原文舉的例子。" },
+  { q: "每則評論都要檢查語氣、事實和個資。", a: 0, why: "三項檢查永遠一樣，用 M0-05 的 sectioning 就夠，還省下規劃的呼叫。" },
   { q: "公司改名，要找出哪些網頁需要改寫，以及各自怎麼改。", a: 1, why: "要看過內容才知道改哪裡、怎麼改。如果只是把舊名換成新名，用搜尋取代就好，連模型都不需要。" },
   { q: "一份報告有幾章，就開幾個呼叫各自摘要。", a: 0, why: "數量雖然會變，但拆分規則是固定的，一個 for 迴圈就能做到。" },
-  { q: "每篇公告都要翻成英文、日文和韓文。", a: 0, why: "語言清單事先就知道，不需要模型來規劃。" }
+  { q: "上線一個月後，你發現 orchestrator 每次都拆出同樣的四個任務。該怎麼做？", options: ["維持現狀，保留未來的彈性", "把四個任務寫進程式裡", "換更強的模型來做規劃"], a: 1, why: "沒有用到的彈性仍然要付錢：多一次規劃的呼叫，還可能哪天漏掉一個。寫死之後更便宜也更穩定。" },
+  { q: "讀程式：計畫有 11 個任務，超過 MAX_TASKS。這時已經呼叫模型幾次？", options: ["1 次，只有規劃", "11 次，每個任務一次", "13 次，全部跑完才檢查"], a: 0, why: "檢查在 plan() 的最後，任何 worker 開始之前。所以超過上限時，只浪費了一次呼叫。" },
+  { q: "worker 把期限改錯了，因為指示只寫「更新期限」。最該改哪裡？", options: ["讓每個 worker 都看到全部文章", "要求 orchestrator 寫清楚改成什麼"], a: 1, why: "worker 只看得到自己的指示，缺的資訊要由計畫提供。給它全部文章只會更貴，而且文章裡也沒有新的期限。" }
 ]);
 </script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

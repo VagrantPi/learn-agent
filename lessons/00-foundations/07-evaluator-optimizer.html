@@ -1,79 +1,265 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M0-07：evaluator-optimizer</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
-<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-evaluator-optimizer">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-evaluator-optimizer">原文（選讀）</a></nav>
 <main>
 <h1>一個寫，一個挑毛病，改到合格為止</h1>
-<p class="lead">有些標準程式檢查不了，例如回信有沒有誠意。這課用另一次 LLM 呼叫來評估，再把意見交回去修改。學完後，你能設計評估標準、決定何時停止，並檢查 evaluator 可不可信。</p>
+<p class="lead">有些標準程式檢查不了，例如回信有沒有誠意。這課用另一次 LLM 呼叫來評估，再把意見交回去修改。學完後，你能寫出具體的評估標準、決定迴圈何時停止，並檢查負責評估的模型可不可信。</p>
+<p>先備知識：<a href="03-prompt-chaining.html">M0-03</a> 的 gate 與重試，以及 <a href="04-routing.html">M0-04</a> 的 <code>askJson</code> 與準確率。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Generator／Optimizer（產生者）</dt><dd>負責寫初稿，並依意見修改的 LLM 呼叫。像送出 PR 的作者。原文的 pattern 名稱叫它 optimizer，圖和程式裡叫 generator，指的是同一個角色。</dd>
+<dt>Evaluator（評估者）</dt><dd>負責依標準檢查並說出問題的 LLM 呼叫，不動手改。像 code reviewer。不像的地方：它不了解你們的業務，也會看錯，所以要先驗證它可不可信。</dd>
+<dt>Feedback loop（回饋迴圈）</dt><dd>產出、評估、依意見修改，再評估一次。像編譯失敗後，看錯誤訊息修改再編譯。</dd>
+<dt>Evaluation criteria／Rubric（評估標準）</dt><dd>列出「怎樣算合格」的清單。像團隊的 code review checklist。</dd>
+<dt>Stopping condition（停止條件）</dt><dd>讓迴圈結束的規則，例如已經合格，或次數用完。像 <code>while</code> 迴圈的離開條件。</dd>
+<dt>Max iterations（最大輪數）</dt><dd>最多做幾輪，不管合不合格都要停。像重試次數上限，避免無限迴圈。程式裡叫 <code>maxRounds</code>。</dd>
+</dl>
+
+<h2>問題：規則寫不出來，但好壞看得出來</h2>
+<p>客人抱怨訂單晚了 6 天。模型寫的回信是：「您的訂單因颱風延遲。」</p>
+<p>沒有錯字、沒有禁用詞，長度也沒問題，M0-03 的 gate 全部通過。但客服主管一看就會退回：沒有道歉，也沒說什麼時候會到。</p>
+<p>「有沒有先承認客人的不便」寫不成正規表達式。可以寫「很抱歉」，也可以寫「讓您久等了」，還有幾十種說法。但找個人來讀，馬上就能判斷。這種<b>看得出來、卻寫不成規則</b>的標準，可以交給另一次模型呼叫。</p>
+<p>為什麼不叫模型自己寫好一點？可以，而且應該先試：把標準直接寫進 prompt。這課要處理的是試過之後，仍然常常漏掉的情況。寫的時候要同時顧慮內容、長度和語氣，檢查時只需要專心對照標準，所以分成兩步比較容易抓到問題。你自己寫文件也是這樣，隔一天再讀才看得到毛病。</p>
+
+<h2>做法：兩個角色輪流</h2>
 <figure><img src="../../assets/img/evaluator-optimizer.png" width="2401" height="1000" alt="Evaluator-optimizer：generator 把成果交給 evaluator，通過就輸出，不通過就附上意見退回">
 <figcaption>退回時要附上意見（Rejected + Feedback）。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-evaluator-optimizer">Building effective agents</a></figcaption></figure>
-<blockquote><p>原文：評估標準<b>清楚</b>，而且反覆修改能帶來<b>可衡量的改善</b>時，特別有效。兩個適合的跡象：<br>1. 人說出意見後，LLM 的成果確實會變好。<br>2. LLM 自己也能給出這種意見。</p></blockquote>
+<h3>第 1 輪：寫，然後評</h3>
+<p>Generator 收到任務，寫出初稿。你的程式再把任務和初稿一起交給 evaluator：</p>
+<pre data-lang="text">&lt;task&gt;
+客人抱怨訂單 1042 晚了 6 天
+&lt;/task&gt;
+&lt;draft&gt;
+您的訂單因颱風延遲。
+&lt;/draft&gt;</pre>
+<p>它的 <code>system</code> 寫著四條標準，並用 <a href="../../reference/glossary.html#g-structured-outputs">structured outputs</a> 規定回覆的格式。回覆是一份問題清單：</p>
+<pre data-lang="json">{
+  "problems": [
+    "違反第 1 條：開頭沒有承認不便，請先道歉",
+    "違反第 2 條：沒有寫新到貨日，請補上 2026-12-25"
+  ]
+}</pre>
+<p>和 M0-03 的 gate 一樣，空陣列代表通過。清單裡的每一項都說了<b>違反哪一條、哪裡有問題、該怎麼改</b>。只回「不夠誠懇」，generator 會不知道要改什麼。</p>
+<h3>第 2 輪：帶著意見重寫</h3>
+<p>模型不記得自己寫過什麼，所以程式要把上一版和意見都送回去。Generator 這次收到：</p>
+<pre data-lang="text">客人抱怨訂單 1042 晚了 6 天
 
-<h2>看兩輪修改怎麼收斂，或不收斂</h2>
+上一版：
+您的訂單因颱風延遲。
+
+請修正以下問題，其他部分保持原樣：
+- 違反第 1 條：開頭沒有承認不便，請先道歉
+- 違反第 2 條：沒有寫新到貨日，請補上 2026-12-25</pre>
+<p>「其他部分保持原樣」很重要。沒有這一句，它可能整封重寫，修好兩個問題，又弄壞原本沒問題的地方。</p>
+<p>新的一版再交給 evaluator，直到清單是空的，或到達上限：</p>
 <div class="trace" id="trace"></div>
 
-<h2>迴圈的重點在停止條件</h2>
-<p>完整程式在 <code>code/00-foundations/07-evaluator-optimizer/main.ts</code>。</p>
-<pre data-lang="ts">for (let round = 1; round &lt;= maxRounds; round++) {
-  const draft = await generate(llm, task, current);              // 附上一版和意見
-  current = { draft, problems: await evaluate(llm, task, draft) };
-  if (!best || current.problems.length &lt; best.problems.length) best = current;
-  if (current.problems.length === 0) return { ...current, passed: true, rounds: round };
-}
-return { ...best, passed: false, rounds: maxRounds };            // 沒通過，交給真人</pre>
-<p>回傳的是問題最少的一版，因為改到最後一版，不一定比前一版好。</p>
-<h3>評估標準要具體到能指出哪一句有問題</h3>
-<pre data-lang="text">1. 先承認客人的不便，再談處理方式
-2. 說清楚下一步是什麼、何時完成
-3. 不承諾事實中沒有提到的補償
-4. 不把責任推給客人或物流</pre>
-<p>「語氣要好」只會得到「語氣可以更好」這種意見，generator 不知道要改什麼。</p>
-<div class="note"><p><b>補充：evaluator 也是模型，也會判斷錯</b></p>
-<ul><li><b>先和真人對答案。</b>找 30 到 50 封由客服主管判斷過的信，看 evaluator 是否一致。這個數量是起步的經驗值，不是硬性規定。</li>
-<li><b>分開看兩種錯誤。</b>放行壞信會傷害客人；擋下好信只是浪費錢。兩者的代價不同。</li>
-<li><b>能用程式檢查的，先用程式。</b>字數、禁用詞先過 gate，再花錢請模型評估語氣。</li>
-<li><b>成本會放大。</b>每輪兩次呼叫，三輪就是六次。即時聊天通常等不了。</li></ul></div>
+<h2>一定要有停止條件</h2>
+<p>把它想成 code review。如果 reviewer 每次都能挑出新毛病，而且沒有人喊停，這個 PR 永遠不會合併。模型之間也會這樣，常見的有兩種：</p>
+<ul>
+<li><b>來回震盪。</b>第 1 輪說太冷淡，改了之後第 2 輪說太囉唆，縮短之後又變冷淡。</li>
+<li><b>越改越歪。</b>每一輪都修一點，累積起來離原本的事實越來越遠。</li>
+</ul>
+<figure><img src="../../assets/img/evaluator-stop.svg" width="1000" height="410" alt="Generator 寫出草稿，evaluator 回傳問題清單，由程式判斷是否該停：沒有問題就通過；輪數用完就停止，輸出問題最少的一版並交給真人；沒有進步就提早停；否則附上草稿和意見再改一輪">
+<figcaption>停不停由程式決定，不是由兩個模型商量。</figcaption></figure>
+<p>三種停止條件：</p>
+<ol>
+<li><b>通過</b>：問題清單是空的。</li>
+<li><b>達到最大輪數</b>：不管結果如何都停。這一條絕對不能省，否則會一直付錢。</li>
+<li><b>沒有進步</b>：連續幾輪都沒有更好，再做也是浪費。這是練習的內容。</li>
+</ol>
+<h3>沒通過時，要輸出哪一版？</h3>
+<p>直覺是最後一版，但<b>最後一版不一定最好</b>。假設三輪的問題數是 2、1、3，該拿的是第 2 輪那一版。所以程式要一路記住問題最少的版本。</p>
+<p>另外要<b>標示未通過</b>，並附上剩下的問題，讓真人接手。直接送出去，就等於這些評估都白做了。</p>
 
-<h2>值不值得用這個 pattern？</h2>
+<h2>標準要具體到能指出哪一句有問題</h2>
+<table><thead><tr><th>模糊的標準</th><th>具體的標準</th></tr></thead><tbody>
+<tr><td>語氣要好</td><td>先承認客人的不便，再談處理方式</td></tr>
+<tr><td>內容要完整</td><td>說清楚下一步是什麼、何時完成</td></tr>
+<tr><td>不要亂承諾</td><td>不承諾事實中沒有提到的補償</td></tr>
+<tr><td>要專業</td><td>不把責任推給客人或物流</td></tr>
+</tbody></table>
+<p>檢查的方法：拿一封信給兩個同事，各自依標準判斷。如果答案常常不同，標準就還不夠清楚，模型也不會更清楚。</p>
+<div class="note"><p><b>補充：小心模型只是在討好標準</b></p><p>Goodhart 定律說，一個指標一旦變成目標，就不再是好指標。標準寫「要有道歉」，最後可能每封信都道歉三次，每一條都合格，讀起來卻很怪。所以要定期由真人讀實際的輸出，不能只看通過率。</p></div>
+
+<h2>和 M0-03 的 gate 有什麼不同？</h2>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="gate 與 evaluator 比較表"><table style="min-width:560px"><thead><tr><th style="width:110px"></th><th>Gate</th><th>Evaluator</th></tr></thead><tbody>
+<tr><td><b>由誰檢查</b></td><td>普通的程式</td><td>另一次 LLM 呼叫</td></tr>
+<tr><td><b>適合檢查</b></td><td>字數、格式、必要的詞</td><td>語氣、完整性、有沒有說服力</td></tr>
+<tr><td><b>成本</b></td><td>幾乎是零</td><td>每次都要等，也要付費</td></tr>
+<tr><td><b>結果</b></td><td>固定，同樣的輸入必定相同</td><td>可能每次不同，也可能判斷錯</td></tr>
+</tbody></table></div>
+<p>兩者可以一起用，而且順序有差：<b>先用程式檢查，再請模型評估</b>。字數超過就直接退回，不必花錢評估一封一定要重寫的信。</p>
+<h3>Evaluator 也會錯</h3>
+<p>它也是模型。可能放過一封推卸責任的信，也可能把好信退回去。要先和真人對答案：找一批由客服主管判斷過的信，看 evaluator 的結論一不一致。起步可以先用 30 到 50 封，這是經驗值，不是硬性規定。</p>
+<p>對答案時，<b>兩種錯誤要分開看</b>。放行壞信會傷害客人，擋下好信只是多花一輪的錢。只看「一致率 90%」，會看不出錯的是哪一種。</p>
+
+<h2>什麼時候才划算？</h2>
+<blockquote><p>原文：評估標準<b>清楚</b>，而且反覆修改能帶來<b>可衡量的改善</b>時，特別有效。兩個適合的跡象：<br>1. 人說出意見後，LLM 的成果確實會變好。<br>2. LLM 自己也能給出這種意見。</p></blockquote>
+<p>兩個都要符合。動手寫迴圈之前，可以先用手動的方式試：</p>
+<ol>
+<li>拿十份初稿，自己寫下意見，貼回去請模型修改。<b>沒有變好</b>，就停在這裡，迴圈救不了它。</li>
+<li>有變好，再請模型對同樣的初稿寫意見。<b>和你寫的差很多</b>，就先改標準。</li>
+</ol>
+<p>原文舉了兩個適合的例子。文學翻譯，初稿可能漏掉細微的語感，審稿的意見能補上。需要多輪搜尋的複雜查詢，由 evaluator 判斷資料夠不夠，要不要再查一次。</p>
+<h3>什麼時候不要用？</h3>
+<ul>
+<li><b>第一版就夠好。</b>就算一次通過，也多花了一次評估的呼叫。</li>
+<li><b>沒有人說得出標準。</b>主管說「再有感一點」，evaluator 也只能給出一樣模糊的意見。</li>
+<li><b>規則寫得出來。</b>email 格式對不對，用程式檢查。</li>
+<li><b>要即時回應。</b>每輪兩次呼叫，而且必須依序。最多三輪就是六次，聊天視窗等不了。</li>
+<li><b>缺的是資料，不是修改。</b>模型不知道新到貨日，改十次也寫不出來。要用檢索或工具補上。</li>
+</ul>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/00-foundations/07-evaluator-optimizer/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>寫客訴回信，最多改三輪。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>4 項測試：一次通過、意見有送回去、回傳最好的一版、評估格式錯誤</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：何時停止、evaluator 可不可信</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 5 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
+</tbody></table>
+<h3>假模型模擬了什麼？</h3>
+<p>每一輪呼叫兩次，所以劇本是「信、評估、信、評估」交錯排列。<code>found()</code> 是測試裡的小函式，把問題包成 JSON：</p>
+<pre data-lang="ts">const llm = fakeLlm(
+  "冷淡的信", found("沒有道歉"), // 第 1 輪：1 個問題
+  "誠懇的信", found(),          // 第 2 輪：沒有問題，通過
+);</pre>
+<p>有了劇本，就能安排真的模型很難重現的情況，例如「第 2 輪最好，第 3 輪變差」，確認程式回傳的是第 2 輪。</p>
+<p>它沒有模擬最關鍵的兩件事，也正好是前面說的兩個條件：</p>
+<ul>
+<li><b>信有沒有真的變好。</b>「誠懇的信」只是一個字串，沒有人讀過它。</li>
+<li><b>評估準不準。</b>劇本說有幾個問題就是幾個。</li>
+</ul>
+<p>所以測試通過，只證明迴圈會停、意見有送回去、輸出的是正確的版本。值不值得用這個 pattern，要用真的模型和真人的判斷來回答。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">為了方便閱讀，以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：generator。</b>同一個函式處理初稿和修改，差別在有沒有 <code>previous</code>。</p>
+<pre data-lang="ts">const input = previous
+  ? `${task}\n\n上一版：\n${previous.draft}\n\n請修正以下問題，其他部分保持原樣：\n${…}`
+  : task;
+return ask(llm, "依照事實，寫一封回覆客訴的信，200 字以內。只輸出信件內容。", input);</pre>
+<p>修改時仍然帶著原本的 <code>task</code>，因為事實寫在裡面。只給上一版和意見，它就不知道正確的到貨日。</p>
+
+<p><b>第二段：evaluator。</b>指示裡有一句「只列出不符合的項目」，並要求寫出該怎麼改。它拿到的是任務和草稿，有事實可以對照，才看得出信裡的承諾是不是編的。最後一樣要檢查格式：</p>
+<pre data-lang="ts">const problems = (result as { problems?: unknown }).problems;
+if (!Array.isArray(problems) || !problems.every((p) =&gt; typeof p === "string"))
+  throw new Error("評估結果格式錯誤");
+return problems;</pre>
+<p>如果寫成 <code>return problems ?? []</code>，評估壞掉就會變成「沒有問題」，信直接通過。這和 M0-05 的原則相同：<b>沒有檢查，不等於檢查通過</b>。</p>
+
+<p><b>第三段：迴圈。</b></p>
+<pre data-lang="ts">for (let round = 1; round &lt;= maxRounds; round++) {                             // 1
+  const draft = await generate(llm, task, current);                            // 2
+  current = { draft, problems: await evaluate(llm, task, draft) };
+  if (!best || current.problems.length &lt; best.problems.length) best = current; // 3
+  if (current.problems.length === 0)
+    return { ...current, passed: true, rounds: round };                        // 4
+}
+if (!best) throw new Error("maxRounds 至少要是 1");
+return { ...best, passed: false, rounds: maxRounds };                          // 5</pre>
+<ol>
+<li>預設最多 3 輪，也就是最多 6 次呼叫。</li>
+<li>第一輪的 <code>current</code> 是 <code>undefined</code>，所以寫初稿；之後都帶著上一版和它的意見。</li>
+<li>記住問題最少的一版。用 <code>&lt;</code> 而不是 <code>&lt;=</code>，一樣多時保留比較早的。</li>
+<li>通過就立刻回傳。第一版就通過時，總共呼叫 2 次。</li>
+<li>用完輪數，回傳最好的一版，並標示 <code>passed: false</code>。呼叫的一方必須看這個欄位，決定要送出還是交給真人。</li>
+</ol>
+<p>迴圈修改的對象永遠是<b>上一版</b>（<code>current</code>），不是最好的一版（<code>best</code>）。這是一個取捨：從最好的一版繼續改比較保守，但可能一直卡在同樣的地方。</p>
+<p>這裡把每個問題都算成一分。實際上「承諾了不存在的補償」比「少了一句道歉」嚴重得多，正式使用時可以考慮加上輕重。</p>
+
+<h2>確認你真的懂了</h2>
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：何時停，以及能不能信</h2>
-<ol><li>打開 <code>code/00-foundations/07-evaluator-optimizer/exercise.ts</code>。<code>decide</code> 判斷要繼續、通過還是放棄，<code>calibrate</code> 比較 evaluator 和真人的判斷。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 00-foundations/07-evaluator-optimizer/exercise.test.ts</pre></li></ol>
+<p>打開 <code>exercise.ts</code>，完成兩個函式。兩個都是純函式，沒有模型，也沒有 <code>await</code>。</p>
+<h3>第一個：decide(counts, maxRounds)</h3>
+<p><code>counts</code> 是每一輪的問題數量，最後一個是最新的。依序判斷，<b>符合前面的就不看後面</b>：</p>
+<ol>
+<li>最新一輪是 0 → <code>"pass"</code></li>
+<li>輪數已達上限 → <code>"limit"</code></li>
+<li>最近兩輪都沒有比「更早之前的最佳成績」更好 → <code>"stalled"</code></li>
+<li>其他 → <code>"continue"</code></li>
+</ol>
+<p>第 3 條最容易寫錯。把陣列切成兩段來看：<b>最近兩輪</b>，以及<b>在那之前的全部</b>。各取最小值，再比較：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="decide 的停滯判斷"><table style="min-width:600px"><thead><tr><th><code>counts</code></th><th>更早的最佳</th><th>最近兩輪的最佳</th><th>結果</th></tr></thead><tbody>
+<tr><td><code>[2, 2, 2]</code></td><td>2</td><td>2</td><td>沒有更好，<code>stalled</code></td></tr>
+<tr><td><code>[4, 1, 3, 2]</code></td><td>1</td><td>2</td><td>沒有更好，<code>stalled</code></td></tr>
+<tr><td><code>[4, 3, 4]</code></td><td>4</td><td>3</td><td>有進步，<code>continue</code></td></tr>
+<tr><td><code>[3, 4, 2]</code></td><td>3</td><td>2</td><td>有進步，<code>continue</code></td></tr>
+<tr><td><code>[2, 3]</code></td><td>沒有更早的</td><td></td><td>不足三輪，<code>continue</code></td></tr>
+</tbody></table></div>
+<p>看第二列：最後一步從 3 變成 2，表面上在進步，但早就有過 1 了。只和上一輪比較，就會看錯。再看第三列：最後一步退步了，但最近兩輪裡有過 3，比更早的 4 好，所以再給一次機會。</p>
+<h3>第二個：calibrate(labels)</h3>
+<p>每個 <code>label</code> 是同一封信的兩個判斷，<code>true</code> 代表合格：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="calibrate 的分類"><table style="min-width:560px"><thead><tr><th>真人</th><th>evaluator</th><th>算進哪裡</th></tr></thead><tbody>
+<tr><td><code>true</code></td><td><code>true</code></td><td>一致</td></tr>
+<tr><td><code>false</code></td><td><code>false</code></td><td>一致</td></tr>
+<tr><td><code>false</code></td><td><code>true</code></td><td><code>falsePass</code>，放行了壞信</td></tr>
+<tr><td><code>true</code></td><td><code>false</code></td><td><code>falseFail</code>，擋下了好信</td></tr>
+</tbody></table></div>
+<p><code>agreement</code> 是一致的比例，兩個錯誤則是數量。名稱是從 evaluator 的角度取的：false pass 就是「它說通過，但不該通過」。沒有資料時要丟出錯誤，原因和 M0-04 的 <code>evaluate</code> 相同。</p>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>剛好在最後一輪通過時，算通過，不算達到上限</td></tr>
+<tr><td>2</td><td>輪數用完就停</td></tr>
+<tr><td>3</td><td>停滯的判斷，包含表面上在進步的情況</td></tr>
+<tr><td>4</td><td>還有進步，或不足三輪時繼續</td></tr>
+<tr><td>5</td><td>一致率、兩種錯誤的數量，以及沒有資料</td></tr>
+</tbody></table><h3>執行</h3>
+<p>在 <code>code/</code> 執行。還沒安裝過，先執行 <code>npm install</code>：</p>
+<pre data-lang="sh">node --test 00-foundations/07-evaluator-optimizer/exercise.test.ts</pre>
+<p>還沒動手時，5 項都顯示 <code>Error: TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 顯示 <code>'limit' !== 'pass'</code>：判斷的順序反了。</li>
+<li>測試 3 得到 <code>continue</code>，測試 4 得到 <code>stalled</code>：只和上一輪比較，沒有和更早的最佳成績比。</li>
+<li>測試 5 的 <code>falsePass</code> 和 <code>falseFail</code> 數字對調：兩種錯誤寫反了。</li>
+<li>測試 5 顯示 <code>Missing expected exception</code>：沒有處理空陣列。</li>
+</ul>
 <p>做完後想一想：一致率 90% 的 evaluator，如果錯的全都是「放行壞信」，你敢用嗎？</p>
 
 <h2>回想五個 workflow</h2>
 <p>先不要往回翻，說出每個 pattern 的一句話特徵：prompt chaining、routing、parallelization、orchestrator-workers、evaluator-optimizer。</p>
 <details><summary>看答案</summary><ul><li><b>Prompt chaining</b>：固定步驟，依序執行，中間有 gate。</li><li><b>Routing</b>：先分類，再走其中一條路。</li><li><b>Parallelization</b>：固定的分工或投票，同時執行。</li><li><b>Orchestrator-workers</b>：由模型決定要拆成哪些任務。</li><li><b>Evaluator-optimizer</b>：產生、評估、修改，直到通過或達到上限。</li></ul>
-<p>五個的共同點：控制流程都寫在你的程式裡。下一課要把它交給模型。</p></details>
+<p>五個的共同點：控制流程都寫在你的程式裡。這課雖然有迴圈，次數也不固定，但每一圈都是「寫、評」，下一步永遠不會是別的。</p></details>
 
 <h2>接下來</h2>
+<p>五種 workflow 都學完了。下一課 <a href="08-agent-loop.html">M0-08</a> 同樣是迴圈，但要做什麼、何時結束，都交給模型決定。你會需要這課的停止條件，也會需要更嚴格的護欄。</p>
 <p><b>替你熟悉的一種內容寫 3 條評估標準，貼給我。</b>例如 PR 描述、產品文案或週報。我會扮演 generator，看這些標準夠不夠具體，讓我知道要改哪裡。</p>
-<p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#workflow-evaluator-optimizer">Workflow: Evaluator-optimizer</a> 一節。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/building-effective-agents#workflow-evaluator-optimizer">Building effective agents</a>〉的 evaluator-optimizer 一節。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
 trace(document.getElementById("trace"), {
-  "順利收斂": { steps: [
-    ["code", "請 generator 寫第一版"],
-    ["code", "請 evaluator 檢查：開頭沒有道歉、沒寫到貨日，共 2 個問題"],
-    ["code", "附上一版和意見，請 generator 修改"],
-    ["code", "請 evaluator 再檢查：0 個問題，通過並輸出"]],
-    sum: "兩輪、四次呼叫。每一輪的意見都具體，所以改得動。" },
-  "沒有收斂": { steps: [
-    ["code", "第 1 輪：2 個問題"],
-    ["code", "第 2 輪：1 個問題"],
-    ["code", "第 3 輪：3 個問題，已達上限"],
-    ["code", "取問題最少的第 2 輪，標示未通過，交給真人"]],
-    sum: "沒有上限的話，這個迴圈可能一直改下去。輸出時要說明還剩什麼問題，不能假裝已經通過。" }
+  "兩輪回饋後通過": { steps: [
+    ["code", "第 1 輪：請 generator 寫初稿，evaluator 列出 2 個問題：沒有道歉、沒寫到貨日"],
+    ["code", "第 2 輪：附上草稿和意見修改，evaluator 列出 1 個問題：道歉放在最後面"],
+    ["code", "第 3 輪：再改一次，evaluator 回傳空的清單，通過並輸出"]],
+    sum: "三輪、六次呼叫。問題數是 2、1、0，每次的意見都具體，所以改得動。" },
+  "達到上限，強制停止": { steps: [
+    ["code", "第 1 輪：evaluator 列出 2 個問題"],
+    ["code", "第 2 輪：修改後剩 1 個問題，記為目前最好的一版"],
+    ["code", "第 3 輪：越改越糟，變成 3 個問題，已達上限"],
+    ["code", "回傳第 2 輪的版本，標示未通過，附上剩下的 1 個問題，交給真人"]],
+    sum: "同樣六次呼叫。沒有上限的話，迴圈可能一直改下去。輸出時要說明還剩什麼問題，不能假裝通過。" },
+  "第一版就通過": { steps: [
+    ["code", "第 1 輪：請 generator 寫初稿"],
+    ["code", "evaluator 回傳空的清單，通過並輸出"]],
+    sum: "兩次呼叫。如果大多數的信都是這樣，評估可能是不必要的花費，可以改成抽查。" }
 });
 quiz(document.getElementById("quiz"), ["值得", "不值得"], [
-  { q: "文學翻譯：初稿常漏掉語感，審稿的意見能明顯改善。", a: 0, why: "原文的例子。標準說得出來，改了也確實變好。" },
+  { q: "文學翻譯：初稿常漏掉語感，審稿的意見能明顯改善。", a: 0, why: "標準說得出來，改了也確實變好，兩個條件都符合。這是原文的例子。" },
   { q: "檢查使用者輸入的 email 格式對不對。", a: 1, why: "這是明確規則，用程式檢查就好，不需要模型，更不需要迴圈。" },
-  { q: "即時聊天機器人，客人希望一秒內得到回覆。", a: 1, why: "每輪至少兩次呼叫，延遲無法接受。改用單次呼叫，把標準寫進 prompt。" },
-  { q: "搜尋資料寫報告，由 evaluator 判斷資料夠不夠，要不要再查。", a: 0, why: "原文的另一個例子：複雜的搜尋常要好幾輪，由 evaluator 決定是否繼續。" },
+  { q: "即時聊天機器人，客人希望一秒內得到回覆。", a: 1, why: "每輪至少兩次呼叫，而且要依序，延遲無法接受。改用單次呼叫，把標準寫進 prompt。" },
   { q: "主管說文案「再有感一點」，但沒有人說得出標準。", a: 1, why: "沒有清楚的標準，evaluator 只能給出模糊的意見。先和主管把標準談出來。" },
-  { q: "客訴回信有四條明確準則，依意見修改後，合格率明顯提高。", a: 0, why: "標準清楚，改善也量得到，兩個條件都符合。" }
+  { q: "三輪的問題數是 2、1、3，已達上限。refine() 會回傳哪一版？", options: ["第 3 輪，因為它最新", "第 2 輪，標示未通過", "丟出錯誤，不回傳"], a: 1, why: "best 記住問題最少的一版。passed 是 false，由呼叫的一方決定要不要交給真人。" },
+  { q: "回信有字數上限，也要求語氣誠懇。檢查的順序該怎麼排？", options: ["先用程式數字數，再請模型評語氣", "先請模型評語氣，再用程式數字數"], a: 0, why: "字數檢查免費又立刻有結果。超過就先退回，不必付費評估一封一定要重寫的信。" },
+  { q: "100 封信裡，evaluator 和真人有 90 封一致，10 封不一致全是放行壞信。這代表什麼？", options: ["一致率很高，可以放心上線", "它太寬鬆，壞信會送到客人手上"], a: 1, why: "總分掩蓋了錯誤的方向。先把標準寫得更嚴格，或補上壞信的例子，再重新對答案。" }
 ]);
 </script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>
