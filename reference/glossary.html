@@ -94,6 +94,10 @@
 <dd><b>定義</b><span>照事先寫好的劇本回覆的假 API，用來測試程式邏輯，不連網路也不花錢。</span></dd>
 <dd><b>後端類比</b><span>測試結帳流程時用的假金流服務。它證明你的程式正確，不能證明模型表現好。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a></span></dd>
+<dt id="g-rule-model">規則模型（rule-based model）</dt>
+<dd><b>定義</b><span>課程用的假模型。真的會讀工具規格與回傳，再用固定規則決定下一步，所以改了工具，結果會跟著變。</span></dd>
+<dd><b>後端類比</b><span>有簡單邏輯的 fake server，相對於只回固定內容的 stub。不像真的模型：不懂語意，每次結果都一樣。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html">M1-01 工具的範圍與命名</a>，詳細說明在 <a href="../lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html">M1-03 用 eval 改進工具</a></span></dd>
 </dl>
 <h2 id="s-2">工具呼叫</h2>
 <p>模型怎麼要求你的程式做事。</p>
@@ -426,7 +430,23 @@
 <dd><b>定義</b><span>同一個任務連續 k 次全部成功的機率。</span></dd>
 <dd><b>後端類比</b><span>把不穩定的測試（flaky test）連跑 k 次都通過的機率，越能反映使用者每次遇到的品質。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
-<dt id="g-eval-driven">用 eval 改進工具（eval-driven tool iteration）</dt>
+<dt id="g-prototype">Prototype（原型）</dt>
+<dd><b>定義</b><span>能動但還不完整的第一版工具，用來早點發現問題。</span></dd>
+<dd><b>後端類比</b><span>先用假資料開出 API，讓前端試串。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html">M1-03 用 eval 改進工具</a></span></dd>
+<dt id="g-task-prompt">Task prompt（任務題目）</dt>
+<dd><b>定義</b><span>評估時交給 agent 的要求，用使用者的說法寫，只說目的，不說步驟。</span></dd>
+<dd><b>後端類比</b><span>測試案例的輸入。不像的地方：不能把該呼叫什麼、填什麼都寫進去。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html">M1-03 用 eval 改進工具</a></span></dd>
+<dt id="g-tool-metrics">Tool call metrics（工具呼叫指標）</dt>
+<dd><b>定義</b><span>工具被呼叫幾次、錯幾次、重複幾次，用來找出通過率看不到的問題。</span></dd>
+<dd><b>後端類比</b><span>監控下游 API 的呼叫量與錯誤率。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html">M1-03 用 eval 改進工具</a></span></dd>
+<dt id="g-token-consumption">Token consumption（token 用量）</dt>
+<dd><b>定義</b><span>完成一個任務，所有請求的輸入與輸出 token 總和。</span></dd>
+<dd><b>後端類比</b><span>一個 request 總共用掉多少 CPU 時間。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html">M1-03 用 eval 改進工具</a></span></dd>
+<dt id="g-eval-driven">用 eval 改進工具（eval-driven tool iteration，evaluation loop）</dt>
 <dd><b>定義</b><span>用固定的任務評估工具，從 transcript 找出原因，修改後再重跑的開發迴圈。</span></dd>
 <dd><b>後端類比</b><span>先有效能測試再調校：量測、找瓶頸、修改、再量測。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html">M1-03 用 eval 改進工具</a></span></dd>
@@ -434,7 +454,7 @@
 <dd><b>定義</b><span>不用來調整工具，只在最後確認效果的評估任務。</span></dd>
 <dd><b>後端類比</b><span>不給開發者看的驗收測試，避免只針對考題修改。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html">M1-03 用 eval 改進工具</a></span></dd>
-<dt id="g-overfit">Overfit</dt>
+<dt id="g-overfit">Overfit（overfitting，過擬合）</dt>
 <dd><b>定義</b><span>只在調整時看過的任務上變好，換成其他任務就沒有改善。</span></dd>
 <dd><b>後端類比</b><span>為了讓某個測試通過而寫死答案，換個輸入就錯。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html">M1-03 用 eval 改進工具</a></span></dd>
@@ -462,6 +482,30 @@
 <dd><b>定義</b><span>用越少的 token 傳達需要的資訊。</span></dd>
 <dd><b>後端類比</b><span>API 只回傳畫面用得到的欄位，而不是整列資料。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/09-tool-design.html">M0-09 工具設計</a></span></dd>
+<dt id="g-tool-contract">Tool contract（工具契約）</dt>
+<dd><b>定義</b><span>工具的名稱、說明、參數與回傳，合起來就是程式和模型之間的約定。</span></dd>
+<dd><b>後端類比</b><span>API 契約。不像的地方：呼叫端是模型，同樣的規格每次可能有不同的用法。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html">M1-01 工具的範圍與命名</a></span></dd>
+<dt id="g-api-wrapper">1:1 API wrapper（一比一包裝）</dt>
+<dd><b>定義</b><span>一支 endpoint 直接包成一個工具，名稱與參數照抄。</span></dd>
+<dd><b>後端類比</b><span>把每張資料表都直接開成一支 API，使用的人要自己拼湊。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html">M1-01 工具的範圍與命名</a></span></dd>
+<dt id="g-workflow-tool">Workflow-oriented tool（工作流導向的工具）</dt>
+<dd><b>定義</b><span>對應一件完整工作的工具，固定的步驟都在工具內部完成。</span></dd>
+<dd><b>後端類比</b><span>依畫面需要組好資料的 BFF。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html">M1-01 工具的範圍與命名</a></span></dd>
+<dt id="g-tool-granularity">Tool granularity（工具粒度）</dt>
+<dd><b>定義</b><span>一個工具做多少事。太細要串很多步，太粗則參數複雜又難以管制。</span></dd>
+<dd><b>後端類比</b><span>決定一個 service method 要切多細。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html">M1-01 工具的範圍與命名</a></span></dd>
+<dt id="g-selection-confusion">Tool selection confusion（選擇混淆）</dt>
+<dd><b>定義</b><span>好幾個工具看起來都能用，模型分不出該選哪一個。</span></dd>
+<dd><b>後端類比</b><span>codebase 裡同時有 <code>getUser</code>、<code>fetchUser</code>、<code>loadUser</code>。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html">M1-01 工具的範圍與命名</a></span></dd>
+<dt id="g-schema-bloat">Schema bloat（規格膨脹）</dt>
+<dd><b>定義</b><span>工具太多或說明太長，光是規格就占掉大量 token，而且每次請求都要重送。</span></dd>
+<dd><b>後端類比</b><span>每個 request 都帶著一份很大的 header。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html">M1-01 工具的範圍與命名</a></span></dd>
 <dt id="g-consolidation">合併（consolidation）</dt>
 <dd><b>定義</b><span>讓一個工具在內部完成多個固定步驟，對應一件完整的工作。<br><small>避免說：把所有功能塞進一個工具</small></span></dd>
 <dd><b>後端類比</b><span>BFF（backend for frontend）：把三支 API 包成一支符合畫面需求的 API。</span></dd>
@@ -474,17 +518,33 @@
 <dd><b>定義</b><span>讓 agent 連接外部工具與資料的通用協定。</span></dd>
 <dd><b>後端類比</b><span>資料庫驅動程式的共同介面：照同一個標準實作，換一個服務不用重寫串接。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html">M1-01 工具的範圍與命名</a>，詳細說明在 <a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07 用程式呼叫工具</a></span></dd>
-<dt id="g-high-signal">高訊號（high signal）</dt>
+<dt id="g-high-signal">高訊號（high signal）／訊噪比（signal-to-noise ratio）</dt>
 <dd><b>定義</b><span>會影響 agent 下一步或最後回答的資訊。</span></dd>
 <dd><b>後端類比</b><span>log 裡真正有助於除錯的那幾行，相對於洗版的訊息。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">M1-02 工具回傳設計</a></span></dd>
-<dt id="g-semantic-id">語意化識別符</dt>
+<dt id="g-opaque-id">Opaque ID（不透明識別碼）／UUID</dt>
+<dd><b>定義</b><span>看不出指的是什麼的代號。模型要逐字寫出來，容易寫錯。</span></dd>
+<dd><b>後端類比</b><span>資料庫的 surrogate key：程式用起來很好，人看了沒有感覺。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">M1-02 工具回傳設計</a></span></dd>
+<dt id="g-semantic-id">語意化識別符（semantic identifier）</dt>
 <dd><b>定義</b><span>看得出指的是什麼的名稱或編號，相對於 UUID 這類沒有意義的代號。</span></dd>
 <dd><b>後端類比</b><span>網址裡的 slug（<code>/posts/hello-world</code>），相對於 <code>/posts/8f14e45f</code>。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">M1-02 工具回傳設計</a></span></dd>
-<dt id="g-response-format">response_format</dt>
+<dt id="g-response-format">response_format（concise／detailed）</dt>
 <dd><b>定義</b><span>讓模型選擇回傳詳細程度的 enum 參數。concise 只有內容，detailed 多附後續呼叫需要的 ID。</span></dd>
 <dd><b>後端類比</b><span>REST API 的 <code>?fields=</code> 或 <code>?view=full</code>。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">M1-02 工具回傳設計</a></span></dd>
+<dt id="g-pagination">Pagination（分頁）</dt>
+<dd><b>定義</b><span>一次只回傳一部分，並說明怎麼取得下一部分。</span></dd>
+<dd><b>後端類比</b><span>列表 API 的 <code>limit</code> 與 <code>offset</code>。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">M1-02 工具回傳設計</a></span></dd>
+<dt id="g-truncation">Truncation（截斷）</dt>
+<dd><b>定義</b><span>超過上限就不再列出。一定要說明還有多少，否則模型會把看到的當成全部。</span></dd>
+<dd><b>後端類比</b><span>log viewer 只顯示前 1000 行，並提示後面還有。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">M1-02 工具回傳設計</a></span></dd>
+<dt id="g-actionable-error">Actionable error message（可行動的錯誤訊息）</dt>
+<dd><b>定義</b><span>說得出哪個值有問題、正確的格式，以及下一步的錯誤訊息。</span></dd>
+<dd><b>後端類比</b><span>400 回應裡逐欄列出驗證結果，相對於一句 <code>Bad Request</code>。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">M1-02 工具回傳設計</a></span></dd>
 <dt id="g-context-efficient">省 context 的工具回傳（context-efficient tool output）</dt>
 <dd><b>定義</b><span>用篩選、分頁、截斷與預設上限控制長度，並說明如何取得其餘內容的回傳。</span></dd>

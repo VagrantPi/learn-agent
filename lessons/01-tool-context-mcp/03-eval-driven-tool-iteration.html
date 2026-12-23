@@ -3,72 +3,285 @@
 <title>M1-03：用 eval 改進工具</title><link rel="stylesheet" href="../../assets/style.css">
 <link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
-<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/writing-tools-for-agents#running-an-evaluation">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/writing-tools-for-agents#running-an-evaluation">原文（選讀）</a></nav>
 <main>
 <h1>先量再改，改完再量</h1>
-<p class="lead">前兩課的建議，用在你的系統上不一定都有效。這課用 M0-10 的 eval 來驗證：讓 agent 用你的工具完成一組任務，從失敗的過程找出原因，改完再重跑。學完後，你能用數據說明一次工具改版值不值得上線。</p>
+<p class="lead">前兩課給了很多建議，但用在你的系統上不一定都有效，「我覺得說明寫得很清楚」也不算證據。這課用評估來回答：讓 agent 用你的工具完成一組任務，從失敗的過程找出原因，改完再重跑。學完後，你能用數據說明一次工具改版值不值得上線。</p>
+<p>先備知識：<a href="../00-foundations/10-support-agent.html">M0-10</a> 的 eval 與觀測，以及 <a href="01-tool-naming-and-scoping.html">M1-01</a>、<a href="02-tool-response-design.html">M1-02</a>。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Evaluation loop（評估迴圈）</dt><dd>原型 → 評估 → 分析 → 修改，再用同一組任務重跑（prototype–evaluate–analyze–refine）。像效能調校：量測、找瓶頸、修改、再量測。</dd>
+<dt>Prototype（原型）</dt><dd>能動但還不完整的第一版，用來早點發現問題。像先用假資料把 API 開出來，讓前端試串。</dd>
+<dt>Task prompt（任務題目）</dt><dd>評估時交給 agent 的那句要求。像測試案例的輸入，但用使用者的說法寫，不是寫給程式的指令。</dd>
+<dt>Transcript（執行紀錄）</dt><dd>一次執行的完整對話，包含每次工具呼叫、參數和結果。像單一 request 的完整 log。</dd>
+<dt>Tool call metrics（工具呼叫指標）</dt><dd>呼叫幾次、錯幾次、重複幾次。像監控下游 API 的呼叫量與錯誤率。</dd>
+<dt>Token consumption（token 用量）</dt><dd>完成一個任務，所有請求的輸入加輸出。像一個 request 總共用掉多少 CPU 時間。</dd>
+<dt>Overfitting（過擬合，overfit）</dt><dd>只在調整時看過的題目上變好，換一題就沒用。像為了讓測試通過，把預期答案寫死在程式裡。</dd>
+<dt>Held-out tasks（保留任務）</dt><dd>不拿來調整、只在最後確認用的題目。像不給開發者看的驗收測試。</dd>
+</dl>
+
+<h2>問題：改了說明，然後呢？</h2>
+<p>你把工具的 <code>description</code> 重寫了一遍，手動試了兩句，看起來不錯，就上線了。一週後，有人說 agent 變慢，也有人說它開始漏掉備註。你回答不出來：</p>
+<ul>
+<li>是這次修改造成的嗎？</li>
+<li>有沒有哪些事原本會、現在不會了？</li>
+<li>改善的是哪個部分，說明、參數還是回傳？</li>
+</ul>
+<p>M0-10 用 eval 檢查<b>整個客服系統</b>能不能上線。這課用同樣的工具，反過來<b>改進工具本身</b>：分數只是起點，重點是從失敗裡讀出該改什麼。</p>
+
+<h2>迴圈的四個步驟</h2>
 <figure><img src="../../assets/img/tool-eval-loop.svg" width="1000" height="380" alt="流程：先做 prototype，跑 eval，讀 transcript，改工具，再用同一組任務重跑；達標而且保留任務也通過才上線">
 <figcaption>綠色的兩步可以請 agent 協助，紫色由程式執行。</figcaption></figure>
-<blockquote><p>原文：先快速做出 <b>prototype</b> 並親自試用，再用<b>完整的評估</b>衡量每次改動。文章中大部分的建議，都來自用 Claude Code 反覆改進他們的內部工具。</p></blockquote>
 
-<h2>同一個任務，v1 和 v2</h2>
-<p>任務：「amy@example.com 說藍牙耳機沒收到。請追蹤包裹位置，然後在訂單加上備註。」兩個版本的功能完全相同，只差規格和回傳。以下是程式實際跑出來的過程：</p>
+<h3>1. Prototype：先做出來，自己試用</h3>
+<p>哪些工具順手，用想的很難知道。先做最簡單的版本，接上真的模型，<b>自己當使用者</b>試幾個問題。這時會發現最明顯的毛病，例如它從來不用某個工具。也去問未來的使用者，他們實際上會怎麼問。</p>
+
+<h3>2. Evaluation：寫出夠難、像真的任務</h3>
+<p>題目決定了你看得到什麼問題。比較原文的例子：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="弱的任務與強的任務對照"><table style="min-width:620px"><thead><tr><th style="width:42%">太弱</th><th>夠強</th></tr></thead><tbody>
+<tr><td>用 <code>customer_id=9182</code> 搜尋付款紀錄的 <code>purchase_complete</code></td><td>客戶 9182 說他一次購買被扣款三次。找出所有相關紀錄，並確認有沒有其他客人受影響</td></tr>
+<tr><td>找出客戶 45892 的取消申請</td><td>客戶 Sarah Chen 剛提出取消。準備挽留方案：她為什麼要走、什麼方案最有吸引力、提出前要注意什麼風險</td></tr>
+</tbody></table></div>
+
+<p>左邊已經把答案講完了，等於在<b>下指令</b>：該找哪裡、用什麼關鍵字、填什麼參數。任何工具都能通過，所以測不出好壞。右邊只說了<b>目的</b>，agent 得自己選工具、串步驟、判斷做完了沒。工具的缺陷，例如選錯、參數猜錯、重複查詢，只有在這種題目裡才會出現。原文認為，好的任務可能需要好幾次工具呼叫，甚至幾十次。</p>
+<p>每一題都要有<b>驗證得了</b>的答案，但不要太嚴。「1,000 元」和「1000 元」都該算對。可以記錄預期會用到哪些工具，當作分析的參考，但不要因為走了別條路就判失敗，正確的路常常不只一條。</p>
+
+<h3>3. Analyze：讀 transcript，不要只看分數</h3>
+<p>分數告訴你<b>有沒有</b>問題，transcript 才告訴你<b>是什麼</b>問題。下一節會實際讀一次。</p>
+
+<h3>4. Refine：改工具，用同一組任務重跑</h3>
+<p>一次改一件事，才知道是誰的功勞。改完重跑全部的題目，不是只跑剛才失敗的那一題。</p>
+
+<h2>實際走一次：從失敗到通過</h2>
+<p>任務是：「amy@example.com 說藍牙耳機沒收到。請追蹤包裹位置，然後在訂單加上備註『已告知包裹位置』。」兩個版本的功能完全相同，只差規格和回傳。以下是範例程式實際跑出來的過程：</p>
 <div class="trace" id="trace"></div>
-<p>這種完整的過程紀錄叫 <b>transcript</b>。只看分數，你知道 v1 失敗了；讀了 transcript，才知道要改哪裡。</p>
-
-<h2>從線索找原因</h2>
+<h3>讀 v1 的 transcript</h3>
+<p>為了方便閱讀，中間省略了一些欄位：</p>
+<pre data-lang="text">呼叫 get_record {"user":"amy@example.com"}
+結果：[…,{"id":"b3f1c2d4-0000-4000-8000-000000000002","customer_id":"cus_15f9a","order_no":"1042",…,"item":"藍牙耳機",…}]
+呼叫 get_detail {"id":"b3f1c2d4-0000-4000-8000-000000000002"}
+錯誤：Error: E422 invalid value
+呼叫 get_info {"q":"追蹤包裹位置"}
+結果：[]
+呼叫 get_record {"user":"amy@example.com"}        ← 同樣的參數，又查一次
+…</pre>
+<p>逐行問「它為什麼會這樣做？」，答案都在工具裡：</p>
+<ol>
+<li><b>為什麼先呼叫 <code>get_record</code>？</b>有三個工具的說明都是「查詢資料。」，分不出來，只好從第一個開始試。</li>
+<li><b>為什麼填 UUID？</b>參數只叫 <code>id</code>，而剛收到的結果裡，剛好有個欄位也叫 <code>id</code>。它做了很合理的推論。</li>
+<li><b>為什麼沒有改填 1042？</b><code>E422 invalid value</code> 沒說正確的格式。</li>
+</ol>
+<p>v2 對應地改了三件事：說明寫出用途、參數說明寫出「4 位數訂單編號，例如 1042，由 shop_orders_search 取得」，回傳的欄位也叫 <code>order_id</code>，和參數同名。</p>
+<pre data-lang="text">呼叫 shop_orders_search {"customer_email":"amy@example.com"}
+結果：order_id：0987｜商品：手機殼｜訂單狀態：已送達
+order_id：1042｜商品：藍牙耳機｜訂單狀態：運送中
+呼叫 shop_shipments_track {"order_id":"1042"}
+結果：訂單 1042 的包裹位置：中壢轉運站
+呼叫 shop_orders_add_note {"order_id":"1042","note":"已告知包裹位置"}
+結果：已在訂單 1042 加上備註</pre>
+<h3>常見線索對照表</h3>
 <table><thead><tr><th>transcript 裡看到</th><th>可能的原因</th><th>先試試</th></tr></thead><tbody>
 <tr><td>選錯工具，或一個個試</td><td>說明太模糊，用途重疊</td><td>改規格（M0-09、M1-01）</td></tr>
 <tr><td>參數錯誤很多</td><td>參數名稱不清楚，沒有例子</td><td>改參數說明與錯誤訊息</td></tr>
 <tr><td>用相同參數重複呼叫</td><td>回傳看不懂，或被截斷卻沒說</td><td>改回傳與分頁（M1-02）</td></tr>
 <tr><td>幾個工具總是連著用</td><td>切得太細</td><td>合併（M1-01）</td></tr></tbody></table>
-<p>原文有個真實例子：Claude 的網頁搜尋工具剛推出時，他們發現 Claude 會多此一舉，在 <code>query</code> 加上 2025，讓搜尋結果產生偏差。最後是靠<b>改工具說明</b>解決的。</p>
-<p>也要留意 agent <b>沒說</b>的事。原文提醒，它略過的內容，常比它寫出來的更重要。</p>
+<p>原文有個真實例子：Claude 的網頁搜尋工具剛推出時，他們發現 Claude 會多此一舉，在 <code>query</code> 加上 2025，讓結果產生偏差。這種事只看分數不會知道，讀了參數才會發現。最後是靠<b>改工具說明</b>解決的。</p>
+<div class="note"><p><b>讓 agent 說出理由</b></p>
+<p>原文建議在評估用的 system prompt 裡，要求 agent 在呼叫工具<b>之前</b>先寫出推理和對工具的意見，你就能看到它為什麼選這個、不選那個。但不要全信：模型不一定會說出真正的原因，原文也提醒，它<b>沒提到</b>的事，常比寫出來的更重要。最後仍以實際的呼叫和結果為準。</p></div>
 
-<h2>一次改一件，才知道是誰的功勞</h2>
-<p>把規格和回傳拆開，各自換成 v2，用同樣的 7 個任務跑一次。執行 <code>node 01-tool-context-mcp/03-eval-driven-tool-iteration/main.ts</code>：</p>
-<table><thead><tr><th></th><th>通過</th><th>工具呼叫</th><th>參數錯誤</th><th>近似 token</th></tr></thead><tbody>
+<h2>只看通過率，會停在錯的地方</h2>
+<p>把規格和回傳拆開，各自換成 v2，用同樣的 7 個任務各跑一次：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="四種組合的評估結果"><table style="min-width:620px"><thead><tr><th></th><th>通過</th><th>工具呼叫</th><th>工具錯誤</th><th>近似 token</th></tr></thead><tbody>
 <tr><td>v1</td><td>3 / 7</td><td>33</td><td>13</td><td>28,881</td></tr>
-<tr><td>只改規格</td><td>7 / 7</td><td>26</td><td>12</td><td>25,025</td></tr>
+<tr><td>只改規格</td><td><b>7 / 7</b></td><td>26</td><td><b>12</b></td><td>25,025</td></tr>
 <tr><td>只改回傳</td><td>4 / 7</td><td>19</td><td>0</td><td>12,131</td></tr>
-<tr><td>v2：兩者都改</td><td>7 / 7</td><td>14</td><td>0</td><td>11,752</td></tr></tbody></table>
-<p>「只改規格」已經全部通過。如果只看通過率，你會停在這裡，沒發現它靠一再試錯才成功，token 是 v2 的兩倍多。所以原文建議，除了正確率，也要記錄<b>執行時間、工具呼叫次數、token 用量與工具錯誤</b>。</p>
-<p class="soft">這裡用的是課程附的規則模型（<code>code/shared/rule-model.ts</code>）。它真的會讀工具規格和回傳內容，所以改工具會影響結果，每次跑也都一樣。但它不是 Claude：這些數字只證明評估流程有效，不能拿來預測真實的改善幅度。真的模型每次結果可能不同，每個任務要跑多次（M0-10）。</p>
+<tr><td>v2：兩者都改</td><td>7 / 7</td><td>14</td><td>0</td><td>11,752</td></tr></tbody></table></div>
 
-<h2>好的評估任務</h2>
-<ul><li><b>夠難，而且像真的。</b>原文認為好的任務可能需要多次工具呼叫，甚至幾十次。</li>
-<li><b>不要洩漏答案。</b>「用 customer_id=9182 搜尋付款紀錄」是在下指令，測不出工具好不好找。「客戶 9182 說他被扣款三次，找出相關紀錄，並確認有沒有其他人受影響」才是任務。</li>
-<li><b>答案可以驗證，但不要太嚴。</b>「1,000 元」和「1000 元」都該算對，不要因為格式判錯。</li>
-<li><b>可以記錄預期的工具，但不要強制。</b>正確的路常常不只一條。</li></ul>
-<h3>留一組任務不看</h3>
-<p>反覆對著同一批任務修改，工具可能只是背下了那幾題，這叫 <b>overfit</b>。所以要把任務分成兩組：<b>開發任務</b>用來找問題、改工具；<b>保留任務（held-out）</b>平常不看，最後才用來確認。原文也用這個方法確認改進不是假象。</p>
-<div class="note"><p><b>補充：請 agent 幫忙改</b></p>
-<p>原文的做法很直接：把所有 transcript 接在一起，貼給 Claude Code，請它分析並重構工具。它擅長一次改很多工具，並保持說明和實作一致。可以這樣開始：</p>
-<pre data-lang="text">這是 7 個評估任務的 transcript，以及目前的工具定義。
+<p>「只改規格」已經全部通過。如果只看通過率，你會在這裡慶祝。但它還有 12 次錯誤：選對了工具，卻照樣先填 UUID、再填 <code>cus_15f9a</code>，第三次才填 1042。<b>它是靠一再試錯才成功的</b>，token 是 v2 的兩倍多。步數上限再緊一點，它就會失敗。</p>
+<p>所以原文建議，除了正確率，也要記錄這些：</p>
+<table><thead><tr><th>指標</th><th>變多時，可能代表</th></tr></thead><tbody>
+<tr><td>工具呼叫次數</td><td>切得太細，或回傳不夠用，要一查再查</td></tr>
+<tr><td>工具錯誤</td><td>參數不清楚，缺少例子</td></tr>
+<tr><td>Token 用量</td><td>回傳太長，或繞了遠路</td></tr>
+<tr><td>執行時間</td><td>步數太多，或某個工具本身很慢</td></tr>
+</tbody></table>
+<p>指標是線索，不是目標。呼叫次數變少，也可能是 agent 太早放棄，所以一定要和通過率一起看。</p>
+
+<h2>不要替考題改工具</h2>
+<p>反覆對著同一批任務修改，很容易走上捷徑。例如追蹤包裹那題一直失敗，有人在說明加了一句：「查詢藍牙耳機時，編號是 1042。」這題馬上通過，但對其他客人毫無幫助。這就是 overfitting。</p>
+<p>分辨方法是問自己：<b>換一位客人、換一件商品，這個修改還有用嗎？</b>「編號是 4 位數字，由 <code>shop_orders_search</code> 取得」是通用的契約，「編號是 1042」是在洩題。</p>
+<p>不過人很會說服自己，所以要有制度：把任務分成兩組。</p>
+<ul>
+<li><b>開發任務（dev）</b>：用來找問題、改工具，可以盡量看。</li>
+<li><b>保留任務（held-out）</b>：平常不看 transcript，也不拿來改，只在最後確認。</li>
+</ul>
+<p>把上面的結果分開看，馬上看出差別：</p>
+<table><thead><tr><th></th><th>開發任務</th><th>保留任務</th></tr></thead><tbody>
+<tr><td>v1</td><td>2 / 4</td><td>1 / 3</td></tr>
+<tr><td>只改回傳</td><td>3 / 4</td><td>1 / 3</td></tr>
+<tr><td>v2</td><td>4 / 4</td><td>3 / 3</td></tr></tbody></table>
+<p>「只改回傳」讓開發任務進步了，保留任務卻沒有動，這就是警訊。原文也用保留任務確認改進不是假象，而且發現連專家寫的工具，都還有進步的空間。</p>
+<p>保留任務看久了，也會變成開發任務。每次都因為它失敗而修改，就等於在用它調整，這時要補新的題目。</p>
+
+<h2>請 agent 幫忙分析</h2>
+<p>幾十份 transcript 很難逐一讀完。原文的做法很直接：把它們全部接在一起，貼給 Claude Code，請它找出問題並重構工具。它擅長一次改很多工具，並讓說明和實作保持一致。可以這樣開始：</p>
+<pre data-lang="text">這是 4 個開發任務的 transcript，以及目前的工具定義。
 1. 找出重複呼叫、參數錯誤與選錯工具的地方，引用原文。
 2. 每個問題說明根本原因，是規格還是回傳。
 3. 一次只提一個修改，並預測哪個指標會改善。
 不要修改評估任務和評分方式。</pre>
-<p>最後一句是我們加的：不擋住這條路，改考題會比改工具容易。保留任務也不要貼給它。</p></div>
+<p>最後一句是我們的補充。不擋住這條路，改考題會比改工具容易。保留任務也不要貼給它，否則它會替你 overfit。修改仍要由你審查，再重跑評估確認。</p>
+<h3>什麼時候不需要這麼做？</h3>
+<ul>
+<li><b>工具還在大改。</b>名稱和用途每天都在變，先靠自己試用，穩定一點再寫評估。</li>
+<li><b>問題很明顯。</b>說明只寫了「查詢資料」，先改好再量，不必用評估證明它不好。</li>
+<li><b>用錯了也沒關係的內部小工具。</b>評估要寫題目、付 token，也要維護。</li>
+</ul>
 
-<h2>看線索，決定先改哪裡</h2>
-<p>規格指名稱、說明和參數。回傳指結果與錯誤訊息的內容。</p>
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/01-tool-context-mcp/03-eval-driven-tool-iteration/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>兩個版本的工具、7 個任務，以及執行評估的 <code>runToolEval()</code>。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試：v2 比較好、只改一半的後果、拿掉一句說明就退步、只聽它說不算數</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：把評估結果變成「能不能上線」</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 5 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
+</tbody></table>
+<p>它也直接沿用前面的成果：M0-08 的 <code>runAgent()</code> 跑迴圈，M0-10 的 <code>observed()</code> 記錄每次呼叫的 token。</p>
+
+<h3>規則模型怎麼跑完整個任務？</h3>
+<p>M1-01 只用規則模型<b>選</b>工具。這課的 <code>ruleModel()</code> 會跑完整個 agent 迴圈，和 <code>fakeLlm</code> 一樣是 <code>Llm</code> 型別，所以 <code>runAgent()</code> 不用改。差別是 <code>fakeLlm</code> 念你寫好的劇本，<code>ruleModel()</code> <b>真的會讀工具規格和回傳內容</b>，再決定下一步，因此改了工具，結果才會跟著變。它的規則是：</p>
+<ol>
+<li><b>拆任務。</b>把「請做甲，然後做乙。」切成兩件事，依序處理。</li>
+<li><b>選工具。</b>和 M1-01 一樣數相同的詞。分不出來時，把同分的一個個試。</li>
+<li><b>填參數。</b>名稱是 <code>user</code> 或含有 <code>email</code>，就填任務裡的 Email。其他當成 ID：從看過的結果裡找<b>同名</b>的欄位，沒有才試長得像的，例如 <code>id</code>、<code>customer_id</code>。</li>
+<li><b>找來源。</b>缺少 ID，而參數說明裡寫了別的工具名稱，就先去呼叫那個工具。</li>
+<li><b>回答。</b>把每件事的結果接在一起，當成回覆。</li>
+</ol>
+<p>這樣就看得懂 v1 為什麼失敗了：第 2 步分不出來，第 3 步填了 UUID，第 4 步又沒有線索。</p>
+<p>它省略的比做到的多，所以這些數字<b>不能預測 Claude 的表現</b>：</p>
+<ul>
+<li><b>規則是配合這些任務寫的。</b>一題有好幾個要求時，要寫成固定的句型；參數名稱也只認得幾種。真的模型不需要。</li>
+<li><b>它不會推理。</b>真的模型看到 <code>order_no</code> 是 1042，很可能自己就想到要改填它，v1 不一定會這麼慘。</li>
+<li><b>它不會寫答案。</b>「回覆」只是工具結果的拼接，連 system prompt 都沒有讀，所以評不出語氣和表達。</li>
+<li><b>每次都一樣。</b>真的模型同一題會有不同結果，每題要跑很多次，看通過率（M0-10）。</li>
+<li><b>Token 是估算，時間沒有意義。</b>沒有網路，也沒有限流。</li>
+</ul>
+<p>那它有什麼用？它證明<b>評估管線是對的</b>：每次都從全新的狀態開始、評分抓得到失敗、指標算得正確，而且工具變差時分數真的會下降。這些確認好之後，再把 <code>ruleModel</code> 換成真的模型，結果才值得相信。<b>說明寫得好不好，最後仍要由真的模型跑很多輪來決定。</b></p>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">為了方便閱讀，以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：規格和回傳可以分開換。</b></p>
+<pre data-lang="ts">export function supportTools(world: World, specs: Version, responses: Version): AgentTool[] {  // 1
+  const [ordersSpec, trackSpec, noteSpec, policySpec] = SPECS[specs];
+  const lean = responses === "v2";                                                             // 2
+  …
+    if (!found) throw new Error(lean
+      ? `沒有訂單 ${id}。${param(s, 0)} 是 4 位數字，例如 1042，可用 ${ordersSpec.name} 查詢。`     // 3
+      : "E422 invalid value");</pre>
+<ol>
+<li>兩個版本參數，所以能組出四種搭配，看出各自的貢獻。這和做實驗時一次只動一個變因相同。</li>
+<li><code>lean</code> 只影響回傳的文字，查到的資料和寫入的動作完全一樣。</li>
+<li>錯誤訊息引用<b>目前</b>的工具名稱，換成 v1 的規格也不會指向不存在的工具。</li>
+</ol>
+<p><b>第二段：任務與評分。</b></p>
+<pre data-lang="ts">{
+  id: "追蹤並留備註", split: "dev",                                                    // 1
+  prompt: "amy@example.com 說藍牙耳機沒收到。請追蹤包裹位置，然後在訂單加上備註「已告知包裹位置」。",
+  grade: check(["中壢轉運站"], [{ order: "1042", note: "已告知包裹位置" }]),            // 2
+},</pre>
+<ol>
+<li><code>split</code> 標明是開發還是保留任務。</li>
+<li>第一個參數是回覆要提到的事實，第二個是最後<b>實際存在</b>的備註。說了「已加上備註」但沒寫入，一樣算失敗。</li>
+</ol>
+<p>評分只檢查回覆<b>有沒有包含</b>那幾個字。這很寬鬆：v1 的「查訂單狀態」會通過，只是因為它把整包 JSON 當成回覆，裡面剛好有「運送中」。真的評估還要檢查回答讀不讀得懂。</p>
+<p><b>第三段：執行評估。</b></p>
+<pre data-lang="ts">export async function runToolEval(toolsFor: ToolsFor, tasks = TASKS, llmFor: () =&gt; Llm = ruleModel) {  // 1
+  return Promise.all(tasks.map(async (task) =&gt; {
+    const world = newWorld();                                                                  // 2
+    const calls: CallLog[] = [];
+    const result = await runAgent(observed(llmFor(), (entry) =&gt; calls.push(entry)), {          // 3
+      …, tools: toolsFor(world), maxSteps: 12,
+    }, task.prompt);
+    const problems = [...task.grade(world, result.text),
+      ...(result.status === "step_limit" ? ["步數達到上限"] : [])];
+    return { task: task.id, split: task.split, passed: problems.length === 0, problems,
+      history: result.history, calls };                                                        // 4
+  }));
+}</pre>
+<ol>
+<li>模型是<b>參數</b>，預設用規則模型。要接真的 Claude，傳入 <code>() =&gt; claude</code> 就好。但要先把 <code>Promise.all</code> 換成 M0-05 的 <code>mapLimit</code>，避免 429，並讓每題跑很多次。</li>
+<li>每題一個全新的 World，備註不會互相影響。</li>
+<li>包上 M0-10 的觀測，記下每次呼叫的用量。</li>
+<li><code>history</code> 就是 transcript，一定要留著。只存分數，之後就無從分析。</li>
+</ol>
+<p>第 4 項測試很有啟發性：把 v2 說明裡的「，由 shop_orders_search 取得」拿掉，7 題就有 4 題失敗。評估能告訴你<b>哪一句話是有用的</b>。</p>
+
+<h2>確認你真的懂了</h2>
+<p>前六題看線索，決定先改哪裡。規格指名稱、說明和參數，回傳指結果與錯誤訊息的內容。</p>
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：決定 v2 能不能上線</h2>
-<ol><li>打開 <code>code/01-tool-context-mcp/03-eval-driven-tool-iteration/exercise.ts</code>，完成四個函式：摘要、診斷、上線條件，以及實際比較 v1 和 v2。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 01-tool-context-mcp/03-eval-driven-tool-iteration/exercise.test.ts</pre></li></ol>
-<p>想看每一步的過程，加上 <code>--transcript</code>：</p>
+<p>打開 <code>exercise.ts</code>，完成四個函式。輸入都是 <code>runToolEval()</code> 產生的 <code>Trial[]</code>，每個 <code>Trial</code> 有 <code>task</code>、<code>split</code>、<code>passed</code>、<code>history</code> 和 <code>calls</code>。</p>
+<h3>1. summarize(trials)</h3>
+<p>算出通過率、工具呼叫次數、錯誤次數和 token。<code>history</code> 裡有兩種訊息：<code>content</code> 是字串的（使用者的任務），以及是陣列的。先把所有陣列攤平成一串區塊，再依 <code>type</code> 挑出 <code>tool_use</code> 和 <code>tool_result</code>，後面的函式也用得到。Token 直接用 <code>totalTokens</code>。沒有資料時，通過率是 0。</p>
+<h3>2. diagnose(history)</h3>
+<p>找出重複和失敗的呼叫。以 v1 的追蹤並留備註為例：</p>
+<pre data-lang="text">{ repeated: ["get_record", "get_detail"],
+  failed: ["get_detail：Error: E422 invalid value",
+           "get_detail：Error: E422 invalid value",
+           "update_record：Error: E422 invalid value"] }</pre>
+<ul>
+<li><b>重複</b>是工具和參數<b>都</b>相同。同一個工具換了參數再查，是正常的。</li>
+<li><b>失敗</b>的 <code>tool_result</code> 裡沒有工具名稱，只有 <code>tool_use_id</code>。先記下每個 id 是哪個工具，再用 id 查回來。不能靠順序，因為一次可以要求多個工具，結果的順序可能不同（M0-00）。</li>
+</ul>
+<h3>3. blockers(before, after)</h3>
+<p>回傳所有不能上線的理由，空陣列代表可以上線：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="三種不能上線的理由"><table style="min-width:560px"><thead><tr><th>理由</th><th>條件</th></tr></thead><tbody>
+<tr><td>個別任務退步或消失</td><td>用 M0-10 的 <code>passRates</code> 和 <code>regressions</code>，每題一句，包含任務名稱</td></tr>
+<tr><td>可能 overfit</td><td>開發任務提高、保留任務沒有提高，<b>而且保留任務還沒滿分</b></td></tr>
+<tr><td>token 變多</td><td>比改版前多 10% 以上</td></tr>
+</tbody></table></div>
+
+<p>為什麼要有「還沒滿分」？保留任務本來就全過，當然不可能再提高，那不是 overfit。</p>
+<h3>4. compareVersions()</h3>
+<p>v1 和 v2 各跑一次，回傳兩份摘要，以及 <code>blockers(v1, v2)</code>。執行評估的寫法是：</p>
+<pre data-lang="ts">await runToolEval((world) =&gt; supportTools(world, "v1", "v1"));</pre>
+<div class="note"><p><b>這些條件也有盲點</b></p>
+<p>拿「只改規格」和 v1 比，<code>blockers</code> 會回傳空陣列，因為它樣樣都比 v1 好一點。但你已經知道它還有 12 次錯誤。規則擋得住明顯的退步，看不出「還可以更好」，所以摘要和 transcript 仍然要看。</p></div>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>四個數字都算對，沒有資料時通過率是 0</td></tr>
+<tr><td>2</td><td>重複要看參數；一次呼叫多個工具時，用 id 對應錯誤</td></tr>
+<tr><td>3</td><td>平均變好，仍抓得出退步的任務；任務消失也算</td></tr>
+<tr><td>4</td><td>抓得到 overfit 和 token 變多，真的變好就放行</td></tr>
+<tr><td>5</td><td>v2 全部通過、沒有錯誤，呼叫次數與 token 都不到 v1 的一半</td></tr>
+</tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 5 項全過：</p>
+<pre data-lang="sh">node --test 01-tool-context-mcp/03-eval-driven-tool-iteration/exercise.test.ts</pre>
+<p>還沒動手時，5 項都顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 顯示 <code>NaN !== 0</code>：沒有資料時，除以了 0。</li>
+<li>測試 2 的 <code>repeated</code> 多了一個 <code>'a'</code>：只比較工具名稱，沒有比較參數。</li>
+<li>測試 2 得到 <code>'a：E422'</code> 而不是 <code>'b：E422'</code>：靠順序對應，沒有用 id。</li>
+<li>測試 3 顯示 <code>0 !== 1</code>：只看平均，沒有逐題比較。</li>
+<li>測試 4 說「保留任務已經滿分，不算 overfit」：漏了滿分的例外。</li>
+<li>測試 4 出現「token 增加 5%」：只要變多就擋下，沒有留 10% 的空間。</li>
+</ul>
+<p>想看四種組合的結果，或加上 <code>--transcript</code> 看每一步：</p>
 <pre data-lang="sh">node 01-tool-context-mcp/03-eval-driven-tool-iteration/main.ts --transcript</pre>
 
 <h2>回想前幾課</h2>
-<p>1. M0-10 的 <code>observe.ts</code> 和 <code>eval.ts</code>，在這課各負責什麼？<br>2. M0-07 的 evaluator-optimizer，和這課的迴圈很像。改的東西有什麼不同？</p>
-<details><summary>看答案</summary><ol><li><code>observe.ts</code> 記錄每次模型呼叫的 token，直接沿用。<code>eval.ts</code> 提供原則：每次都從全新狀態開始，並檢查最後的結果，不檢查走了哪條路。</li><li>M0-07 改的是<b>這一次的輸出</b>，在執行時進行。這課改的是<b>工具本身</b>，在開發時進行，之後每次執行都受益。</li></ol></details>
+<p>1. M0-10 的 <code>observe.ts</code> 和 <code>eval.ts</code>，在這課各負責什麼？<br>2. M0-07 的 evaluator-optimizer，和這課的迴圈很像。改的東西有什麼不同？<br>3. 「只改規格」為什麼還會填錯 ID？要用 M1-02 的哪個方法解決？</p>
+<details><summary>看答案</summary><ol><li><code>observe.ts</code> 記錄每次模型呼叫的 token，直接沿用。<code>eval.ts</code> 提供原則：每次都從全新狀態開始，並檢查最後的結果，不檢查走了哪條路。</li><li>M0-07 改的是<b>這一次的輸出</b>，在執行時進行。這課改的是<b>工具本身</b>，在開發時進行，之後每次執行都受益。</li><li>回傳仍是原始 JSON，裡面有 <code>id</code>、<code>customer_id</code> 和 <code>order_no</code>，沒有一個叫 <code>order_id</code>。用看得懂的識別符，並讓欄位和參數同名。</li></ol></details>
 
 <h2>接下來</h2>
-<p><b>貼一段你的 agent 失敗的 transcript 給我（先拿掉個資）</b>，我們一起判斷該改規格還是回傳。這課有哪裡不清楚，也可以直接問。</p>
-<p>主要來源：原文 <a href="https://www.anthropic.com/research/writing-tools-for-agents#running-an-evaluation">Running an evaluation</a> 與 <a href="https://www.anthropic.com/research/writing-tools-for-agents#collaborating-with-agents">Collaborating with agents</a> 兩節，再對照官方的 <a href="https://platform.claude.com/cookbook/tool-evaluation-tool-evaluation">Tool evaluation cookbook</a>。</p>
-<p>Module 1-A 到這裡結束。複習可以看 <a href="../../reference/patterns.html">Pattern 速查表</a>的工具設計部分。</p>
+<p>工具的設計到這裡告一段落：選哪些、回傳什麼、怎麼證明有效。下一個單元把範圍放大，看<b>整個 context</b> 裡該放什麼，第一課是 <a href="04-context-rot-and-altitude.html">M1-04</a>。複習可以看 <a href="../../reference/patterns.html">Pattern 速查表</a>的工具設計部分。</p>
+<p><b>貼一段你的 agent 失敗的 transcript 給我（先拿掉個資）</b>，我們一起判斷該改規格還是回傳。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/writing-tools-for-agents#running-an-evaluation">Writing effective tools for agents</a>〉的 Running an evaluation 與 <a href="https://www.anthropic.com/research/writing-tools-for-agents#collaborating-with-agents">Collaborating with agents</a> 兩節，以及官方的 <a href="https://platform.claude.com/cookbook/tool-evaluation-tool-evaluation">Tool evaluation cookbook</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
@@ -82,6 +295,13 @@ trace(document.getElementById("trace"), {
     ["model", "換做下一件事：再查一次訂單，再用 UUID 呼叫 get_detail，然後呼叫 update_record"],
     ["code", "又是兩次 E422，備註沒有寫入"]],
     sum: "7 次工具呼叫、3 次錯誤，兩件事都沒完成。診斷：說明分不出用途，參數只叫 id，錯誤訊息也沒說要填什麼。" },
+  "只改規格：繞路才通過": { steps: [
+    ["model", "說明清楚了，知道要先呼叫 shop_orders_search"],
+    ["code", "仍然回傳原始 JSON，沒有叫 order_id 的欄位"],
+    ["model", "呼叫 shop_shipments_track，先填 UUID，再填 cus_15f9a，都是 E422"],
+    ["model", "第三次填 1042，成功"],
+    ["model", "加備註時，同樣的三個值又從頭試一遍"]],
+    sum: "7 次工具呼叫、4 次錯誤，最後通過。只看通過率，會以為已經修好了。" },
   "v2：通過": { steps: [
     ["model", "要追蹤包裹，選 shop_shipments_track。參數說明寫著：編號由 shop_orders_search 取得"],
     ["model", "先呼叫 shop_orders_search，填入 Email"],
@@ -98,7 +318,9 @@ quiz(document.getElementById("quiz"), ["先改規格", "先改回傳"], [
   { q: "agent 在 query 一律加上年份，搜尋結果因此偏掉。", a: 0, why: "這是原文的真實例子，靠改工具說明解決。" },
   { q: "agent 收到 E422 後，換了三個值亂試。", a: 1, why: "錯誤訊息也是回傳。說出哪個值有問題、正確的格式，以及去哪裡取得。" },
   { q: "任務都通過，但每次查詢都帶回三千個 token，只用到兩個欄位。", a: 1, why: "通過率看不出這個問題，token 用量才看得出來。" },
-  { q: "參數叫 user，agent 有時填姓名，有時填編號。", a: 0, why: "原文的建議：把 user 改成 user_id，名稱就說清楚要填什麼。" }
+  { q: "參數叫 user，agent 有時填姓名，有時填編號。", a: 0, why: "原文的建議：把 user 改成 user_id，名稱就說清楚要填什麼。" },
+  { q: "改版後，開發任務從 50% 升到 100%，保留任務停在 33%。最可能是？", options: ["保留任務太難，應該換掉", "修改只對看過的題目有效", "再多跑幾次就會上升"], a: 1, why: "這是 overfit 的典型樣子。檢查修改是不是只適用那幾題，改成通用的契約。" },
+  { q: "v2 在規則模型上 7 / 7 通過。接下來該做什麼？", options: ["直接上線，已經滿分", "換成真的模型，每題跑多次再看", "把任務改難，直到規則模型失敗"], a: 1, why: "規則模型只證明評估管線正確。工具好不好用，要看真的模型在多次執行裡的表現。" }
 ]);
 </script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
 </body></html>

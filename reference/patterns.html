@@ -85,12 +85,64 @@
 <p>不論選哪個 pattern，只要用到工具就適用。</p>
 <dl>
 <dt><a href="../lessons/00-foundations/09-tool-design.html">防呆（poka-yoke）</a></dt><dd>用在：模型常填錯同一個參數。<br>小心：能拿掉參數或用 enum 限制，就不要只靠說明提醒。</dd>
-<dt><a href="../lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html">合併工具</a></dt><dd>用在：幾個呼叫總是照固定順序一起出現。<br>小心：風險不同，或中間需要模型判斷時，要分開。</dd>
-<dt><a href="../lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html">命名空間</a></dt><dd>用在：接上多個服務，工具名稱開始相近。<br>小心：前綴或後綴的效果因模型而異，用自己的 eval 決定。</dd>
-<dt><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">語意化識別符</a></dt><dd>用在：回傳裡有 UUID、狀態代碼或時間戳。<br>小心：下一個工具需要的 ID 仍要拿得到。</dd>
-<dt><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">response_format</a></dt><dd>用在：有時只要閱讀，有時還要接著呼叫其他工具。<br>小心：預設用 concise，並在說明寫出何時用 detailed。</dd>
-<dt><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">分頁與截斷</a></dt><dd>用在：回傳可能很長。<br>小心：要說明還有多少、怎麼繼續；依 token 截斷時用 offset，不用頁碼。</dd>
-<dt><a href="../lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html">用 eval 改進工具</a></dt><dd>用在：要改工具，或要證明改了有用。<br>小心：除了通過率，也要看呼叫次數、錯誤與 token；留一組任務不看。</dd>
+</dl>
+<dl class="glossary">
+<dt id="p-consolidation">合併工具</dt>
+<dd><b>定義</b><span>讓一個工具在內部完成固定的多個步驟。</span></dd>
+<dd><b>後端類比</b><span>把三支 API 組好再回傳的 BFF。</span></dd>
+<dd><b>適合</b><span>幾個呼叫總是照固定順序一起出現，中間不需要判斷。</span></dd>
+<dd><b>不要用</b><span>風險不同、中間需要模型判斷，或參數互不相干。硬合併會變成什麼都管的萬用工具。</span></dd>
+<dd><b>失敗時</b><span>其中一個來源失敗，仍回傳其他資料，並寫明缺了什麼。必要的來源失敗，才整體失敗。</span></dd>
+<dd><b>成本</b><span>呼叫次數與規格長度都減少。工具內部的程式變多，要自己維護與測試。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html">M1-01</a></span></dd>
+<dt id="p-namespacing">命名空間</dt>
+<dd><b>定義</b><span>用共同的前綴標明工具屬於哪個服務與資源。</span></dd>
+<dd><b>後端類比</b><span>API 路徑的前綴，或 package 名稱。</span></dd>
+<dd><b>適合</b><span>接上多個服務，工具名稱開始相近。</span></dd>
+<dd><b>不要用</b><span>只有少數幾個工具，又都屬於同一個系統。用途重疊的工具要合併或刪除，加前綴沒有用。</span></dd>
+<dd><b>失敗時</b><span>模型仍然選錯，就看說明有沒有寫出使用時機。前綴或後綴的效果因模型而異，用自己的 eval 決定。</span></dd>
+<dd><b>成本</b><span>名稱稍微變長，幾乎沒有其他成本。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html">M1-01</a></span></dd>
+<dt id="p-semantic-id">語意化識別符</dt>
+<dd><b>定義</b><span>回傳看得懂的名稱或編號，取代 UUID、狀態代碼與時間戳。</span></dd>
+<dd><b>後端類比</b><span>網址用 slug，不用流水號。</span></dd>
+<dd><b>適合</b><span>模型要閱讀、引用或轉述這筆資料。</span></dd>
+<dd><b>不要用</b><span>結果是給程式處理的，就保留原始格式。下一個工具需要的 ID 仍要拿得到。</span></dd>
+<dd><b>失敗時</b><span>名稱可能重複時，多附一個能分辨的欄位，例如城市。沒看過的代碼標示「未知」，不要猜。</span></dd>
+<dd><b>成本</b><span>Token 通常減少。多一份對照表要跟著 API 更新。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">M1-02</a></span></dd>
+<dt id="p-response-format">response_format</dt>
+<dd><b>定義</b><span>讓模型用參數選擇 concise 或 detailed。</span></dd>
+<dd><b>後端類比</b><span>REST API 的 <code>?view=summary</code>。</span></dd>
+<dd><b>適合</b><span>有時只要閱讀，有時還要接著呼叫其他工具。</span></dd>
+<dd><b>不要用</b><span>後面沒有工具要用 ID，或 ID 本來就很短，直接附上就好。</span></dd>
+<dd><b>失敗時</b><span>預設用 concise，並在說明寫出何時用 detailed。填錯時列出可用的值。</span></dd>
+<dd><b>成本</b><span>Concise 較省 token。選錯時要多查一次。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">M1-02</a></span></dd>
+<dt id="p-pagination">分頁與截斷</dt>
+<dd><b>定義</b><span>回傳設上限，並說明還有多少、怎麼繼續。</span></dd>
+<dd><b>後端類比</b><span>列表 API 的 <code>limit</code> 與 <code>next_cursor</code>。</span></dd>
+<dd><b>適合</b><span>回傳的筆數或長度沒有保證。</span></dd>
+<dd><b>不要用</b><span>資料固定又很短。</span></dd>
+<dd><b>失敗時</b><span>絕對不要安靜地截斷。依 token 截斷時用 offset，不用頁碼；資料一直在變，改用 cursor。每次至少列一筆，才會前進。</span></dd>
+<dd><b>成本</b><span>單次 token 有上限。需要全部資料時，來回次數增加。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">M1-02</a></span></dd>
+<dt id="p-actionable-error">可行動的錯誤訊息</dt>
+<dd><b>定義</b><span>錯誤訊息寫出哪個值有問題、正確的格式，以及下一步。</span></dd>
+<dd><b>後端類比</b><span>400 回應裡的逐欄驗證結果。</span></dd>
+<dd><b>適合</b><span>模型可以靠修改參數解決的錯誤。</span></dd>
+<dd><b>不要用</b><span>查不到資料不是錯誤，用一般回傳說明。內部細節（stack trace、SQL）只寫進 log。</span></dd>
+<dd><b>失敗時</b><span>同樣的錯誤一再出現，就改參數規格，不要只改訊息。模型解決不了的，明說要轉交真人。</span></dd>
+<dd><b>成本</b><span>多幾個字，省下好幾次亂試。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">M1-02</a></span></dd>
+<dt id="p-eval-iteration">用 eval 改進工具</dt>
+<dd><b>定義</b><span>用固定的任務量測，從 transcript 找原因，一次改一件事再重跑。</span></dd>
+<dd><b>後端類比</b><span>效能調校：量測、找瓶頸、修改、再量測。</span></dd>
+<dd><b>適合</b><span>要改工具，或要證明改了有用。</span></dd>
+<dd><b>不要用</b><span>工具還在大改，或問題明顯到不用量。</span></dd>
+<dd><b>失敗時</b><span>保留任務沒有跟著進步，就懷疑 overfit。除了通過率，也要看呼叫次數、錯誤與 token，並逐題比較有沒有退步。</span></dd>
+<dd><b>成本</b><span>寫題目與重複執行都要花錢，真的模型每題要跑很多次。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html">M1-03</a></span></dd>
 </dl>
 <h2>Context 管理</h2>
 <p>目標是用最少的高訊號 token 得到想要的結果。由上往下，先用簡單的。</p>

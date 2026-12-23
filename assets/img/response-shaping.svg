@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#5b5d54" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="440" fill="#fff"/>
+<text x="170" y="40" fill="#33342f" font-size="20" font-weight="700">API 給的欄位</text>
+<text x="500" y="40" fill="#33342f" font-size="20" font-weight="700">工具的處理</text>
+<text x="830" y="40" fill="#33342f" font-size="20" font-weight="700">模型讀到的</text>
+<rect x="30" y="62" width="280" height="76" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/>
+<rect x="380" y="62" width="240" height="76" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/>
+<rect x="690" y="62" width="280" height="76" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/>
+<path d="M316 100H372" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M626 100H682" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="170" y="95" fill="#33342f" font-size="17" font-weight="400">requester_name</text>
+<text x="170" y="121" fill="#33342f" font-size="17" font-weight="400">subject</text>
+<text x="830" y="106" fill="#3f7a1d" font-size="17" font-weight="400">王小明：耳機左耳沒有聲音</text>
+<text x="500" y="107" fill="#5a4fae" font-size="19" font-weight="700">原樣保留</text>
+<rect x="30" y="154" width="280" height="76" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/>
+<rect x="380" y="154" width="240" height="76" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/>
+<rect x="690" y="154" width="280" height="76" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/>
+<path d="M316 192H372" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M626 192H682" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="170" y="187" fill="#33342f" font-size="17" font-weight="400">status_code</text>
+<text x="170" y="213" fill="#33342f" font-size="17" font-weight="400">created_at</text>
+<text x="830" y="187" fill="#3f7a1d" font-size="17" font-weight="400">[處理中]</text>
+<text x="830" y="213" fill="#3f7a1d" font-size="17" font-weight="400">2026-12-20</text>
+<text x="500" y="199" fill="#5a4fae" font-size="19" font-weight="700">翻成看得懂的文字</text>
+<rect x="30" y="246" width="280" height="76" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/>
+<rect x="380" y="246" width="240" height="76" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/>
+<rect x="690" y="246" width="280" height="76" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/>
+<path d="M316 284H372" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M626 284H682" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="170" y="290" fill="#33342f" font-size="17" font-weight="400">thread_ts</text>
+<text x="830" y="290" fill="#3f7a1d" font-size="17" font-weight="400">thread_id=1766000000.123456</text>
+<text x="500" y="291" fill="#5a4fae" font-size="19" font-weight="700">detailed 才附上</text>
+<rect x="30" y="338" width="280" height="76" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/>
+<rect x="380" y="338" width="240" height="76" fill="#fbefec" stroke="#eea48d" stroke-width="2"/>
+<rect x="690" y="338" width="280" height="76" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/>
+<path d="M316 376H372" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M626 376H682" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="170" y="371" fill="#33342f" font-size="17" font-weight="400">uuid、requester_uuid</text>
+<text x="170" y="397" fill="#33342f" font-size="17" font-weight="400">avatar_256px_url、mime_type</text>
+<text x="830" y="382" fill="#5b5d54" font-size="17" font-weight="400">（沒有）</text>
+<text x="500" y="383" fill="#b8431f" font-size="19" font-weight="700">不回傳</text>
+</svg>

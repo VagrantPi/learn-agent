@@ -3,72 +3,269 @@
 <title>M1-01：工具的範圍與命名</title><link rel="stylesheet" href="../../assets/style.css">
 <link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
-<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/writing-tools-for-agents#choosing-the-right-tools-for-agents">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/writing-tools-for-agents#choosing-the-right-tools-for-agents">原文（選讀）</a></nav>
 <main>
 <h1>別把 REST API 直接交給模型</h1>
-<p class="lead">M0-09 把一個工具寫好。這課往前一步：該有哪些工具？你會學到兩個方法。<b>合併（consolidation）</b>是讓一個工具做完一整段工作，<b>命名空間（namespacing）</b>是用共同的前綴把相關工具分組。學完後，你能把一組 CRUD endpoint 重構成 agent 用得順的工具。</p>
+<p class="lead">M0-09 教你把<b>一個</b>工具寫好。這課往前一步：後端有幾十支 API 時，該給模型<b>哪些</b>工具？學完後，你能把一組 CRUD endpoint 重構成幾個好選、好用的工具，也說得出什麼時候不該合併。</p>
+<p>先備知識：<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的 agent 迴圈，以及 <a href="../00-foundations/09-tool-design.html">M0-09</a> 的工具說明與防呆設計。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>1:1 API wrapper（一比一包裝）</dt><dd>一支 endpoint 包成一個工具，名稱和參數照抄。像把資料庫的每張表都直接開成一支 API，省事，但使用的人要自己拼湊。</dd>
+<dt>Workflow-oriented tool（工作流導向的工具）</dt><dd>一個工具對應一件完整的工作，例如「追蹤客人的訂單」。像 BFF（backend for frontend），依畫面的需要，把好幾支 API 的結果組好再回傳。</dd>
+<dt>Tool granularity（工具粒度）</dt><dd>一個工具做多少事。像決定一個 service method 要切多細。</dd>
+<dt>Consolidation（合併）</dt><dd>把總是一起用的幾個步驟，收進同一個工具。像把三次資料庫查詢收進一個 repository method。</dd>
+<dt>Namespacing（命名空間）</dt><dd>用共同的前綴，標明工具屬於哪個服務。像 API 路徑的 <code>/shop/orders</code>，或 Go 的 package 名稱。</dd>
+<dt>Tool selection confusion（選擇混淆）</dt><dd>好幾個工具看起來都能用，模型分不出該選哪個。像 codebase 裡同時有 <code>getUser</code>、<code>fetchUser</code>、<code>loadUser</code>。</dd>
+<dt>Schema bloat（規格膨脹）</dt><dd>工具太多或說明太長，光是規格就占掉大量 token。像每個 request 都帶著一份很大的 header。</dd>
+<dt>Tool contract（工具契約）</dt><dd>名稱、說明、參數和回傳，合起來就是你和模型的約定。像 API 契約。不像的地方：呼叫端不是照規格寫好的程式，它每次都可能做出不同的選擇。</dd>
+<dt>MCP（Model Context Protocol）</dt><dd>讓 agent 連接外部工具的通用協定。像資料庫驅動程式的共同介面，照著實作就接得上。</dd>
+</dl>
+
+<h2>問題：九個工具，沒有一個順手</h2>
+<p>你要替客服做一個 agent。客服問：「amy@example.com 的藍牙耳機到哪了？」後端本來就有 API，最快的做法是一支包一個工具：</p>
+<pre data-lang="json">[
+  { "name": "get_customer_by_email", "description": "取得客戶。",
+    "input_schema": { "type": "object", "properties": { "email": { "type": "string", "description": "email" } },
+                      "required": ["email"], "additionalProperties": false } },
+  { "name": "list_orders", "description": "列出訂單。",
+    "input_schema": { "type": "object", "properties": { "customer_id": { "type": "string", "description": "customer_id" } },
+                      "required": ["customer_id"], "additionalProperties": false } },
+  { "name": "get_shipment", "description": "取得包裹。",
+    "input_schema": { "type": "object", "properties": { "order_id": { "type": "string", "description": "order_id" } },
+                      "required": ["order_id"], "additionalProperties": false } }
+]</pre>
+<p class="soft">這裡只列三個。完整的還有 <code>get_customer</code>、<code>get_order</code>、<code>list_shipment_events</code>，以及三個都叫「搜尋內容」的 <code>search</code>、<code>search_items</code>、<code>find</code>。</p>
+<p>每個工具都能正常運作，問題出在組合起來之後：</p>
+<div class="trace" id="trace"></div>
+<p>原文指出，這是常見的錯誤：只把現有功能或 API endpoint 包一層，<b>不管它適不適合 agent</b>。</p>
+
+<h2>為什麼對程式沒差，對模型差很多？</h2>
+<p>一般的程式串三支 API，多打兩次幾乎沒有成本，中間結果放在變數裡，用完就丟。模型沒有變數，它的「記憶」就是 <code>messages</code>。走完「一個 endpoint 一個工具」的流程，最後一次請求要帶著這些：</p>
+<pre data-lang="json">[
+  { "role": "user", "content": "amy@example.com 問：我的藍牙耳機到哪了？" },
+  { "role": "assistant", "content": [{ "type": "tool_use", "id": "call_1", "name": "get_customer_by_email", "input": { "email": "amy@example.com" } }] },
+  { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": "call_1", "content": "{\"id\":\"9f2c-internal\",\"name\":\"陳小美\"}" }] },
+  { "role": "assistant", "content": [{ "type": "tool_use", "id": "call_2", "name": "list_orders", "input": { "customer_id": "9f2c-internal" } }] },
+  { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": "call_2", "content": "[{\"id\":\"1042\",\"item\":\"藍牙耳機\",\"status\":\"運送中\"},{\"id\":\"0987\",\"item\":\"手機殼\",\"status\":\"已送達\"}]" }] },
+  { "role": "assistant", "content": [{ "type": "tool_use", "id": "call_3", "name": "get_shipment", "input": { "order_id": "1042" } }] },
+  { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": "call_3", "content": "{\"location\":\"中壢轉運站\",\"updated\":\"12-18\"}" }] }
+]</pre>
+<p>這份歷史透露了三種代價：</p>
+<ul>
+<li><b>每一步都重送。</b>API 是無狀態的，所以四次呼叫，每次都要帶著九個工具的規格和之前所有的內容。用範例資料估算，四次請求的輸入合計約 2,500 tokens；改成一個工具後是兩次，約 700。</li>
+<li><b>每一步都可能抄錯。</b><code>9f2c-internal</code> 是模型一個字一個字「寫」出來的，不是複製貼上。代號越長、越沒有意義，越容易寫錯。</li>
+<li><b>每一步都可能選錯。</b>四次都要從九個工具裡挑，任何一次走錯，後面都會歪掉。</li>
+</ul>
+<p>原文用通訊錄說明同一件事。程式可以把聯絡人一筆一筆檢查，記憶體很便宜。但如果工具回傳<b>所有</b>聯絡人，模型就得逐字讀完，像為了找一個人，把整本通訊錄從第一頁翻到最後一頁。所以該提供的是 <code>search_contacts</code>，不是 <code>list_contacts</code>。</p>
+
+<h2>方法一：合併，一個工具做完一件工作</h2>
 <figure><img src="../../assets/img/tool-consolidation.svg" width="1000" height="470" alt="左邊：模型分別呼叫查客人、列訂單、查包裹三個工具，中間結果都經過模型。右邊：模型只呼叫 shop_orders_track，三個步驟在工具內依序完成">
 <figcaption>綠色是模型，紫色是程式碼。</figcaption></figure>
-<blockquote><p>原文：工具是<b>確定性的系統</b>和<b>非確定性的 agent</b> 之間的契約。常見的錯誤，是只把現有的功能或 API endpoint 包一層，不管它適不適合 agent。</p></blockquote>
-
-<h2>同一個後端，兩種工具</h2>
-<p>客人用 Email 來信：「我的藍牙耳機到哪了？」後端有三個 endpoint：查客人、列訂單、查包裹。以下是可能發生的過程：</p>
-<div class="trace" id="trace"></div>
-<p>對程式來說，多打兩次 API 幾乎沒有成本。對 agent 來說，每一步都要再送一次完整的對話，中間結果也會一直留在 context（模型一次能處理的內容）裡。</p>
-
-<h2>合併：以工作為單位，不以 endpoint 為單位</h2>
-<p>完整程式在 <code>code/01-tool-context-mcp/01-tool-naming-and-scoping/main.ts</code>。</p>
-<pre data-lang="ts">run: async (input) =&gt; {
-  const customer = await backend.findCustomer(email);
-  if (!customer) throw new Error(`找不到 ${email} 的客人。請向客人確認……`);
-  const orders = await backend.listOrders(customer.id);  // 內部 id 不經過模型
-  ……  // 運送中的訂單，順便查包裹位置
+<p>查客人、列訂單、查包裹，順序永遠一樣，中間也不需要判斷。那就寫在程式裡，只給模型一個工具：</p>
+<pre data-lang="json">{
+  "name": "shop_orders_track",
+  "description": "用 Email 查客人的訂單與包裹位置。客人問訂單狀態、包裹到哪裡、為什麼還沒到貨時使用。",
+  "strict": true,
+  "input_schema": {
+    "type": "object",
+    "properties": { "customer_email": { "type": "string", "description": "客人的 Email" } },
+    "required": ["customer_email"],
+    "additionalProperties": false
+  }
 }</pre>
-<p>原文舉的例子：</p>
+<p>模型得到的結果是：</p>
+<pre data-lang="text">1042｜藍牙耳機｜運送中｜中壢轉運站（12-18）
+0987｜手機殼｜已送達</pre>
+<p>內部代號 <code>9f2c-internal</code> 從頭到尾沒有出現。模型看不到，就不可能抄錯，也不會不小心告訴客人。</p>
+<p>怎麼找出該合併的工具？<b>從工作出發，不要從 API 出發。</b>先寫下使用者真的會提出的要求，再看每個要求需要哪些步驟。原文的三個例子：</p>
 <table><thead><tr><th>不要只給</th><th>考慮改成</th></tr></thead><tbody>
-<tr><td><code>list_users</code>、<code>list_events</code>、<code>create_event</code></td><td><code>schedule_event</code>：找出空檔並建立活動</td></tr>
+<tr><td><code>list_users</code>、<code>list_events</code>、<code>create_event</code></td><td><code>schedule_event</code>：找出大家的空檔，並建立活動</td></tr>
 <tr><td><code>read_logs</code></td><td><code>search_logs</code>：只回傳相關的幾行與前後文</td></tr>
 <tr><td><code>get_customer_by_id</code>、<code>list_transactions</code>、<code>list_notes</code></td><td><code>get_customer_context</code>：一次整理好客人的近況</td></tr></tbody></table>
-<div class="note"><p><b>補充：什麼時候不要合併</b></p>
-<ul><li><b>風險不同。</b>查詢和退款放在一起，就沒辦法只對退款要求真人核准（M0-08）。</li>
-<li><b>中間需要判斷。</b>查完之後要做什麼，得由模型看過結果才決定，就留成兩個工具。</li>
-<li><b>不是每次都一起用。</b>硬合併會讓多數呼叫帶回用不到的資料。</li></ul>
-<p>原文的標準是：每個工具都要有<b>清楚而且不重複的用途</b>。</p></div>
+<p>原文也建議<b>先做少數幾個</b>，對準影響最大的工作，確認有用再增加。工具變多，不一定會讓結果變好。</p>
 
-<h2>命名空間：名稱先回答「這是誰的」</h2>
-<p>客服 agent 常同時接上好幾個系統，每個系統都有自己的「搜尋」。</p>
-<pre data-lang="ts">// 改良前：該用哪一個？
-search        search_items        find
+<h3>什麼時候不要合併？</h3>
+<p>合併做過頭，會變成另一種災難。看看這個什麼都能做的工具（示意，不在範例程式裡）：</p>
+<pre data-lang="json">{
+  "name": "crm_manage",
+  "description": "管理客戶。",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "action": { "type": "string", "enum": ["search", "get", "update", "refund", "delete"] },
+      "customer_id": { "type": "string" }, "name": { "type": "string" }, "order_id": { "type": "string" },
+      "amount": { "type": "number" }, "new_email": { "type": "string" }, "reason": { "type": "string" }
+    },
+    "required": ["action"]
+  }
+}</pre>
+<p>工具只剩一個，但難題只是搬了家：模型要自己猜 <code>refund</code> 需要哪些欄位，規格也擋不住「<code>delete</code> 卻填了 <code>amount</code>」。遇到以下情況就要分開：</p>
+<ul>
+<li><b>風險不同。</b>查詢可以直接執行，退款要真人核准。這個專案的核准是<b>以工具為單位</b>（M0-08 的 <code>needsApproval</code>），放在一起就只能全部要核准，或全部不用。</li>
+<li><b>中間需要判斷。</b>查完包裹，再決定補寄、退款還是等待。下一步取決於查到什麼，這正是模型該做的事。</li>
+<li><b>不是每次都一起用。</b>硬合併會讓多數呼叫帶回用不到的資料。</li>
+<li><b>參數互不相干。</b>選填欄位越加越多，而且各自只對某個動作有效，就是該拆開的訊號。</li>
+</ul>
+<div class="note"><p><b>和官方文件對照：<code>action</code> 參數一定不好嗎？</b></p>
+<p>不一定。Claude 官方文件建議把相關的操作合併，還舉了把 <code>create_pr</code>、<code>review_pr</code>、<code>merge_pr</code> 用一個 <code>action</code> 參數合成一個工具的例子，因為選項少，模型比較好選。兩種建議看的是不同的問題：官方在意<b>好不好選</b>，上面的清單在意<b>管不管得住</b>。</p>
+<p>我們的補充建議是：同一種資源、風險相同、參數幾乎一樣，才用 <code>action</code> 合併。如果風險不同又想合併，核准就要能看參數決定，例如只有 <code>merge</code> 才問真人。</p></div>
+<p>最後用原文的標準檢查：<b>每個工具都有清楚、而且不和別人重複的用途</b>嗎？</p>
 
-// 改良後：服務_資源_動作
-shop_orders_track
-helpdesk_tickets_search
-helpcenter_articles_search</pre>
-<p>接上多個 MCP server 時特別需要這樣做。MCP（Model Context Protocol）是讓 agent 連接外部工具的通用協定，所以工具常常出自不同團隊，名稱很容易相近。</p>
-<p>服務名稱該放前面還是後面？原文說兩者在他們的評估裡<b>有明顯差異，而且因模型而異</b>，建議用自己的 eval 決定。官方的<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#best-practices-for-tool-definitions">現行文件</a>則建議用服務名稱當前綴。可以先用前綴，有數據再改。</p>
+<h2>方法二：命名空間，名稱先回答「這是誰的」</h2>
+<p>客服 agent 常同時接上商店、工單系統和說明中心，每個系統都有自己的「搜尋」：</p>
+<pre data-lang="text">改良前                        改良後：服務_資源_動作
+search        搜尋內容。       helpcenter_articles_search   搜尋說明中心的公開文章……
+search_items  搜尋內容。       helpdesk_tickets_search      搜尋過去的客服工單……
+find          搜尋內容。       （沒有對應的工作，直接拿掉）</pre>
+<p>左邊的三個，連寫的人隔週回來都分不出差別。右邊看名稱就知道歸屬：客人問退貨政策，找 <code>helpcenter</code>；想知道以前反映過什麼，找 <code>helpdesk</code>。前綴先把範圍縮小到一個服務，再比對資源和動作，和你看 API 路徑的方式一樣。</p>
+<p>接上多個 MCP server 時特別需要。工具可能來自不同團隊，總數可以到上百個，撞名幾乎無法避免。有些 MCP client 會自動加上前綴。</p>
+<p><b>服務名稱該放前面還是後面？</b>原文說，兩種做法在他們的評估裡有明顯差異，而且<b>因模型而異</b>，建議用自己的評估決定。官方文件則直接建議放在前面。沒有數據時先用前綴，之後有評估再調整。</p>
+<h3>什麼時候不需要？</h3>
+<p>只有三、四個工具，又都屬於同一個系統時，加前綴只會讓名稱變長。另外，命名空間救不了重疊的用途：<code>shop_orders_get</code> 和 <code>shop_orders_fetch</code> 一樣難選，那是該合併或刪掉。</p>
 
-<h2>量量看</h2>
-<p>工具規格每次請求都會送出，所以工具越多，每一步的固定成本越高。執行 <code>node 01-tool-context-mcp/01-tool-naming-and-scoping/main.ts</code>：</p>
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/01-tool-context-mcp/01-tool-naming-and-scoping/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>改良前的 9 份規格、改良後的 3 份，以及量測選對率的程式。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>4 項測試：選對率與長度、只改說明的代價、內部編號不外流、錯誤訊息</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：把五個 CRUD 變成兩個工具</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 5 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
+</tbody></table>
+<p>還會用到 <code>code/shared/</code> 的兩個新檔案：<code>rule-model.ts</code>（規則模型）和 <code>tokens.ts</code>（估算 token）。</p>
+
+<h3>規則模型是什麼？和 fake.ts 差在哪？</h3>
+<p>Module 0 的 <code>fakeLlm</code> 照劇本回話，<b>不會看你的工具</b>。如果用它來比較，等於自己寫下「改良前選錯、改良後選對」，什麼也沒證明。所以這課改用<b>規則模型</b>：它真的會讀工具的名稱和說明，再用固定的規則挑一個。</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="fakeLlm、規則模型與真的 Claude 比較表"><table style="min-width:600px"><thead><tr><th style="width:110px"></th><th><code>fakeLlm</code></th><th>規則模型</th><th>真的 Claude</th></tr></thead><tbody>
+<tr><td><b>怎麼決定</b></td><td>念劇本</td><td>數相同的詞</td><td>理解語意</td></tr>
+<tr><td><b>改工具會影響嗎？</b></td><td>不會</td><td>會</td><td>會</td></tr>
+<tr><td><b>每次結果</b></td><td>相同</td><td>相同</td><td>可能不同</td></tr>
+<tr><td><b>適合驗證</b></td><td>你的程式流程</td><td>規格有沒有給足線索</td><td>實際好不好用</td></tr>
+</tbody></table></div>
+
+<p>規則很簡單。它把中文切成相鄰的兩個字，「運費規定是什麼」變成「運費、費規、規定、定是、是什、什麼」，再數每個工具的名稱和說明裡出現幾個。<code>helpcenter_articles_search</code> 的說明有「運費規定」，得到 3 分；另外兩個工具各 1 分，所以選它。</p>
+<p>有兩條額外的規則：最高分有兩個以上，就算<b>分不出來</b>，不讓運氣好的猜測算成答對；說明裡含有「請改用」的句子不計分，因為那是在講別的工具。</p>
+<p>它省略了什麼：</p>
+<ul>
+<li><b>語意。</b>問「寄過來要多少錢？」，它會分不出來，因為沒有相同的字。真的模型知道這是在問運費。</li>
+<li><b>不固定。</b>它每次都選一樣的。真的模型同一題可能選不同的工具。</li>
+<li><b>延遲、費用與限流。</b>它在本機執行，完全沒有這些問題。</li>
+</ul>
+
+<h3>量量看</h3>
+<p>在 <code>code/</code> 執行，不需要 API key：</p>
+<pre data-lang="sh">node 01-tool-context-mcp/01-tool-naming-and-scoping/main.ts</pre>
 <table><thead><tr><th></th><th>改良前</th><th>改良後</th></tr></thead><tbody>
 <tr><td>工具數量</td><td>9</td><td>3</td></tr><tr><td>規格長度（近似 token）</td><td>470</td><td>271</td></tr><tr><td>第一步選對工具</td><td>0 / 5</td><td>5 / 5</td></tr></tbody></table>
-<p class="soft">選工具的是課程附的「規則模型」：它比對任務和工具名稱、說明有幾個相同的詞，分不出高下就算選錯。它比真的模型笨得多，所以 0 分不代表 Claude 也會全錯。這個數字只告訴你：規格本身有沒有提供足夠的線索。</p>
+<p>這些數字要打折看：</p>
+<ul>
+<li><b>0 分不代表 Claude 也會全錯。</b>例如工具寫「客戶」，問題寫「客人」，規則模型就對不上，真的模型不會被這個難倒。但三個一模一樣的「搜尋內容」，換誰來都分不出來。</li>
+<li><b>滿分也不代表做得好。</b>說明和考題是同一個人寫的，用詞本來就接近。它只證明規格裡<b>有</b>足夠的線索。</li>
+<li><b>token 是估算。</b>中文一字算 1，其他每 4 個字元算 1，只能比較長短，不能算費用。</li>
+</ul>
+<p>真正的評估要用真的模型和真實的問題，做法在 M1-03。</p>
 
-<h2>這兩個功能，該不該合併？</h2>
+<h3>逐段解析 main.ts</h3>
+<p class="soft">為了方便閱讀，以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：後端長什麼樣。</b></p>
+<pre data-lang="ts">export type Backend = {
+  findCustomer: (email: string) =&gt; Promise&lt;{ id: string; name: string } | undefined>;
+  listOrders: (customerId: string) =&gt; Promise&lt;{ id: string; item: string; status: string }[]>;
+  getShipment: (orderId: string) =&gt; Promise&lt;{ location: string; updated: string } | undefined>;
+};</pre>
+<p>三支既有的 API，後面的需要前面的結果。它們沒有錯，也不用改。改的是<b>交給模型的那一層</b>。</p>
+<p><b>第二段：合併後的工具。</b></p>
+<pre data-lang="ts">export function trackOrders(backend: Backend): AgentTool {
+  return {
+    spec: TRACK_SPEC,
+    run: async (input) =&gt; {
+      const email = stringField(input, "customer_email");
+      const customer = await backend.findCustomer(email);
+      if (!customer) throw new Error(`找不到 ${email} 的客人。請向客人確認下單時使用的 Email。`); // 1
+      const orders = await backend.listOrders(customer.id);                                   // 2
+      if (orders.length === 0) return `${customer.name} 沒有任何訂單。`;                        // 3
+      const lines = await Promise.all(orders.map(async (o) =&gt; {                               // 4
+        const shipment = o.status === "運送中" ? await backend.getShipment(o.id) : undefined;  // 5
+        return `${o.id}｜${o.item}｜${o.status}${shipment ? `｜${shipment.location}（${shipment.updated}）` : ""}`;
+      }));
+      return lines.join("\n");
+    },
+  };
+}</pre>
+<ol>
+<li>合併之後，模型看不到是哪一步失敗，所以錯誤訊息要說清楚，並告訴它下一步。</li>
+<li><code>customer.id</code> 只在這個函式裡流動，從來不進入 <code>messages</code>。</li>
+<li>沒有訂單是正常的答案，用回傳，不用丟錯誤（M0-09）。</li>
+<li>每筆訂單的包裹可以同時查，不用排隊（M0-05）。</li>
+<li>只有運送中的才查包裹，不做沒有用的呼叫。</li>
+</ol>
+<div class="note"><p><b>這個範例還不能直接上線</b></p>
+<ul><li><b>沒有檢查權限。</b>填任何 Email 都查得到，只適合有權查所有客人的<b>內部客服</b>使用。如果是客人自己在對話，Email 要從登入狀態帶入。</li>
+<li><b>一個包裹查詢失敗，整個工具就失敗。</b><code>Promise.all</code> 只要有一個出錯就全部出錯。練習會要你處理這件事。</li>
+<li><b>沒有筆數上限。</b>有五百筆訂單的客人，會全部倒給模型。M1-02 會處理。</li></ul></div>
+<p><b>第三段：量測選對率。</b></p>
+<pre data-lang="ts">export const CASES = [
+  { request: "客人問包裹到哪裡了", right: ["get_customer_by_email", "shop_orders_track"] },
+  …
+];
+
+export function accuracy(specs, cases): number {
+  return cases.filter((c) =&gt; c.right.includes(pickTool(specs, c.request) ?? "")).length / cases.length;
+}</pre>
+<p><code>right</code> 列出可以接受的<b>第一步</b>。兩組工具的名稱不同，所以各有一個答案：改良前要先查客人，改良後直接追蹤。<code>pickTool</code> 分不出來時回傳 <code>undefined</code>，用 <code>?? ""</code> 換成空字串，自然不會答對。</p>
+<p>測試還有一項值得看：只把九個工具的說明寫得更清楚、不合併，<b>規格反而更長</b>。工具數量不減，把說明寫好的代價就會乘以九。所以先決定要留哪些工具，再仔細寫說明。</p>
+
+<h2>確認你真的懂了</h2>
+<p>前六題判斷：這些功能該合併成一個工具，還是分開？</p>
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：把五個 CRUD 變成兩個工具</h2>
-<p>客服要先了解來電的客人，現在得呼叫好幾次。把它們重構成 <code>crm_customers_search</code> 和 <code>crm_customers_get_context</code>。</p>
-<ol><li>打開 <code>code/01-tool-context-mcp/01-tool-naming-and-scoping/exercise.ts</code>，完成 <code>crmTools</code>。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 01-tool-context-mcp/01-tool-naming-and-scoping/exercise.test.ts</pre></li></ol>
-<p>第 5 項是合併帶來的新問題：三個來源壞了一個，不該讓整個工具都失敗。</p>
+<p>客服接到電話，要先了解這位客人，現在得用五個工具拼湊。打開 <code>exercise.ts</code>，完成 <code>crmTools(crm)</code>，回傳兩個工具，每個都有 <code>spec</code> 和 <code>run</code>。<code>crm</code> 提供四個查詢：<code>searchCustomers</code>、<code>getCustomer</code>、<code>listTransactions</code>、<code>listNotes</code>。</p>
+<h3>1. crm_customers_search</h3>
+<p>參數是 <code>name</code>。每位客人一行，例如：</p>
+<pre data-lang="text">C-101｜王小明｜台北
+C-205｜王小明｜高雄</pre>
+<p>城市不能省，否則兩位王小明看起來一樣，模型只能猜。找不到時丟出錯誤，訊息包含查詢的姓名。</p>
+<h3>2. crm_customers_get_context</h3>
+<p>參數是 <code>customer_id</code>，一次回傳姓名、會員等級、最近 3 筆交易與 3 則備註。備註系統壞掉時，結果可以像這樣：</p>
+<pre data-lang="text">王小明（金卡）
+最近交易：
+- 2026-12-04 藍牙耳機 1280 元
+最近備註：
+備註暫時無法取得</pre>
+<p>思路：三個查詢彼此獨立，可以同時送出。但直接用 <code>Promise.all</code>，一個失敗就全部失敗。讓交易和備註<b>各自先處理好自己的失敗</b>，換成一句說明，再一起等。查客人不能這樣做，因為連客人是誰都不知道，其他資料就沒有意義。</p>
+<h3>說明要怎麼寫？</h3>
+<p>測試會用規則模型讀你的說明，看五個情境選不選得對。情境寫在 <code>exercise.ts</code> 的 <code>CASES</code>，例如「用姓名找客戶編號」、「看客服備註，準備挽留方案」。說明要用得上這些詞。這其實有點作弊，是規則模型只認字面的限制；真的模型不需要一字不差，但「寫出使用時機」這個習慣是一樣的。</p>
+<p>另外，<code>customer_id</code> 的說明要寫出它由 <code>crm_customers_search</code> 取得。兩個工具有先後關係時，這句話就是模型的路標。</p>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>剛好兩個工具、參數必填、<code>additionalProperties: false</code>，並寫出編號從哪裡來</td></tr>
+<tr><td>2</td><td>五個情境都選對，而且兩份規格合計比 CRUD 的 286 tokens 短</td></tr>
+<tr><td>3</td><td>分得出同名的客人；找不到時，錯誤包含姓名</td></tr>
+<tr><td>4</td><td>一次拿到完整背景，交易與備註各最多 3 筆；編號不存在時，錯誤提到 <code>crm_customers_search</code></td></tr>
+<tr><td>5</td><td>一個來源失敗，其他資料照樣回傳，並說明缺了什麼</td></tr>
+</tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 5 項全過：</p>
+<pre data-lang="sh">node --test 01-tool-context-mcp/01-tool-naming-and-scoping/exercise.test.ts</pre>
+<p>還沒動手時，5 項都顯示 <code>Error: TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 出現 <code>+ undefined</code>、<code>- false</code>：漏了 <code>additionalProperties: false</code>。</li>
+<li>測試 2 列出「看客服備註，準備挽留方案 → 分不出來」：說明太籠統，沒有寫到這個情境。</li>
+<li>測試 2 顯示「你的規格 402，CRUD 286」這類訊息：說明寫太長了。</li>
+<li>測試 5 顯示 <code>Error: 逾時</code>：一個來源的失敗，讓整個工具跟著失敗。</li>
+</ul>
 
 <h2>回想前幾課</h2>
-<p>1. 練習裡同時查三個來源，這是 M0-05 的哪一種平行？為什麼不需要模型參與？<br>2. M0-09 的 <code>search_my_orders</code> 沒有 <code>customer_id</code> 參數，這課的 <code>shop_orders_track</code> 卻要填 Email。哪一種情境下，後者是安全的？</p>
-<details><summary>看答案</summary><ol><li>Sectioning（分工）。要查哪三個來源是固定的，合併方式也固定，寫在程式裡就好。</li><li>使用者是客服人員，本來就有權查任何客人。如果是客人自己在對話，Email 必須由程式從登入狀態帶入，否則填別人的 Email 就能看到別人的訂單。</li></ol></details>
+<p>1. 練習裡同時查三個來源，這是 M0-05 的哪一種平行？為什麼不需要模型參與？<br>2. M0-09 的 <code>search_my_orders</code> 沒有 <code>customer_id</code> 參數，這課的 <code>shop_orders_track</code> 卻要填 Email。哪一種情境下，後者是安全的？<br>3. 合併成一個工具後，M0-10 設定的「最多 8 步」會更容易還是更難用完？</p>
+<details><summary>看答案</summary><ol><li>Sectioning（分工）。要查哪三個來源是固定的，合併方式也固定，寫在程式裡就好。</li><li>使用者是客服人員，本來就有權查任何客人。如果是客人自己在對話，Email 必須由程式從登入狀態帶入，否則填別人的 Email 就能看到別人的訂單。</li><li>更難用完。同樣的工作從三次工具呼叫變成一次，步數留給真正需要判斷的地方。</li></ol></details>
 
 <h2>接下來</h2>
-<p><b>把你手上一組真實的 API endpoint 貼給我</b>，或貼上你的 <code>crmTools</code>。我陪你判斷哪些該合併、哪些該分開。這課有哪裡不清楚，也可以直接問。</p>
-<p>主要來源：原文 <a href="https://www.anthropic.com/research/writing-tools-for-agents#choosing-the-right-tools-for-agents">Choosing the right tools for agents</a> 與 <a href="https://www.anthropic.com/research/writing-tools-for-agents#namespacing-your-tools">Namespacing your tools</a> 兩節。</p>
+<p>工具選對了，接著看它回傳什麼。<code>shop_orders_track</code> 一行就說完一筆訂單，但真實的 API 一筆可能有幾十個欄位。<a href="02-tool-response-design.html">M1-02</a> 會教你決定留下哪些、怎麼設定上限。</p>
+<p><b>把你手上一組真實的 API endpoint 貼給我</b>，或貼上你的 <code>crmTools</code>。我陪你判斷哪些該合併、哪些該分開。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/writing-tools-for-agents#choosing-the-right-tools-for-agents">Writing effective tools for agents</a>〉的 Choosing the right tools 與 Namespacing your tools 兩節，以及 Claude 官方文件的 <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#best-practices-for-tool-definitions">Best practices for tool definitions</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
@@ -86,7 +283,13 @@ trace(document.getElementById("trace"), {
     ["model", "呼叫 shop_orders_track，填入 Email"],
     ["code", "查客人、列訂單、查包裹，整理成每筆一行"],
     ["model", "回覆：耳機在中壢轉運站"]],
-    sum: "兩次模型呼叫。固定的步驟交給程式，模型只負責理解問題和回覆。" }
+    sum: "兩次模型呼叫。固定的步驟交給程式，模型只負責理解問題和回覆。" },
+  "合併過頭": { steps: [
+    ["model", "只有 crm_manage 一個工具，要先猜 action，再猜要填哪些欄位"],
+    ["code", "缺少 order_id，回傳錯誤"],
+    ["model", "補上 order_id 再試一次"],
+    ["code", "查詢和退款是同一個工具，只能每次都問真人"]],
+    sum: "示意。工具變少了，判斷沒有變少，也無法只管制危險的動作。" }
 });
 quiz(document.getElementById("quiz"), ["應該合併", "應該分開"], [
   { q: "查訂單，以及對訂單退款。", a: 1, why: "風險不同。分開才能只對退款要求真人核准，查詢則直接放行。" },
@@ -94,7 +297,9 @@ quiz(document.getElementById("quiz"), ["應該合併", "應該分開"], [
   { q: "找出大家都有空的時段，再建立會議。", a: 0, why: "這是原文的 schedule_event 例子。但如果要先讓使用者挑時段，中間就有判斷，要分開。" },
   { q: "搜尋公開的說明文章，以及搜尋內部的客服工單。", a: 1, why: "用途和資料來源都不同，內部工單也不能當成公開答案。分開並用命名空間標明。" },
   { q: "讀出整份 log，再從裡面找錯誤訊息。", a: 0, why: "原文的 search_logs：在程式裡過濾，只把相關的幾行交給模型。" },
-  { q: "查包裹狀態，再依狀態決定要補寄、退款還是等待。", a: 1, why: "下一步取決於查到什麼，這正是需要模型判斷的地方。" }
+  { q: "查包裹狀態，再依狀態決定要補寄、退款還是等待。", a: 1, why: "下一步取決於查到什麼，這正是需要模型判斷的地方。" },
+  { q: "模型常在 search、search_items、find 之間選錯，三個的說明都是「搜尋內容」。先做什麼？", options: ["在 system prompt 提醒它小心選", "看各自服務哪件工作，刪掉多餘的，再用前綴和說明區分", "三個都保留，把說明寫得更長"], a: 1, why: "先決定要留哪些，再把留下的寫清楚。全部保留又寫長，每次請求都要多付規格的 token。" },
+  { q: "規則模型給新工具 5 / 5。這證明了什麼？", options: ["Claude 也會全部選對", "規格裡有足夠的字面線索", "這組工具可以上線了"], a: 1, why: "它只比對相同的字，考題和說明又是同一個人寫的。實際好不好用，要用真的模型和真實的問題評估。" }
 ]);
 </script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
 </body></html>

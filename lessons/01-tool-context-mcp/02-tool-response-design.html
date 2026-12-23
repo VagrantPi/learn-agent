@@ -3,70 +3,252 @@
 <title>M1-02：工具回傳設計</title><link rel="stylesheet" href="../../assets/style.css">
 <link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
-<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/writing-tools-for-agents#returning-meaningful-context-from-your-tools">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/writing-tools-for-agents#returning-meaningful-context-from-your-tools">原文（選讀）</a></nav>
 <main>
 <h1>工具回傳的每個字，模型都要讀</h1>
-<p class="lead">API 的回應是給程式解析的，多幾個欄位沒關係。工具的回傳是給模型閱讀的，多的欄位既花 token，又會干擾判斷。學完後，你能設計一份長度有上限、看得懂，而且會告訴模型下一步的回傳。</p>
-<blockquote><p>原文：工具只該回傳<b>高訊號（high signal）</b>的資訊，也就是會影響 agent 下一步或最後回答的內容。優先考慮<b>和情境是否相關</b>，而不是彈性。</p></blockquote>
+<p class="lead">API 的回應是給程式解析的，多幾個欄位沒關係。工具的回傳是給模型<b>閱讀</b>的，多的欄位既花 token，又會干擾判斷。學完後，你能設計一份長度有上限、看得懂，而且會告訴模型下一步的回傳。</p>
+<p>先備知識：<a href="../00-foundations/09-tool-design.html">M0-09</a> 的工具設計，以及 <a href="01-tool-naming-and-scoping.html">M1-01</a> 的合併與命名。</p>
 
-<h2>同樣五筆工單，三種回傳</h2>
-<p>客服問：「最近有哪些耳機的問題？」切換看看模型分別讀到什麼。</p>
-<div class="trace" id="trace"></div>
-<p>三種回傳的長度（近似 token）：</p>
-<div class="bars"><div><span>JSON</span><span><i style="display:block;width:100%"></i></span><b>427</b></div><div><span>detailed</span><span><i style="display:block;width:44%"></i></span><b>187</b></div><div><span>concise</span><span><i style="display:block;width:36%"></i></span><b>152</b></div></div>
-<p class="soft">資料來自 <code>node 01-tool-context-mcp/02-tool-response-design/main.ts</code>。課程用字數估算 token，只適合比較長短，不能拿來算費用。</p>
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Signal-to-noise ratio（訊噪比）</dt><dd>有用的內容占全部的比例。原文說的 high signal（高訊號），就是會影響模型下一步或最後回答的資訊。像 log 裡真正有助於除錯的那幾行，相對於洗版的訊息。</dd>
+<dt>Opaque ID（不透明識別碼）／UUID</dt><dd>看不出指的是什麼的代號，例如 <code>7c9e6679-7425-…</code>。像資料庫的 surrogate key，程式用起來很好，人看了沒有感覺。</dd>
+<dt>Semantic identifier（語意化識別符）</dt><dd>看得出指的是什麼的名稱或編號，例如「王小明」或訂單 1042。像網址裡的 <code>/posts/hello-world</code>。</dd>
+<dt>Response format（回傳格式，concise／detailed）</dt><dd>讓模型選擇要精簡還是詳細的參數。像 REST API 的 <code>?view=summary</code>，或 GraphQL 由呼叫端指定欄位。</dd>
+<dt>Pagination（分頁）</dt><dd>一次只給一部分，需要再拿下一部分。像列表 API 的 <code>limit</code> 和 <code>offset</code>。</dd>
+<dt>Truncation（截斷）</dt><dd>超過上限就不再列出。像 log viewer 只顯示前 1000 行。關鍵在於<b>有沒有說</b>。</dd>
+<dt>Actionable error message（可行動的錯誤訊息）</dt><dd>說得出哪裡錯、該怎麼改的錯誤。像 400 回應裡逐欄列出驗證結果，相對於一句 <code>Bad Request</code>。</dd>
+</dl>
 
-<h2>識別符要讓人看得懂</h2>
-<p><b>語意化識別符</b>，是看得出指的是什麼的名稱或編號，例如「王小明」或訂單 1042。<code>7c9e6679-7425-…</code> 這種 UUID 則看不出來。</p>
-<pre data-lang="ts">// 改良前
-{"uuid":"7c9e6679-…","requester_uuid":"550e8400-…",
- "status_code":1,"created_at":1797724800000,…}
-
-// 改良後
-[處理中] 王小明：耳機左耳沒有聲音（2026-12-20）</pre>
-<p>原文發現，把 UUID 換成有意義的文字，甚至只是從 0 開始的編號，就能<b>明顯提高 Claude 檢索的精準度</b>，因為幻覺變少了。</p>
-
-<h2>response_format：讓模型選擇要多詳細</h2>
-<p>有時模型確實需要技術性的 ID，因為下一個工具要用。原文的做法是加一個 enum 參數 <code>response_format</code>：</p>
-<ul><li><b>concise（精簡）</b>：只有內容，不含 ID。適合閱讀和摘要。</li><li><b>detailed（詳細）</b>：多附上後續呼叫需要的 ID。</li></ul>
-<pre data-lang="ts">description: "……只是閱讀就用 concise；" +
-  "接下來要呼叫 helpdesk_tickets_reply 時才用 detailed，它會多附 thread_id。",
-
-response_format: {
-  type: "string", enum: ["concise", "detailed"], description: "預設 concise"
+<h2>問題：五筆工單，讀了四百多個 token</h2>
+<p>客服問：「最近有哪些耳機的問題？」工單系統的 API 每筆回傳 9 個欄位，你把整個回應交給模型。其中一筆長這樣：</p>
+<pre data-lang="json">{
+  "uuid": "7c9e6679-7425-40de-944b-e07fc1f90000",
+  "thread_ts": "1766000000.123456",
+  "requester_uuid": "550e8400-e29b-41d4-a716-446655440000",
+  "requester_name": "王小明",
+  "avatar_256px_url": "https://cdn.example.com/avatars/256/0.png",
+  "status_code": 1,
+  "mime_type": "text/plain",
+  "created_at": 1797724800000,
+  "subject": "耳機左耳沒有聲音"
 }</pre>
-<p>原文以 Slack 搜尋為例：同樣的結果，detailed 是 206 tokens，concise 是 72 tokens，約三分之一。</p>
-<p>說明裡一定要寫<b>什麼時候用哪一種</b>，否則模型只能猜。至於用 JSON、XML 還是 Markdown，原文認為<b>沒有一體適用的答案</b>，要用自己的 eval 比較。</p>
+<p>回答這個問題，需要的只有姓名、主旨、狀態和日期。切換看看，同樣五筆，模型分別讀到什麼：</p>
+<div class="trace" id="trace"></div>
+<p>三種回傳的長度（近似 token，用字數估算）：</p>
+<div class="bars"><div><span>JSON</span><span><i style="display:block;width:100%"></i></span><b>427</b></div><div><span>detailed</span><span><i style="display:block;width:44%"></i></span><b>187</b></div><div><span>concise</span><span><i style="display:block;width:36%"></i></span><b>152</b></div></div>
+<p>差距還會放大。回傳會留在 <code>messages</code> 裡，<b>之後每一次請求都要重送</b>。查完之後如果還有 5 次請求，這 427 tokens 就會再付 5 次。</p>
+<p>錢還不是最大的問題。無關的內容越多，模型越容易抓錯重點，或把 <code>status_code: 2</code> 自己解讀成「已結案」，然後很有自信地告訴客服。</p>
 
-<h2>設定上限，並告訴模型怎麼繼續</h2>
-<p>任何可能很長的回傳，都要有篩選、分頁或截斷，並設定合理的預設值。原文提到 Claude Code 預設把工具回傳限制在 25,000 tokens。</p>
-<p>截斷之後，最後一行最重要：</p>
+<h2>第一步：逐欄問，模型用得到嗎？</h2>
+<blockquote><p>原文：工具只該回傳<b>高訊號</b>的資訊，優先考慮<b>和情境是否相關</b>，而不是彈性。避免 <code>uuid</code>、<code>256px_image_url</code>、<code>mime_type</code> 這類低階的技術識別符。</p></blockquote>
+<p>後端的習慣是「都給，前端自己挑」。面對模型要反過來：每個欄位都要說得出理由，才能留下。</p>
+<figure><img src="../../assets/img/response-shaping.svg" width="1000" height="440" alt="九個 API 欄位的四種處理。姓名和主旨原樣保留；狀態代碼和時間戳翻成看得懂的文字；thread_ts 只在 detailed 才附上；兩個 UUID、頭像網址和 mime_type 不回傳">
+<figcaption>紅色是丟掉的，綠色是模型讀到的。</figcaption></figure>
+<p>「翻成看得懂的文字」很值得做。<code>created_at: 1797724800000</code> 要模型心算成日期，很容易算錯；<code>status_code: 1</code> 的意思只寫在你的程式裡，它根本無從得知。這些轉換對程式來說只要一行。</p>
+
+<h2>第二步：用看得懂的識別符</h2>
+<p>假設結果裡有三筆工單，只用 UUID 標示：</p>
+<pre data-lang="text">7c9e6679-7425-40de-944b-e07fc1f90000   耳機左耳沒有聲音
+7c9e6679-7425-40de-944b-e07fc1f90001   耳機無法配對
+7c9e6679-7425-40de-944b-e07fc1f90002   耳機充電盒打不開</pre>
+<p>三個 UUID 只差最後一碼。模型要引用其中一筆時，得把 36 個字元一個個寫出來，錯一碼就變成另一筆，或根本不存在。這種看起來像真的、其實是編出來的值，就是 M0-09 說的 hallucination。</p>
+<p>原文發現，把 UUID 換成有意義的文字，甚至只是<b>從 0 開始的編號</b>，就能明顯提高 Claude 檢索的精準度。所以能用「王小明的工單」或訂單 1042 這種人也認得的名稱，就不要用代號。</p>
+<p>但有時真的需要技術性的 ID，因為下一個工具要用。例如原文的 <code>search_user(name='jane')</code> 找到人之後，要用 ID 呼叫 <code>send_message(id=12345)</code>。這時不能把 ID 丟掉，而是<b>需要時才給</b>。</p>
+
+<h2>第三步：response_format，讓模型選擇要多詳細</h2>
+<p>原文的做法是替工具加一個參數，只有兩個選項：</p>
+<pre data-lang="json">"response_format": {
+  "type": "string",
+  "enum": ["concise", "detailed"],
+  "description": "預設 concise"
+}</pre>
+<ul><li><b>concise（精簡）</b>：只有內容，不含 ID。適合閱讀、摘要、回答問題。</li><li><b>detailed（詳細）</b>：多附上後續呼叫需要的 ID。</li></ul>
+<pre data-lang="text">concise： [處理中] 王小明：耳機左耳沒有聲音（2026-12-20）
+detailed：[處理中] 王小明：耳機左耳沒有聲音（2026-12-20） thread_id=1766000000.123456</pre>
+<p>和 GraphQL 比，它故意只給兩個選項。讓模型自由挑欄位很有彈性，但每多一個選擇，就多一個可能選錯的地方。</p>
+<p>三個設計重點：</p>
+<ul>
+<li><b>預設用 concise。</b>模型沒填時，就走比較省的那條。</li>
+<li><b>說明要寫什麼時候用哪一種。</b>範例的說明寫著「只是閱讀就用 concise；接下來要呼叫 <code>helpdesk_tickets_reply</code> 時才用 detailed，它會多附 <code>thread_id</code>」。沒有這句，模型只能猜。</li>
+<li><b>detailed 不是「全部都給」。</b>它只多了後續用得到的 ID，頭像和 <code>mime_type</code> 還是不給。</li>
+</ul>
+<p>原文以 Slack 搜尋為例：同樣的結果，detailed 是 206 tokens，concise 是 72 tokens，約三分之一。你的比例會不同，這課的範例就只省了不到兩成，因為每筆只多一個 ID。</p>
+<h3>什麼時候不需要？</h3>
+<p>後面沒有別的工具要用 ID，或 ID 本來就很短（例如 1042），直接附上就好，不必多一個參數。</p>
+<p>至於回傳該用 JSON、XML 還是 Markdown，原文認為<b>沒有一體適用的答案</b>，要用自己的評估比較。這課用「每筆一行」的純文字，是因為短又好讀。</p>
+
+<h2>第四步：設定上限，並說清楚還有多少</h2>
+<p>單筆變短了，筆數仍然可能很多。任何可能變長的回傳都要有上限，常見的做法有四種，可以混用：</p>
+<table><thead><tr><th>做法</th><th>例子</th></tr></thead><tbody>
+<tr><td>篩選</td><td>只要 <code>status</code> 是「運送中」的訂單</td></tr>
+<tr><td>範圍</td><td>只讀檔案的第 100 到 200 行</td></tr>
+<tr><td>分頁</td><td>每次 5 筆，用 <code>offset</code> 接著讀</td></tr>
+<tr><td>截斷</td><td>到 300 tokens 就停，不管還剩多少</td></tr>
+</tbody></table>
+<p>預設值要合理，因為模型常常不填。原文提到，Claude Code 預設把工具回傳限制在 25,000 tokens。</p>
+<h3>最危險的是安靜地截斷</h3>
+<p>共有 12 筆，工具只回傳前 5 筆，什麼都沒說。模型會怎麼做？它沒有理由懷疑，於是告訴客服：「共有 5 件耳機的客訴。」這句話格式正確、語氣肯定，而且是錯的，也沒有任何錯誤紀錄。所以最後一行最重要：</p>
 <pre data-lang="text">還有 7 筆。先用更精確的 query 縮小範圍，真的需要全部才用 offset=5 看下一頁。</pre>
-<p>這一行說了三件事：資料不完整、比較省的做法、繼續讀的方法。少了它，模型會把前 5 筆當成全部。</p>
-<div class="note"><p><b>補充：依 token 截斷時，用 offset，不要用頁碼</b></p>
-<p>假設一頁 10 筆，但 token 上限讓這次只列得出 6 筆。模型接著要第 2 頁，會從第 11 筆開始，第 7 到 10 筆就消失了，而且沒有任何錯誤。改成回報下一筆的位置（<code>offset=6</code>），就不會漏。</p></div>
+<p>這一行說了三件事：<b>資料不完整、比較省的做法、繼續讀的方法。</b>順序也是刻意的。原文建議引導模型做<b>幾次小而準的搜尋</b>，而不是一次把全部撈回來，所以先說縮小範圍，再說翻頁。</p>
+<h3>依 token 截斷時，用 offset，不要用頁碼</h3>
+<p>這是我們的補充。假設一頁 10 筆，但 token 上限讓這次只列得出 6 筆。模型接著要第 2 頁，會從第 11 筆開始，<b>第 7 到 10 筆就消失了</b>，而且沒有任何錯誤。改成回報下一筆的位置（<code>offset=6</code>），就不會漏。</p>
+<p>Offset 也有弱點：翻頁途中如果新增了一筆，後面的資料會往後移，可能重複看到同一筆。一直在變動的資料，改用 cursor（記住上一筆是誰，而不是第幾筆）比較可靠。</p>
 
-<h2>錯誤訊息：說出下一步</h2>
-<p>M0-09 說過，錯誤訊息是給模型的指示。原文的好範例包含三個部分，缺一個，模型就得靠猜：</p>
-<pre data-lang="ts">沒有訂單 b3f1c2d4-…。                      // 1. 哪個值有問題
-order_id 是 4 位數字，例如 1042，            // 2. 正確的格式與例子
-可用 shop_orders_search 查詢。             // 3. 去哪裡取得</pre>
+<h2>第五步：錯誤訊息，也是回傳的一部分</h2>
+<p>錯誤也會進入 <code>messages</code>，讓模型決定下一步。模型把 <code>response_format</code> 填成 <code>full</code> 時，它收到的是：</p>
+<pre data-lang="json">{
+  "role": "user",
+  "content": [{
+    "type": "tool_result",
+    "tool_use_id": "call_1",
+    "content": "Error: response_format 不能是「full」。可用的值：concise、detailed",
+    "is_error": true
+  }]
+}</pre>
+<p>一次就能改對。比較看看：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="錯誤訊息的好壞對照"><table style="min-width:620px"><thead><tr><th>不好的</th><th>模型只能</th><th>可行動的</th></tr></thead><tbody>
+<tr><td><code>500 Internal Error</code></td><td>原封不動再試一次</td><td>工單系統暫時無法連線。請稍後再試，或告訴客服目前查不到。</td></tr>
+<tr><td><code>Invalid input</code></td><td>猜是哪個欄位</td><td><code>offset</code> 不能是 99。符合條件的共 12 筆，請用 0 到 11 的整數。</td></tr>
+<tr><td><code>E422</code></td><td>換個值亂試</td><td>沒有訂單 b3f1c2d4。<code>order_id</code> 是 4 位數字，例如 1042，可用 <code>shop_orders_search</code> 查詢。</td></tr>
+</tbody></table></div>
 
-<h2>這一步該用哪種格式？</h2>
+<p>好的錯誤訊息有三個部分：<b>哪個值有問題、正確的格式與例子、去哪裡取得。</b></p>
+<p>說清楚，不等於把內部狀況都倒出來。Stack trace、SQL、主機名稱和檔案路徑都不要放：模型用不到，還可能轉述給客人。完整的錯誤寫進你的 log，給模型的另外寫一句。</p>
+<h3>查不到，不是錯誤</h3>
+<p>「沒有主旨包含『冰箱』的工單。可以換短一點的關鍵字再試一次。」這是正常的答案，用一般回傳，不要設 <code>is_error</code>。也不要只回傳 <code>[]</code>：模型看不出是真的沒有，還是工具壞了。</p>
+
+<h2>代價，以及什麼時候不要做過頭</h2>
+<ul>
+<li><b>刪太多，會多跑一趟。</b>少了模型真正需要的欄位，它就得再查一次，反而更貴。拿不準時，看真實的執行過程：它拿到結果後，是直接回答，還是又去查別的？</li>
+<li><b>轉換也是程式碼，會有 bug，也要維護。</b>API 多一種狀態，你的對照表就要跟著更新。範例遇到沒看過的代碼會顯示「未知狀態」，不會假裝知道。</li>
+<li><b>結果是給程式處理的，就保留 JSON。</b>這課的做法只適用於模型要<b>閱讀</b>的內容。</li>
+<li><b>本來就很短的，不用處理。</b>三個欄位、最多一筆，直接回傳就好。</li>
+</ul>
+<p class="soft">這課管的是工具<b>回傳的當下</b>要給多少。對話進行很久之後，已經在歷史裡的舊內容要怎麼清理，是另一個問題，留到 M1-05。</p>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/01-tool-context-mcp/02-tool-response-design/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>工單搜尋工具，包含兩種格式、分頁與錯誤訊息。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>4 項測試：長度、欄位、翻頁不漏、錯誤訊息</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：替訂單寫一個有 token 上限的轉換器</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 5 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
+</tbody></table>
+
+<h3>這課沒有模型</h3>
+<p>和 M0-09 一樣，這個單元<b>完全沒有用到模型</b>：沒有 <code>fakeLlm</code>，也沒有 M1-01 的規則模型。工具就是普通的函式，測試直接呼叫 <code>run</code>，把自己當成模型：</p>
+<pre data-lang="ts">const run = async (input: object) =&gt; ticketsSearch(rows).run({ query: "耳機", ...input });
+await assert.rejects(async () =&gt; run({ response_format: "full" }), /concise、detailed/);</pre>
+<p>這能證明：長度有變短、內部欄位沒有流出、翻頁不漏資料、錯誤訊息列出了選項。它<b>證明不了</b>：</p>
+<ul>
+<li>模型會不會在對的時候選 detailed</li>
+<li>看到「還有 7 筆」後，會縮小範圍還是直接下結論</li>
+<li>改短之後，回答有沒有變好</li>
+</ul>
+<p>這些要靠評估，也就是下一課。另外，token 來自 <code>code/shared/tokens.ts</code> 的 <code>approxTokens</code>：中文一字算 1，其他每 4 個字元算 1。只適合比較長短，不能拿來算費用。要準確的數字，請看真的 API 回傳的 <code>usage</code>。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">為了方便閱讀，以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：把一筆資料變成一行。</b></p>
+<pre data-lang="ts">const STATUS = new Map([[1, "處理中"], [2, "等客人回覆"], [3, "已結案"]]);
+
+function line(t: RawTicket, detailed: boolean): string {
+  const day = new Date(t.created_at).toISOString().slice(0, 10);                              // 1
+  const text = `[${STATUS.get(t.status_code) ?? "未知狀態"}] ${t.requester_name}：${t.subject}（${day}）`; // 2
+  return detailed ? `${text} thread_id=${t.thread_ts}` : text;                                 // 3
+}</pre>
+<ol>
+<li>毫秒時間戳轉成 <code>YYYY-MM-DD</code>。注意 <code>toISOString()</code> 用的是 <b>UTC</b>：台灣時間 12 月 20 日早上 6 點的工單，會顯示成 12 月 19 日。範例為了簡單沒有處理，正式環境要先換成使用者的時區。</li>
+<li>欄位是<b>一個個挑出來</b>的，不是從原始資料刪掉不要的。API 以後多了敏感欄位，也不會自動流到模型。</li>
+<li>兩種格式共用同一行，detailed 只在後面多一個 ID，內容不會互相矛盾。API 的欄位叫 <code>thread_ts</code>，這裡改名為 <code>thread_id</code>，看名稱就知道要拿去填哪個參數。</li>
+</ol>
+<p><b>第二段：檢查選填參數。</b></p>
+<pre data-lang="ts">export function offsetField(input: unknown, total: number): number {
+  const value = (input as { offset?: unknown }).offset ?? 0;                        // 1
+  if (!Number.isInteger(value) || (value as number) &lt; 0 || (value as number) >= total) {
+    throw new Error(`offset 不能是 ${value}。符合條件的共 ${total} 筆，offset 請用 0 到 ${total - 1} 的整數。`); // 2
+  }
+  return value as number;
+}</pre>
+<ol>
+<li>沒填就用 0。<code>formatField</code> 也是同樣的寫法，預設 <code>concise</code>。</li>
+<li>超出範圍不能回傳空的結果，否則模型會以為已經看完了。</li>
+</ol>
+<p><b>第三段：搜尋、分頁、提示。</b></p>
+<pre data-lang="ts">const found = rows.filter((t) =&gt; t.subject.includes(query)).sort((a, b) =&gt; b.created_at - a.created_at);
+if (found.length === 0) return `沒有主旨包含「${query}」的工單。可以換短一點的關鍵字再試一次。`;      // 1
+const offset = offsetField(input, found.length);
+const page = found.slice(offset, offset + PAGE);                                                // 2
+const next = offset + page.length;                                                              // 3
+const lines = [`「${query}」共 ${found.length} 筆，這是第 ${offset + 1} 到 ${next} 筆：`,
+  ...page.map((t) =&gt; line(t, detailed))];
+if (next &lt; found.length)
+  lines.push(`還有 ${found.length - next} 筆。先用更精確的 query 縮小範圍，真的需要全部才用 offset=${next} 看下一頁。`); // 4
+return lines.join("\n");</pre>
+<ol>
+<li>先處理沒有結果的情況，再檢查 <code>offset</code>。順序反過來，會得到「offset 請用 0 到 -1」這種奇怪的訊息。</li>
+<li><code>PAGE</code> 是 5。這裡限制的是<b>筆數，不是 token</b>。五筆主旨都有一千字的話，回傳仍會超過 5,000 tokens。練習要做的，就是真正依 token 限制的版本。</li>
+<li>用<b>實際列出的筆數</b>計算下一個位置，而不是固定加 5。</li>
+<li>只有還沒列完時才提示。全部列完還寫提示，模型可能會多跑一趟。</li>
+</ol>
+
+<h2>確認你真的懂了</h2>
+<p>前六題判斷：這一步該用哪種格式？</p>
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：寫一個有預算的轉換器</h2>
-<ol><li>打開 <code>code/01-tool-context-mcp/02-tool-response-design/exercise.ts</code>，完成 <code>formatOrders</code>。規格寫在註解裡。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 01-tool-context-mcp/02-tool-response-design/exercise.test.ts</pre></li></ol>
-<p>第 3、4 項最容易出錯：提示本身也占 token，而且上限再小，翻頁也要能前進。</p>
+<p>打開 <code>exercise.ts</code>，完成 <code>formatOrders(rows, input, maxTokens)</code>。<code>rows</code> 是原始訂單，已經由新到舊排好；<code>input</code> 由模型填寫，不可信任；回傳一段文字。以 40 筆訂單、上限 120 tokens 為例，結果可以像這樣：</p>
+<pre data-lang="text">1099｜2026-12-20｜處理中｜商品
+1098｜2026-12-19｜運送中｜商品商品
+1097｜2026-12-18｜已送達｜商品商品商品
+1096｜2026-12-17｜處理中｜商品商品商品商品
+1095｜2026-12-16｜運送中｜商品
+1094｜2026-12-15｜已送達｜商品商品
+還有 34 筆沒有列出。可以用 status 篩選，或用 offset=6 看後面的訂單。</pre>
+<h3>建議的順序</h3>
+<ol>
+<li><b>檢查參數。</b><code>response_format</code> 和 <code>offset</code> 可以直接從 <code>main.ts</code> 匯入 <code>formatField</code>、<code>offsetField</code>。<code>status</code> 要自己檢查，可用的值在 <code>STATUS</code>。</li>
+<li><b>篩選。</b>模型填的是中文「運送中」，資料裡是 <code>shipping</code>，要透過 <code>STATUS</code> 對照。篩完再檢查 <code>offset</code>，因為總筆數變了。</li>
+<li><b>每筆轉成一行。</b><code>total_cents</code> 是「分」，要除以 100。<b>測試抓不到你忘記除</b>，因為 128000 裡也有 1280，請自己印出來看一眼。</li>
+<li><b>決定列幾筆。</b>最容易卡住的地方，見下面。</li>
+</ol>
+<h3>為什麼「列幾筆」不好寫？</h3>
+<p>直覺是一筆筆加，快到上限就停，最後補上提示。但<b>提示本身也占 token</b>，補上去就超過了。先扣掉固定的長度也不準，因為「還有 34 筆」和「還有 5 筆」長度不同。</p>
+<p>比較穩的想法是反過來：寫一個小函式，給它筆數，就產生<b>完整的輸出</b>，包含提示。接著從最多筆開始試，太長就少一筆，直到放得下。每次量的都是真正會回傳的內容，不會有誤差。資料量大時可以改用二分搜尋，這裡不需要。</p>
+<p>還有一個邊界：上限再小，<b>至少也要列一筆</b>。如果列 0 筆，提示會是 <code>offset=0</code>，模型照做又得到同樣的結果，永遠翻不完。</p>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>concise 有編號、日期、中文狀態、商品；沒有內部欄位和 <code>tracking_id</code></td></tr>
+<tr><td>2</td><td>detailed 多了金額和 <code>tracking_id</code>，仍比原始 JSON 短一半以上</td></tr>
+<tr><td>3</td><td>三種上限、兩種格式，連同提示都不超過；提示寫出剩餘筆數、<code>status</code> 和 <code>offset</code></td></tr>
+<tr><td>4</td><td>照提示一路翻頁，40 筆不漏也不重複，上限是 1 也一樣</td></tr>
+<tr><td>5</td><td>錯誤列出可用的值；篩選後沒有訂單，用回傳而不是錯誤</td></tr>
+</tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 5 項全過：</p>
+<pre data-lang="sh">node --test 01-tool-context-mcp/02-tool-response-design/exercise.test.ts</pre>
+<p>還沒動手時，5 項都顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 說結果不該符合一段含有 <code>T03:12</code> 的規則：日期沒有切成 <code>YYYY-MM-DD</code>。</li>
+<li>測試 3 顯示「concise 用了 147，上限 120」：量長度時，沒有把提示算進去。</li>
+<li>測試 4 得到空的 <code>[]</code>：上限很小時，一筆都沒列。</li>
+<li>測試 4 不斷重複同樣的 <code>TW0005</code> 到 <code>TW0009</code>：提示的位置忘了加上目前的 <code>offset</code>，只寫了這次列幾筆。</li>
+<li>測試 5 的訊息寫「共 40 筆」：用全部的筆數檢查 <code>offset</code>，應該用篩選後的 13 筆。</li>
+</ul>
+<p>想比較原始 JSON 和兩種格式的長度，可以執行：</p>
+<pre data-lang="sh">node 01-tool-context-mcp/02-tool-response-design/main.ts</pre>
 
 <h2>回想前幾課</h2>
-<p>1. M0-02 說，工具失敗也要把錯誤送回給模型。這課補充了什麼？<br>2. 查詢結果是空的，該拋出錯誤，還是正常回傳一句說明？</p>
-<details><summary>看答案</summary><ol><li>送回去還不夠，內容要讓模型改得了。只送回 <code>E422</code>，模型多半會換個值亂試。</li><li>正常回傳。「沒有符合的訂單」是有效的答案，不是故障。同時建議放寬條件，模型才不會太早放棄。</li></ol></details>
+<p>1. M0-02 說，工具失敗也要把錯誤送回給模型。這課補充了什麼？<br>2. M1-01 的 <code>shop_orders_track</code> 有一個還沒解決的問題，用這課的哪個方法處理？<br>3. M0-09 的四種防呆，<code>response_format</code> 用了哪幾種？</p>
+<details><summary>看答案</summary><ol><li>送回去還不夠，內容要讓模型改得了。只送回 <code>E422</code>，模型多半會換個值亂試。</li><li>它沒有筆數上限。加上預設上限，並在最後一行寫出還有幾筆、怎麼繼續。</li><li>用 <code>enum</code> 限制能填的值，執行前由 <code>formatField</code> 再檢查一次，並在說明裡寫出何時用哪一種。</li></ol></details>
 
 <h2>接下來</h2>
-<p><b>貼一段你系統裡真實的 API 回應給我（先拿掉個資）</b>，我會逐欄問你：模型下一步用得到嗎？這課有哪裡不清楚，也可以直接問。</p>
-<p>主要來源：原文 <a href="https://www.anthropic.com/research/writing-tools-for-agents#returning-meaningful-context-from-your-tools">Returning meaningful context from your tools</a> 與 <a href="https://www.anthropic.com/research/writing-tools-for-agents#optimizing-tool-responses-for-token-efficiency">Optimizing tool responses for token efficiency</a> 兩節，裡面有截斷和錯誤訊息的完整範例圖。</p>
+<p>你現在有很多可以改的地方：名稱、說明、回傳、上限。改了真的有比較好嗎？<a href="03-eval-driven-tool-iteration.html">M1-03</a> 會用評估來回答，並從失敗的過程找出該改哪裡。</p>
+<p><b>貼一段你系統裡真實的 API 回應給我（先拿掉個資）</b>，我會逐欄問你：模型下一步用得到嗎？</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/writing-tools-for-agents#returning-meaningful-context-from-your-tools">Writing effective tools for agents</a>〉的 Returning meaningful context 與 <a href="https://www.anthropic.com/research/writing-tools-for-agents#optimizing-tool-responses-for-token-efficiency">Optimizing tool responses for token efficiency</a> 兩節。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
@@ -85,7 +267,14 @@ trace(document.getElementById("trace"), {
     ["model", "接下來要回覆工單，所以選 detailed"],
     ["code", "同樣的內容，每筆多附一個 thread_id"],
     ["model", "用 thread_id 呼叫 helpdesk_tickets_reply"]],
-    sum: "約 187 tokens。只多了下一個工具需要的 ID，沒有把其他內部欄位帶進來。" }
+    sum: "約 187 tokens。只多了下一個工具需要的 ID，沒有把其他內部欄位帶進來。" },
+  "填錯了也救得回來": { steps: [
+    ["model", "response_format 填了 full"],
+    ["code", "回傳錯誤：不能是「full」，可用的值是 concise、detailed"],
+    ["model", "改填 detailed 再試一次"],
+    ["code", "回傳前 5 筆，並說明還有 7 筆、可以先縮小範圍"],
+    ["model", "把 query 改成「無法配對」，只拿需要的幾筆"]],
+    sum: "這是沒有 strict 時的示意過程。錯誤和截斷提示都說了下一步，模型不用猜。" }
 });
 quiz(document.getElementById("quiz"), ["concise", "detailed"], [
   { q: "整理這週客訴的三大主題。", a: 0, why: "只需要閱讀內容，用不到任何 ID。" },
@@ -93,7 +282,9 @@ quiz(document.getElementById("quiz"), ["concise", "detailed"], [
   { q: "把已送達的那筆訂單，交給追蹤工具查簽收人。", a: 1, why: "追蹤工具要用 tracking_id，所以這次值得多花 token。" },
   { q: "客人問：我上個月買了什麼？", a: 0, why: "商品和日期就能回答。" },
   { q: "確認有沒有人反映過同樣的問題。", a: 0, why: "看主旨就能判斷。真的要處理某一張時，再用 detailed 查一次。" },
-  { q: "把三張重複的工單合併成一張。", a: 1, why: "合併是後續動作，要用 ID 指明是哪三張。" }
+  { q: "把三張重複的工單合併成一張。", a: 1, why: "合併是後續動作，要用 ID 指明是哪三張。" },
+  { q: "工具找到 80 筆，只回傳前 20 筆，沒有說明。最可能的後果是？", options: ["模型會自動再查一次", "模型把 20 筆當成全部，回答出錯而且沒有紀錄", "API 會回傳錯誤"], a: 1, why: "模型看不到你截斷了。說明還有 60 筆，以及怎麼縮小範圍或繼續讀，它才有機會處理。" },
+  { q: "資料庫連線失敗。給模型的訊息哪個最好？", options: ["完整的 stack trace，資訊最多", "500 Internal Error", "訂單系統暫時無法連線，請告訴客人稍後再查"], a: 2, why: "Stack trace 會洩漏內部資訊，500 沒說能做什麼。第三個說了狀況和下一步，完整的錯誤另外寫進 log。" }
 ]);
 </script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
 </body></html>
