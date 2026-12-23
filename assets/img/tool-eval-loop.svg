@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 380" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="380" fill="#fff"/>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M182 130h50"/><path d="M412 130h50"/><path d="M642 130h50"/><path d="M790 178C790 300 325 300 325 184"/><path d="M880 130h38"/></g>
+<g fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"><rect x="20" y="86" width="160" height="88"/><rect x="240" y="86" width="170" height="88"/></g>
+<g fill="#eef4ea" stroke="#a9d394" stroke-width="2"><rect x="470" y="86" width="170" height="88"/><rect x="700" y="86" width="178" height="88"/></g>
+<g font-weight="700"><g fill="#5a4fae"><text x="100" y="126">Prototype</text><text x="325" y="126">跑 eval</text></g><g fill="#3f7a1d"><text x="555" y="126">讀 transcript</text><text x="789" y="126">改工具</text></g></g>
+<g font-size="18" fill="#5b5d54"><text x="100" y="154">先做出來</text><text x="325" y="154">量出數字</text><text x="555" y="154">找出原因</text><text x="789" y="154">規格或回傳</text></g>
+<rect x="922" y="100" width="66" height="60" rx="30" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="955" y="138" fill="#b8431f" font-weight="700" font-size="20">上線</text>
+<text x="557" y="322" fill="#33342f">用同一組任務重跑，直到達標</text>
+<text x="878" y="66" fill="#33342f" font-size="19">保留任務也通過</text>
+</svg>

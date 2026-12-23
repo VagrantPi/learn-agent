@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Agent 術語表</title><link rel="stylesheet" href="../assets/style.css"></head><body>
-<nav class="top"><a href="../lessons/0001-workflow-vs-agent.html">第 1 課</a><a href="../lessons/0002-augmented-llm.html">第 2 課</a><a href="../lessons/0003-prompt-chaining.html">第 3 課</a><a href="../lessons/0004-routing.html">第 4 課</a><a href="../lessons/0005-parallelization.html">第 5 課</a><a href="../lessons/0006-orchestrator-workers.html">第 6 課</a><a href="../lessons/0007-evaluator-optimizer.html">第 7 課</a><a href="../lessons/0008-agent-loop.html">第 8 課</a><a href="../lessons/0009-tool-design.html">第 9 課</a><a href="../lessons/0010-support-agent.html">第 10 課</a><a href="patterns.html">Pattern 速查表</a><a href="https://www.anthropic.com/research/building-effective-agents">原文</a></nav>
+<nav class="top"><a href="../lessons/0001-workflow-vs-agent.html">第 1 課</a><a href="../lessons/0002-augmented-llm.html">第 2 課</a><a href="../lessons/0003-prompt-chaining.html">第 3 課</a><a href="../lessons/0004-routing.html">第 4 課</a><a href="../lessons/0005-parallelization.html">第 5 課</a><a href="../lessons/0006-orchestrator-workers.html">第 6 課</a><a href="../lessons/0007-evaluator-optimizer.html">第 7 課</a><a href="../lessons/0008-agent-loop.html">第 8 課</a><a href="../lessons/0009-tool-design.html">第 9 課</a><a href="../lessons/0010-support-agent.html">第 10 課</a><a href="../lessons/0011-tool-naming-and-scoping.html">第 11 課</a><a href="../lessons/0012-tool-response-design.html">第 12 課</a><a href="../lessons/0013-eval-driven-tool-iteration.html">第 13 課</a><a href="patterns.html">Pattern 速查表</a><a href="https://www.anthropic.com/research/building-effective-agents">原文</a></nav>
 <main><h1>術語表</h1><p>課程一律使用這裡的說法。定義依原文整理。</p>
 <dl>
 <dt>Agentic system</dt><dd>workflow 與 agent 的合稱。</dd>
@@ -37,6 +37,16 @@
 <dt>Transcript</dt><dd>一次執行的完整過程紀錄，包含訊息與工具呼叫。</dd>
 <dt>Outcome</dt><dd>執行結束後，環境的最終狀態。</dd>
 <dt>pass^k</dt><dd>同一個任務連續 k 次全部成功的機率。</dd>
+<dt>合併（consolidation）</dt><dd>讓一個工具在內部完成多個固定步驟，對應一件完整的工作。<br><small>避免說：把所有功能塞進一個工具</small></dd>
+<dt>命名空間（namespacing）</dt><dd>用共同的前綴或後綴，標明工具屬於哪個服務與資源，例如 <code>shop_orders_track</code>。</dd>
+<dt>MCP（Model Context Protocol）</dt><dd>讓 agent 連接外部工具與資料的通用協定。</dd>
+<dt>高訊號（high signal）</dt><dd>會影響 agent 下一步或最後回答的資訊。</dd>
+<dt>語意化識別符</dt><dd>看得出指的是什麼的名稱或編號，相對於 UUID 這類沒有意義的代號。</dd>
+<dt>response_format</dt><dd>讓模型選擇回傳詳細程度的 enum 參數。concise 只有內容，detailed 多附後續呼叫需要的 ID。</dd>
+<dt>省 context 的工具回傳（context-efficient tool output）</dt><dd>用篩選、分頁、截斷與預設上限控制長度，並說明如何取得其餘內容的回傳。</dd>
+<dt>用 eval 改進工具（eval-driven tool iteration）</dt><dd>用固定的任務評估工具，從 transcript 找出原因，修改後再重跑的開發迴圈。</dd>
+<dt>保留任務（held-out）</dt><dd>不用來調整工具，只在最後確認效果的評估任務。</dd>
+<dt>Overfit</dt><dd>只在調整時看過的任務上變好，換成其他任務就沒有改善。</dd>
 </dl>
 <h2>快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="470" fill="#fff"/>
+<g fill="#33342f" font-weight="700"><text x="250" y="42">一個 endpoint 一個工具</text><text x="750" y="42">一個工作流一個工具</text></g>
+<path d="M500 20v430" stroke="#d9dad2" stroke-dasharray="6 6"/>
+<g fill="#eef4ea" stroke="#a9d394" stroke-width="2"><rect x="30" y="195" width="110" height="90"/><rect x="530" y="195" width="110" height="90"/></g>
+<g fill="#3f7a1d" font-weight="700"><text x="85" y="248">模型</text><text x="585" y="248">模型</text></g>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-start="url(#a)" marker-end="url(#a)"><path d="M148 215L252 120"/><path d="M148 240H252"/><path d="M148 265L252 360"/><path d="M648 240H702"/></g>
+<g fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"><rect x="260" y="80" width="210" height="76"/><rect x="260" y="202" width="210" height="76"/><rect x="260" y="324" width="210" height="76"/><rect x="710" y="80" width="260" height="320"/></g>
+<g fill="#5a4fae" font-weight="700"><text x="365" y="126">查客人</text><text x="365" y="248">列訂單</text><text x="365" y="370">查包裹</text><text x="840" y="122" font-size="20">shop_orders_track</text></g>
+<g fill="#fff" stroke="#bab2f7" stroke-width="2"><rect x="750" y="150" width="180" height="54"/><rect x="750" y="236" width="180" height="54"/><rect x="750" y="322" width="180" height="54"/></g>
+<g fill="#5a4fae" font-size="20"><text x="840" y="184">查客人</text><text x="840" y="270">列訂單</text><text x="840" y="356">查包裹</text></g>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M840 206v26"/><path d="M840 292v26"/></g>
+<g fill="#5b5d54" font-size="20"><text x="250" y="444">中間結果都經過模型</text><text x="750" y="444">中間結果留在程式裡</text></g>
+</svg>

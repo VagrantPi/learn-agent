@@ -8,8 +8,12 @@
   原文連結的範例實作。用於：第 3 到 5 課對照程式碼。
 - [Tool use 文件（Claude Platform Docs）](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview)
   工具呼叫的現行官方文件。用於：第 2、8 課寫程式前查證。
-- [Writing effective tools for AI agents（Anthropic，2025/9）](https://www.anthropic.com/research/writing-tools-for-agents)
-  工具的撰寫、評估與改進。用於：第 9 課。
+- [Writing effective tools for agents — with agents（Anthropic，2025-09-11）](https://www.anthropic.com/research/writing-tools-for-agents)
+  工具的撰寫、評估與改進。Module 1-A 的主線。用於：第 9 課的補充，以及第 11 到 13 課。
+- [Cookbook: Tool evaluation（Anthropic，2025-09-10）](https://platform.claude.com/cookbook/tool-evaluation-tool-evaluation)
+  上文連結的評估範例實作，用 Python 寫成。用於：第 13 課之後，用真的模型評估工具。
+- [Define tools（Claude Platform Docs）](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools)
+  工具定義的現行官方建議。用於：第 9、11 課，查證命名與說明的寫法。
 - [Demystifying evals for AI agents（Anthropic）](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)
   agent 評估的結構與起步路線。用於：第 10 課。
 - [AI Evals FAQ（Hamel Husain）](https://hamel.dev/blog/posts/evals-faq/)
@@ -21,6 +25,13 @@
 - [Pricing（Claude Platform Docs）](https://platform.claude.com/docs/en/about-claude/pricing)
   現行價格與快取費率。用於：估算每件案子的成本，每次估算前都重新查。
 
+## Roadmap
+
+還沒整合進課程的來源：
+
+- Module 1-B：[Effective context engineering for AI agents（Anthropic，2025-09-29）](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)
+  如何挑選與管理放進 context 的內容。
+
 ## Wisdom (Communities)
 
 - [Claude 官方 Discord](https://www.anthropic.com/discord)
@@ -30,4 +41,5 @@
 
 ## Gaps
 
+- Module 1 的 MCP 單元還沒選定主要來源
 - 還沒找台灣本地的 AI Product Backend 社群與實際職缺要求

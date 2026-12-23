@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第 12 課：工具回傳設計</title><link rel="stylesheet" href="../assets/style.css"></head><body>
+<nav class="top"><a href="0011-tool-naming-and-scoping.html">上一課</a><span>第 12 課</span><a href="../reference/patterns.html">Pattern 速查表</a><a href="../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/writing-tools-for-agents#returning-meaningful-context-from-your-tools">原文</a></nav>
+<main>
+<h1>工具回傳的每個字，模型都要讀</h1>
+<p class="lead">API 的回應是給程式解析的，多幾個欄位沒關係。工具的回傳是給模型閱讀的，多的欄位既花 token，又會干擾判斷。學完後，你能設計一份長度有上限、看得懂，而且會告訴模型下一步的回傳。</p>
+<blockquote><p>原文：工具只該回傳<b>高訊號（high signal）</b>的資訊，也就是會影響 agent 下一步或最後回答的內容。優先考慮<b>和情境是否相關</b>，而不是彈性。</p></blockquote>
+
+<h2>同樣五筆工單，三種回傳</h2>
+<p>客服問：「最近有哪些耳機的問題？」切換看看模型分別讀到什麼。</p>
+<div class="trace" id="trace"></div>
+<p>三種回傳的長度（近似 token）：</p>
+<div class="bars"><div><span>JSON</span><span><i style="display:block;width:100%"></i></span><b>427</b></div><div><span>detailed</span><span><i style="display:block;width:44%"></i></span><b>187</b></div><div><span>concise</span><span><i style="display:block;width:36%"></i></span><b>152</b></div></div>
+<p class="soft">資料來自 <code>node 12-tool-response-design/main.ts</code>。課程用字數估算 token，只適合比較長短，不能拿來算費用。</p>
+
+<h2>識別符要讓人看得懂</h2>
+<p><b>語意化識別符</b>，是看得出指的是什麼的名稱或編號，例如「王小明」或訂單 1042。<code>7c9e6679-7425-…</code> 這種 UUID 則看不出來。</p>
+<pre>// 改良前
+{"uuid":"7c9e6679-…","requester_uuid":"550e8400-…",
+ "status_code":1,"created_at":1797724800000,…}
+
+// 改良後
+[處理中] 王小明：耳機左耳沒有聲音（2026-12-20）</pre>
+<p>原文發現，把 UUID 換成有意義的文字，甚至只是從 0 開始的編號，就能<b>明顯提高 Claude 檢索的精準度</b>，因為幻覺變少了。</p>
+
+<h2>response_format：讓模型選擇要多詳細</h2>
+<p>有時模型確實需要技術性的 ID，因為下一個工具要用。原文的做法是加一個 enum 參數 <code>response_format</code>：</p>
+<ul><li><b>concise（精簡）</b>：只有內容，不含 ID。適合閱讀和摘要。</li><li><b>detailed（詳細）</b>：多附上後續呼叫需要的 ID。</li></ul>
+<pre>description: "……只是閱讀就用 concise；" +
+  "接下來要呼叫 helpdesk_tickets_reply 時才用 detailed，它會多附 thread_id。",
+
+response_format: {
+  type: "string", enum: ["concise", "detailed"], description: "預設 concise"
+}</pre>
+<p>原文以 Slack 搜尋為例：同樣的結果，detailed 是 206 tokens，concise 是 72 tokens，約三分之一。</p>
+<p>說明裡一定要寫<b>什麼時候用哪一種</b>，否則模型只能猜。至於用 JSON、XML 還是 Markdown，原文認為<b>沒有一體適用的答案</b>，要用自己的 eval 比較。</p>
+
+<h2>設定上限，並告訴模型怎麼繼續</h2>
+<p>任何可能很長的回傳，都要有篩選、分頁或截斷，並設定合理的預設值。原文提到 Claude Code 預設把工具回傳限制在 25,000 tokens。</p>
+<p>截斷之後，最後一行最重要：</p>
+<pre>還有 7 筆。先用更精確的 query 縮小範圍，真的需要全部才用 offset=5 看下一頁。</pre>
+<p>這一行說了三件事：資料不完整、比較省的做法、繼續讀的方法。少了它，模型會把前 5 筆當成全部。</p>
+<div class="note"><p><b>補充：依 token 截斷時，用 offset，不要用頁碼</b></p>
+<p>假設一頁 10 筆，但 token 上限讓這次只列得出 6 筆。模型接著要第 2 頁，會從第 11 筆開始，第 7 到 10 筆就消失了，而且沒有任何錯誤。改成回報下一筆的位置（<code>offset=6</code>），就不會漏。</p></div>
+
+<h2>錯誤訊息：說出下一步</h2>
+<p>第 9 課說過，錯誤訊息是給模型的指示。原文的好範例包含三個部分，缺一個，模型就得靠猜：</p>
+<pre>沒有訂單 b3f1c2d4-…。                      // 1. 哪個值有問題
+order_id 是 4 位數字，例如 1042，            // 2. 正確的格式與例子
+可用 shop_orders_search 查詢。             // 3. 去哪裡取得</pre>
+
+<h2>這一步該用哪種格式？</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：寫一個有預算的轉換器</h2>
+<ol><li>打開 <code>code/12-tool-response-design/exercise.ts</code>，完成 <code>formatOrders</code>。規格寫在註解裡。</li>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 12-tool-response-design/exercise.test.ts</pre></li></ol>
+<p>第 3、4 項最容易出錯：提示本身也占 token，而且上限再小，翻頁也要能前進。</p>
+
+<h2>回想前幾課</h2>
+<p>1. 第 2 課說，工具失敗也要把錯誤送回給模型。這課補充了什麼？<br>2. 查詢結果是空的，該拋出錯誤，還是正常回傳一句說明？</p>
+<details><summary>看答案</summary><ol><li>送回去還不夠，內容要讓模型改得了。只送回 <code>E422</code>，模型多半會換個值亂試。</li><li>正常回傳。「沒有符合的訂單」是有效的答案，不是故障。同時建議放寬條件，模型才不會太早放棄。</li></ol></details>
+
+<h2>接下來</h2>
+<p><b>貼一段你系統裡真實的 API 回應給我（先拿掉個資）</b>，我會逐欄問你：模型下一步用得到嗎？這課有哪裡不清楚，也可以直接問。</p>
+<p>主要來源：原文 <a href="https://www.anthropic.com/research/writing-tools-for-agents#returning-meaningful-context-from-your-tools">Returning meaningful context from your tools</a> 與 <a href="https://www.anthropic.com/research/writing-tools-for-agents#optimizing-tool-responses-for-token-efficiency">Optimizing tool responses for token efficiency</a> 兩節，裡面有截斷和錯誤訊息的完整範例圖。</p>
+<p>下一課：<a href="0013-eval-driven-tool-iteration.html">先量再改，改完再量</a>。</p>
+</main>
+<script src="../assets/trace.js"></script><script src="../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "原始 JSON": { steps: [
+    ["model", "搜尋「耳機」"],
+    ["code", "回傳每筆 9 個欄位，包含兩個 UUID、頭像網址、mime_type 與毫秒時間戳"],
+    ["model", "要自己猜 status_code 2 的意思，並把 1797638400000 換算成日期"]],
+    sum: "約 427 tokens。五筆就這麼長，而且最需要的狀態和日期反而讀不懂。" },
+  "concise": { steps: [
+    ["model", "只是要摘要，用預設的 concise"],
+    ["code", "每筆一行：狀態、姓名、主旨、日期，並說明還有 7 筆"],
+    ["model", "直接摘要：左耳沒聲音、無法配對、充電盒打不開"]],
+    sum: "約 152 tokens，而且每個字都用得上。" },
+  "detailed": { steps: [
+    ["model", "接下來要回覆工單，所以選 detailed"],
+    ["code", "同樣的內容，每筆多附一個 thread_id"],
+    ["model", "用 thread_id 呼叫 helpdesk_tickets_reply"]],
+    sum: "約 187 tokens。只多了下一個工具需要的 ID，沒有把其他內部欄位帶進來。" }
+});
+quiz(document.getElementById("quiz"), ["concise", "detailed"], [
+  { q: "整理這週客訴的三大主題。", a: 0, why: "只需要閱讀內容，用不到任何 ID。" },
+  { q: "找到陳小美的工單，並回覆她。", a: 1, why: "回覆工具需要 thread_id，只有 detailed 會附上。" },
+  { q: "把已送達的那筆訂單，交給追蹤工具查簽收人。", a: 1, why: "追蹤工具要用 tracking_id，所以這次值得多花 token。" },
+  { q: "客人問：我上個月買了什麼？", a: 0, why: "商品和日期就能回答。" },
+  { q: "確認有沒有人反映過同樣的問題。", a: 0, why: "看主旨就能判斷。真的要處理某一張時，再用 detailed 查一次。" },
+  { q: "把三張重複的工單合併成一張。", a: 1, why: "合併是後續動作，要用 ID 指明是哪三張。" }
+]);
+</script><script src="../assets/nav.js"></script>
+</body></html>
