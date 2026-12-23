@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M0-09：工具設計</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
-<nav class="top"><a href="08-agent-loop.html">上一課</a><span>第 9 課</span><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#appendix-2-prompt-engineering-your-tools">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#appendix-2-prompt-engineering-your-tools">原文</a></nav>
 <main>
 <h1>讓模型很難用錯你的工具</h1>
 <p class="lead">Agent 表現不好，問題常常不在 prompt，而在工具。學完後，你能從模型的角度檢查一個工具，並把容易出錯的地方直接設計掉。</p>
@@ -61,7 +61,6 @@ E4001
 <h2>接下來</h2>
 <p><b>把你的 <code>description</code> 貼給我</b>，我會扮演模型，只看規格來使用它，再告訴你哪裡讓我猶豫。</p>
 <p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#appendix-2-prompt-engineering-your-tools">Appendix 2</a>，再讀 <a href="https://www.anthropic.com/research/writing-tools-for-agents">Writing effective tools for AI agents</a>。</p>
-<p>下一課：<a href="10-support-agent.html">能展示的 demo，和敢上線的產品</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
@@ -87,5 +86,5 @@ quiz(document.getElementById("quiz"), ["改說明", "改介面"], [
   { q: "模型偶爾在 user 參數填入其他客人。", a: 1, why: "拿掉這個參數，由程式從登入狀態帶入。授權不能靠提醒。" },
   { q: "模型不知道回傳的金額已包含運費，又多加了一次。", a: 0, why: "在說明裡寫清楚回傳值的意義。也可以把欄位命名得更明確，但首先要說清楚。" }
 ]);
-</script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

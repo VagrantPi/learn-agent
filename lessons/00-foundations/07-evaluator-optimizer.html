@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M0-07：evaluator-optimizer</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
-<nav class="top"><a href="06-orchestrator-workers.html">上一課</a><span>第 7 課</span><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-evaluator-optimizer">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-evaluator-optimizer">原文</a></nav>
 <main>
 <h1>一個寫，一個挑毛病，改到合格為止</h1>
 <p class="lead">有些標準程式檢查不了，例如回信有沒有誠意。這課用另一次 LLM 呼叫來評估，再把意見交回去修改。學完後，你能設計評估標準、決定何時停止，並檢查 evaluator 可不可信。</p>
@@ -50,7 +50,6 @@ return { ...best, passed: false, rounds: maxRounds };            // 沒通過，
 <h2>接下來</h2>
 <p><b>替你熟悉的一種內容寫 3 條評估標準，貼給我。</b>例如 PR 描述、產品文案或週報。我會扮演 generator，看這些標準夠不夠具體，讓我知道要改哪裡。</p>
 <p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#workflow-evaluator-optimizer">Workflow: Evaluator-optimizer</a> 一節。</p>
-<p>下一課：<a href="08-agent-loop.html">把方向盤交給模型，煞車留在自己手上</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
@@ -76,5 +75,5 @@ quiz(document.getElementById("quiz"), ["值得", "不值得"], [
   { q: "主管說文案「再有感一點」，但沒有人說得出標準。", a: 1, why: "沒有清楚的標準，evaluator 只能給出模糊的意見。先和主管把標準談出來。" },
   { q: "客訴回信有四條明確準則，依意見修改後，合格率明顯提高。", a: 0, why: "標準清楚，改善也量得到，兩個條件都符合。" }
 ]);
-</script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M0-03：prompt chaining</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
-<nav class="top"><a href="02-augmented-llm.html">上一課</a><span>第 3 課</span><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining">原文</a></nav>
 <main>
 <h1>把一件難事拆成幾件簡單的事</h1>
 <p class="lead">Prompt chaining 讓每次呼叫只做一小步，並在步驟之間用程式把關。這道關卡叫 <b>gate</b>：檢查上一步的輸出，通過才往下走，沒通過就重試或停止。學完後，你能替一條 chain 寫出 gate，不讓錯誤流到下一步。</p>
@@ -59,7 +59,6 @@ const en = await ask(llm, TRANSLATE, zh);       // 步驟 3，只看得到公告
 <h2>接下來</h2>
 <p><b>把你的 <code>exercise.ts</code> 貼給我</b>，或告訴我一個你工作上的多步驟任務，我陪你找出 gate 該放在哪裡。</p>
 <p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining">Workflow: Prompt chaining</a> 一節，再對照 Anthropic 的<a href="https://platform.claude.com/cookbook/patterns-agents-basic-workflows">範例實作</a>。</p>
-<p>下一課：<a href="04-routing.html">先分類，再交給專門的流程</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
@@ -85,5 +84,5 @@ quiz(document.getElementById("quiz"), ["程式檢查", "模型檢查"], [
   { q: "回答有沒有偏離客人真正想問的事。", a: 1, why: "要理解問題和回答的關係，程式很難判斷。" },
   { q: "文案有沒有出現法務列出的禁用詞。", a: 0, why: "清單是固定的，直接比對即可，也方便稽核。" }
 ]);
-</script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

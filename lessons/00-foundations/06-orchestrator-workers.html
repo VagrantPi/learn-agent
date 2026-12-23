@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M0-06：orchestrator-workers</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
-<nav class="top"><a href="05-parallelization.html">上一課</a><span>第 6 課</span><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-orchestrator-workers">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-orchestrator-workers">原文</a></nav>
 <main>
 <h1>要做哪些事，由模型看過才決定</h1>
 <p class="lead">上一課的分工寫死在程式裡。這課由 orchestrator 依輸入拆出任務，交給 workers，再合併結果。學完後，你能判斷何時需要動態分工，並檢查模型寫的計畫。</p>
@@ -49,7 +49,6 @@ if (tasks.length &gt; MAX_TASKS) throw new Error(`任務過多：${tasks.length}
 <h2>接下來</h2>
 <p><b>說說看：你會把哪些檢查交給程式，哪些留給審核的人？</b>用「更新 200 篇說明文章」當例子，寫 3 點貼給我。</p>
 <p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#workflow-orchestrator-workers">Workflow: Orchestrator-workers</a> 一節。</p>
-<p>下一課：<a href="07-evaluator-optimizer.html">一個寫，一個挑毛病，改到合格為止</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
@@ -77,5 +76,5 @@ quiz(document.getElementById("quiz"), ["固定分工", "動態分工"], [
   { q: "一份報告有幾章，就開幾個呼叫各自摘要。", a: 0, why: "數量雖然會變，但拆分規則是固定的，一個 for 迴圈就能做到。" },
   { q: "每篇公告都要翻成英文、日文和韓文。", a: 0, why: "語言清單事先就知道，不需要模型來規劃。" }
 ]);
-</script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

@@ -16,33 +16,54 @@
 
 ### Module 0：Agent 基礎與工作流
 
-1. [workflow 還是 agent](lessons/00-foundations/01-workflow-vs-agent.html)
-2. [augmented LLM](lessons/00-foundations/02-augmented-llm.html)
-3. [Prompt chaining](lessons/00-foundations/03-prompt-chaining.html)
-4. [Routing](lessons/00-foundations/04-routing.html)
-5. [Parallelization](lessons/00-foundations/05-parallelization.html)
-6. [Orchestrator-workers](lessons/00-foundations/06-orchestrator-workers.html)
-7. [Evaluator-optimizer](lessons/00-foundations/07-evaluator-optimizer.html)
-8. [agent 迴圈](lessons/00-foundations/08-agent-loop.html)
-9. [工具設計](lessons/00-foundations/09-tool-design.html)
-10. [客服 agent 作品](lessons/00-foundations/10-support-agent.html)
+- M0-01 [workflow 還是 agent](lessons/00-foundations/01-workflow-vs-agent.html)
+- M0-02 [augmented LLM](lessons/00-foundations/02-augmented-llm.html)
+- M0-03 [Prompt chaining](lessons/00-foundations/03-prompt-chaining.html)
+- M0-04 [Routing](lessons/00-foundations/04-routing.html)
+- M0-05 [Parallelization](lessons/00-foundations/05-parallelization.html)
+- M0-06 [Orchestrator-workers](lessons/00-foundations/06-orchestrator-workers.html)
+- M0-07 [Evaluator-optimizer](lessons/00-foundations/07-evaluator-optimizer.html)
+- M0-08 [agent 迴圈](lessons/00-foundations/08-agent-loop.html)
+- M0-09 [工具設計](lessons/00-foundations/09-tool-design.html)
+- M0-10 [客服 agent 作品](lessons/00-foundations/10-support-agent.html)
 
 ### Module 1：Tool 設計、Context 與 MCP
 
-Module 1-A 的來源是〈Writing effective tools for agents — with agents〉（Anthropic，2025-09-11）。
+單元 1A 的來源是〈Writing effective tools for agents — with agents〉（Anthropic，2025-09-11）。
 
 | 課 | 程式 | 對應原文 |
 |---|---|---|
-| 11. [工具的範圍與命名](lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html) | `code/01-tool-context-mcp/01-tool-naming-and-scoping/` | Choosing the right tools、Namespacing |
-| 12. [工具回傳設計](lessons/01-tool-context-mcp/02-tool-response-design.html) | `code/01-tool-context-mcp/02-tool-response-design/` | Returning meaningful context、Token efficiency |
-| 13. [用 eval 改進工具](lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html) | `code/01-tool-context-mcp/03-eval-driven-tool-iteration/` | Running an evaluation、Collaborating with agents |
+| M1-01 [工具的範圍與命名](lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html) | `code/01-tool-context-mcp/01-tool-naming-and-scoping/` | Choosing the right tools、Namespacing |
+| M1-02 [工具回傳設計](lessons/01-tool-context-mcp/02-tool-response-design.html) | `code/01-tool-context-mcp/02-tool-response-design/` | Returning meaningful context、Token efficiency |
+| M1-03 [用 eval 改進工具](lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html) | `code/01-tool-context-mcp/03-eval-driven-tool-iteration/` | Running an evaluation、Collaborating with agents |
 
 ### Roadmap
 
-- Module 1-B（尚未開始）：[Effective context engineering for AI agents](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)（Anthropic，2025-09-29）
-- Module 1 的 MCP 單元（尚未開始，來源待定）
+- 單元 1B（尚未開始）：[Effective context engineering for AI agents](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)（Anthropic，2025-09-29）
+- 單元 1C：MCP（尚未開始，來源待定）
 
 複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)
+
+## 目錄結構
+
+課程與程式都分成「模組／課」兩層，編號在模組內各自從 01 開始，例如 `M1-01`：
+
+```
+assets/curriculum.js          課程結構的唯一資料來源
+lessons/<模組>/<課號>-<名稱>.html
+code/<模組>/<課號>-<名稱>/      該課的範例、練習與測試
+code/shared/                  各課共用的程式
+reference/                    術語表與速查表
+```
+
+新增一課：
+
+1. 新增 `lessons/<模組>/<課號>-<名稱>.html`。可以複製同模組的一課來改，`<html>` 的 `data-root="../.."` 要保留
+2. 有練習的話，新增 `code/<模組>/<課號>-<名稱>/`，測試指令會自動包含它
+3. 在 `assets/curriculum.js` 加一筆，首頁、側欄、麵包屑與上下課就會一起更新
+4. 在這份 README 的課程清單加一行
+
+學習進度只存在瀏覽器的 `localStorage`，以課號記錄，所以已上線的課不要重新編號。
 
 ## 驗證範圍
 

@@ -9,7 +9,7 @@
 - [Tool use 文件（Claude Platform Docs）](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview)
   工具呼叫的現行官方文件。用於：M0-02、M0-08 寫程式前查證。
 - [Writing effective tools for agents — with agents（Anthropic，2025-09-11）](https://www.anthropic.com/research/writing-tools-for-agents)
-  工具的撰寫、評估與改進。Module 1-A 的主線。用於：M0-09 的補充，以及 M1-01 到 M1-03。
+  工具的撰寫、評估與改進。單元 1A 的主線。用於：M0-09 的補充，以及 M1-01 到 M1-03。
 - [Cookbook: Tool evaluation（Anthropic，2025-09-10）](https://platform.claude.com/cookbook/tool-evaluation-tool-evaluation)
   上文連結的評估範例實作，用 Python 寫成。用於：M1-03 之後，用真的模型評估工具。
 - [Define tools（Claude Platform Docs）](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools)
@@ -29,7 +29,7 @@
 
 還沒整合進課程的來源：
 
-- Module 1-B：[Effective context engineering for AI agents（Anthropic，2025-09-29）](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)
+- 單元 1B：[Effective context engineering for AI agents（Anthropic，2025-09-29）](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)
   如何挑選與管理放進 context 的內容。
 
 ## Wisdom (Communities)
@@ -41,5 +41,5 @@
 
 ## Gaps
 
-- Module 1 的 MCP 單元還沒選定主要來源
+- 單元 1C（MCP）還沒選定主要來源
 - 還沒找台灣本地的 AI Product Backend 社群與實際職缺要求

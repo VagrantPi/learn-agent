@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M0-05：parallelization</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
-<nav class="top"><a href="04-routing.html">上一課</a><span>第 5 課</span><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-parallelization">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-parallelization">原文</a></nav>
 <main>
 <h1>同時做，為了更快或更有把握</h1>
 <p class="lead">Parallelization 同時送出多個呼叫，再由程式合併結果。學完後，你能分辨 sectioning 和 voting，並處理併發上限與部分失敗。</p>
@@ -46,7 +46,6 @@ return blocked ? "這則訊息無法處理，已為您轉接專人。" : reply;<
 <h2>接下來</h2>
 <p><b>把你的 <code>mapLimit</code> 貼給我</b>，我會問你幾個面試官會追問的情況，例如其中一個 <code>fn</code> 拋出錯誤時，其他工作會怎樣。</p>
 <p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#workflow-parallelization">Workflow: Parallelization</a> 一節。</p>
-<p>下一課：<a href="06-orchestrator-workers.html">要做哪些事，由模型看過才決定</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
@@ -70,5 +69,5 @@ quiz(document.getElementById("quiz"), ["分工", "投票"], [
   { q: "客訴嚴重程度很難判斷，同樣的問題問五次，取多數。", a: 1, why: "用多次結果降低單次判斷的不穩定。" },
   { q: "一個呼叫回答客人，另一個同時檢查訊息是否違規。", a: 0, why: "兩件不同的事同時進行，也就是這課的 guardedAnswer。" }
 ]);
-</script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

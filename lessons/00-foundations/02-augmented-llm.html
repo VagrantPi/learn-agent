@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M0-02：augmented LLM</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
-<nav class="top"><a href="01-workflow-vs-agent.html">上一課</a><span>第 2 課</span><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#building-block-the-augmented-llm">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#building-block-the-augmented-llm">原文</a></nav>
 <main>
 <h1>模型只會提出要求，動手的是你的程式</h1>
 <p class="lead">第 1 課的客服查不到訂單。這課替它加上檢索、工具與記憶。學完後，你能自己寫出一個工具，並說清楚一次工具呼叫的完整往返。</p>
@@ -64,7 +64,6 @@ npm install</pre></li>
 <h2>接下來</h2>
 <p><b>把你的 <code>exercise.ts</code> 貼給我</b>，我會看 description 寫得夠不夠清楚。測試只能檢查你有沒有寫，不能檢查模型看不看得懂。有任何不懂的地方也直接問。</p>
 <p>主要來源：<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview">Tool use with Claude</a>，讀 How tool use works 那一節就好。</p>
-<p>下一課：<a href="03-prompt-chaining.html">把一件難事拆成幾件簡單的事</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
@@ -89,5 +88,5 @@ quiz(document.getElementById("quiz"), ["模型", "程式"], [
   { q: "確認這筆訂單真的屬於這位客人。", a: 1, why: "授權不能交給模型。main.ts 為了簡短沒有做這項檢查，正式環境一定要有。" },
   { q: "限制最多只能用一輪工具。", a: 1, why: "第二次請求設定 tool_choice 為 none，模型就只能回答。" }
 ]);
-</script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

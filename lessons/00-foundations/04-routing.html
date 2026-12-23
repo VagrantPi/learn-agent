@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M0-04：routing</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
-<nav class="top"><a href="03-prompt-chaining.html">上一課</a><span>第 4 課</span><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-routing">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-routing">原文</a></nav>
 <main>
 <h1>先分類，再交給專門的流程</h1>
 <p class="lead">一份 prompt 想同時處理退款、技術和一般問題，通常改好一邊就弄壞另一邊。Routing 把它們分開。學完後，你能寫出 router，並用數字說明它準不準。</p>
@@ -53,7 +53,6 @@ return CATEGORIES.find((c) =&gt; c === result.category) ?? "unclear";  // 不在
 <h2>接下來</h2>
 <p><b>告訴我一個你熟悉的產品</b>，我們一起替它的使用者訊息分類，再找出最容易分錯的 5 個例子。寫好的 <code>exercise.ts</code> 也可以貼給我看。</p>
 <p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#workflow-routing">Workflow: Routing</a> 一節。</p>
-<p>下一課：<a href="05-parallelization.html">同時做，為了更快或更有把握</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
@@ -81,5 +80,5 @@ quiz(document.getElementById("quiz"), ["適合", "不宜"], [
   { q: "類別定義模糊，兩位客服主管分類也常常不一致。", a: 1, why: "人都分不準，就沒有可靠的正確答案，也無法評估 router。先把類別定義清楚。" },
   { q: "所有問題都用同一份 FAQ、同一種語氣回答。", a: 1, why: "分開後做的事一樣，只是多一次呼叫的延遲、成本和出錯機會。" }
 ]);
-</script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

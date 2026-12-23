@@ -1,0 +1,85 @@
+// 課程結構的唯一資料來源。首頁、側欄、麵包屑與上下課都由這裡產生。
+// 新增課程：在對應的 unit 加一筆 lesson。尚未開始的單元 lessons 留空，只會出現在首頁的 Roadmap。
+// 所有 path 都相對於 repo 根目錄，不要以 / 開頭。
+const CURRICULUM = {
+  modules: [
+    {
+      id: "m0",
+      label: "Module 0",
+      title: "Agent 基礎與工作流",
+      summary: "判斷何時不需要 agent，學會五種 workflow，最後做出能上線的客服 agent。",
+      status: "done", // done：已完整上線　in-progress：還有單元未完成　planned：尚未開始
+      units: [
+        {
+          code: "0",
+          title: "Building effective agents（2024/12）",
+          sourceUrl: "https://www.anthropic.com/research/building-effective-agents",
+          lessons: [
+            { code: "M0-01", title: "下一步由誰決定？", short: "workflow 還是 agent", summary: "workflow 與 agent 的差別，以及何時不該用 agent", path: "lessons/00-foundations/01-workflow-vs-agent.html" },
+            { code: "M0-02", title: "模型只會提出要求，動手的是你的程式", short: "augmented LLM", summary: "檢索、工具與記憶，一次工具呼叫的完整往返", path: "lessons/00-foundations/02-augmented-llm.html", codePath: "code/00-foundations/02-augmented-llm" },
+            { code: "M0-03", title: "把一件難事拆成幾件簡單的事", short: "Prompt chaining", summary: "Prompt chaining，以及步驟之間的 gate", path: "lessons/00-foundations/03-prompt-chaining.html", codePath: "code/00-foundations/03-prompt-chaining" },
+            { code: "M0-04", title: "先分類，再交給專門的流程", short: "Routing", summary: "Routing、structured outputs，以及量測準確率", path: "lessons/00-foundations/04-routing.html", codePath: "code/00-foundations/04-routing" },
+            { code: "M0-05", title: "同時做，為了更快或更有把握", short: "Parallelization", summary: "分工與投票、併發上限、部分失敗", path: "lessons/00-foundations/05-parallelization.html", codePath: "code/00-foundations/05-parallelization" },
+            { code: "M0-06", title: "要做哪些事，由模型看過才決定", short: "Orchestrator-workers", summary: "Orchestrator-workers 與計畫檢查", path: "lessons/00-foundations/06-orchestrator-workers.html", codePath: "code/00-foundations/06-orchestrator-workers" },
+            { code: "M0-07", title: "一個寫，一個挑毛病，改到合格為止", short: "Evaluator-optimizer", summary: "Evaluator-optimizer、停止條件、evaluator 校準", path: "lessons/00-foundations/07-evaluator-optimizer.html", codePath: "code/00-foundations/07-evaluator-optimizer" },
+            { code: "M0-08", title: "把方向盤交給模型，煞車留在自己手上", short: "agent 迴圈", summary: "手寫 agent 迴圈、真人核准、idempotency", path: "lessons/00-foundations/08-agent-loop.html", codePath: "code/00-foundations/08-agent-loop" },
+            { code: "M0-09", title: "讓模型很難用錯你的工具", short: "工具設計", summary: "工具說明、防呆與錯誤訊息", path: "lessons/00-foundations/09-tool-design.html", codePath: "code/00-foundations/09-tool-design" },
+            { code: "M0-10", title: "能展示的 demo，和敢上線的產品", short: "客服 agent 作品", summary: "整合成客服 agent，加上 evals、成本與觀測", path: "lessons/00-foundations/10-support-agent.html", codePath: "code/00-foundations/10-support-agent" },
+          ],
+        },
+      ],
+    },
+    {
+      id: "m1",
+      label: "Module 1",
+      title: "Tool 設計、Context 與 MCP",
+      summary: "決定該給 agent 哪些工具、回傳什麼內容，並用 eval 證明改動有效。",
+      status: "in-progress",
+      units: [
+        {
+          code: "1A",
+          title: "Writing effective tools for agents — with agents（2025/09）",
+          sourceUrl: "https://www.anthropic.com/research/writing-tools-for-agents",
+          lessons: [
+            { code: "M1-01", title: "別把 REST API 直接交給模型", short: "工具的範圍與命名", summary: "合併工具、命名空間，以及規格的固定成本", path: "lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html", codePath: "code/01-tool-context-mcp/01-tool-naming-and-scoping" },
+            { code: "M1-02", title: "工具回傳的每個字，模型都要讀", short: "工具回傳設計", summary: "語意化識別符、response_format、截斷與錯誤訊息", path: "lessons/01-tool-context-mcp/02-tool-response-design.html", codePath: "code/01-tool-context-mcp/02-tool-response-design" },
+            { code: "M1-03", title: "先量再改，改完再量", short: "用 eval 改進工具", summary: "用 eval 與 transcript 找出工具的問題，決定能不能上線", path: "lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html", codePath: "code/01-tool-context-mcp/03-eval-driven-tool-iteration" },
+          ],
+        },
+        { code: "1B", title: "Effective context engineering for AI agents（2025/09）", sourceUrl: "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents", lessons: [] },
+        { code: "1C", title: "MCP（來源文章待定）", lessons: [] },
+      ],
+    },
+  ],
+  reference: [
+    { title: "Pattern 速查表", summary: "要選架構或設計工具時看這張", path: "reference/patterns.html" },
+    { title: "術語表", summary: "課程用語的定義", path: "reference/glossary.html" },
+    // GitHub Pages 不會把 .md 轉成網頁，所以連到 GitHub 上的版本
+    { title: "延伸資源", summary: "每一課的來源、官方文件與社群", url: "https://github.com/VagrantPi/learn-agent/blob/main/RESOURCES.md" },
+  ],
+};
+
+// ---- 首頁與導覽共用的小工具 ----
+
+const COURSE = (() => {
+  // data-root 是從這一頁回到 repo 根目錄的相對路徑，所以放在任何子路徑下都能用
+  const root = new URL(`${document.documentElement.dataset.root || "."}/`, location.href);
+  const url = (path) => new URL(path, root).href;
+  const page = (href) => new URL(href).pathname.replace(/\/index\.html$/, "/");
+  const lessonsOf = (module) => module.units.flatMap((unit) => unit.lessons);
+  return {
+    url,
+    isHere: (path) => page(url(path)) === page(location.href),
+    lessonsOf,
+    /** 所有課程依閱讀順序排列，並附上所屬的模組與單元。 */
+    lessons: CURRICULUM.modules.flatMap((module) => module.units.flatMap((unit) => unit.lessons.map((lesson) => ({ ...lesson, module, unit })))),
+    /** 有課可以讀的模組。 */
+    openModules: CURRICULUM.modules.filter((module) => lessonsOf(module).length > 0),
+    /** 建立元素：el("a", { href, className }, 子元素或文字…) */
+    el: (tag, props = {}, ...children) => {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    },
+  };
+})();

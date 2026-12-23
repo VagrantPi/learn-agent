@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M1-01：工具的範圍與命名</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
-<nav class="top"><a href="../00-foundations/10-support-agent.html">上一課</a><span>M1-01</span><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/writing-tools-for-agents#choosing-the-right-tools-for-agents">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/writing-tools-for-agents#choosing-the-right-tools-for-agents">原文</a></nav>
 <main>
 <h1>別把 REST API 直接交給模型</h1>
 <p class="lead">M0-09 把一個工具寫好。這課往前一步：該有哪些工具？你會學到兩個方法。<b>合併（consolidation）</b>是讓一個工具做完一整段工作，<b>命名空間（namespacing）</b>是用共同的前綴把相關工具分組。學完後，你能把一組 CRUD endpoint 重構成 agent 用得順的工具。</p>
@@ -67,7 +67,6 @@ helpcenter_articles_search</pre>
 <h2>接下來</h2>
 <p><b>把你手上一組真實的 API endpoint 貼給我</b>，或貼上你的 <code>crmTools</code>。我陪你判斷哪些該合併、哪些該分開。這課有哪裡不清楚，也可以直接問。</p>
 <p>主要來源：原文 <a href="https://www.anthropic.com/research/writing-tools-for-agents#choosing-the-right-tools-for-agents">Choosing the right tools for agents</a> 與 <a href="https://www.anthropic.com/research/writing-tools-for-agents#namespacing-your-tools">Namespacing your tools</a> 兩節。</p>
-<p>下一課：<a href="02-tool-response-design.html">工具回傳的每個字，模型都要讀</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
@@ -95,5 +94,5 @@ quiz(document.getElementById("quiz"), ["應該合併", "應該分開"], [
   { q: "讀出整份 log，再從裡面找錯誤訊息。", a: 0, why: "原文的 search_logs：在程式裡過濾，只把相關的幾行交給模型。" },
   { q: "查包裹狀態，再依狀態決定要補寄、退款還是等待。", a: 1, why: "下一步取決於查到什麼，這正是需要模型判斷的地方。" }
 ]);
-</script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

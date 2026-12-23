@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M0-08：agent 迴圈</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
-<nav class="top"><a href="07-evaluator-optimizer.html">上一課</a><span>第 8 課</span><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#agents">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#agents">原文</a></nav>
 <main>
 <h1>把方向盤交給模型，煞車留在自己手上</h1>
 <p class="lead">前五個 pattern 的路徑都寫在程式裡。這課只留下一個迴圈，由模型決定每一步，並決定何時結束。學完後，你能手寫 agent，並說明哪些護欄必須由程式負責。</p>
@@ -55,7 +55,6 @@ return { status: "step_limit", ... };            // 程式強制結束，交給�
 <h2>接下來</h2>
 <p><b>用三句話回答這題，貼給我：「你怎麼防止 agent 失控？」</b>這是面試常見題，我會根據你的回答繼續追問。</p>
 <p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#agents">Agents</a> 一節，再讀官方的 <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works">How tool use works</a>。</p>
-<p>下一課：<a href="09-tool-design.html">讓模型很難用錯你的工具</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
@@ -83,5 +82,5 @@ quiz(document.getElementById("quiz"), ["交給模型", "寫在程式"], [
   { q: "退款前必須有真人核准。", a: 1, why: "核准要由程式強制執行，模型無法跳過。" },
   { q: "工具回傳「查無訂單」後，接著該怎麼處理。", a: 0, why: "可以請客人確認編號，也可以換個方式查詢。模型能依情況選擇。" }
 ]);
-</script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

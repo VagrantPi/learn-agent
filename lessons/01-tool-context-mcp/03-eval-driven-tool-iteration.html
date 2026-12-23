@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M1-03：用 eval 改進工具</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
-<nav class="top"><a href="02-tool-response-design.html">上一課</a><span>M1-03</span><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/writing-tools-for-agents#running-an-evaluation">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/writing-tools-for-agents#running-an-evaluation">原文</a></nav>
 <main>
 <h1>先量再改，改完再量</h1>
 <p class="lead">前兩課的建議，用在你的系統上不一定都有效。這課用 M0-10 的 eval 來驗證：讓 agent 用你的工具完成一組任務，從失敗的過程找出原因，改完再重跑。學完後，你能用數據說明一次工具改版值不值得上線。</p>
@@ -98,5 +98,5 @@ quiz(document.getElementById("quiz"), ["先改規格", "先改回傳"], [
   { q: "任務都通過，但每次查詢都帶回三千個 token，只用到兩個欄位。", a: 1, why: "通過率看不出這個問題，token 用量才看得出來。" },
   { q: "參數叫 user，agent 有時填姓名，有時填編號。", a: 0, why: "原文的建議：把 user 改成 user_id，名稱就說清楚要填什麼。" }
 ]);
-</script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

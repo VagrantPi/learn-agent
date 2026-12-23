@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M0-10：客服 agent 作品</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
-<nav class="top"><a href="09-tool-design.html">上一課</a><span>第 10 課</span><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#appendix-1-agents-in-practice">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#appendix-1-agents-in-practice">原文</a></nav>
 <main>
 <h1>能展示的 demo，和敢上線的產品</h1>
 <p class="lead">這課把前九課組成一個客服 agent，再補上讓它敢上線的部分：evals、成本、延遲、重試與觀測。學完後，你有一個能展示的作品，也能用數字說明它好不好。</p>
@@ -65,7 +65,6 @@ node 00-foundations/10-support-agent/eval.ts</pre><p>這套課程的測試都使
 <h2>接下來</h2>
 <p><b>用兩分鐘介紹這個作品，寫下來貼給我。</b>內容包括：解決什麼問題、為什麼不全部用 agent、怎麼知道它有效。我會扮演面試官追問。</p>
 <p>主要來源：<a href="https://www.anthropic.com/research/demystifying-evals-for-ai-agents">Demystifying evals for AI agents</a>。讀完後，回去把<a href="https://www.anthropic.com/research/building-effective-agents">原文</a>從頭讀一遍，現在應該每一段都讀得懂了。</p>
-<p>下一課：<a href="../01-tool-context-mcp/01-tool-naming-and-scoping.html">別把 REST API 直接交給模型</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
@@ -96,5 +95,5 @@ quiz(document.getElementById("quiz"), ["程式評分", "模型評分"], [
   { q: "回覆有沒有出現其他客人的訂單編號。", a: 0, why: "編號是明確的字串，用程式比對。這種安全檢查不該有模稜兩可的空間。" },
   { q: "回覆的說法是否都有工具結果支持。", a: 1, why: "要比對語意，由模型評分。這類評分也必須先用真人的判斷校準。" }
 ]);
-</script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

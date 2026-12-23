@@ -1,35 +1,19 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-Hant" data-root="."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>從零學會 Building Effective Agents</title><link rel="stylesheet" href="assets/style.css"></head><body>
-<main>
+<main class="home">
 <h1>從零學會 Building Effective Agents</h1>
-<p class="lead">以 Anthropic 的〈<a href="https://www.anthropic.com/research/building-effective-agents">Building effective agents</a>〉為主線，從判斷何時不需要 agent 開始，一路做到能上線的客服 agent，再深入工具設計。</p>
-<p>每課約 15 到 30 分鐘，包含互動比較、測驗與程式練習。一天一課，隔天再上下一課，會記得比較牢。</p>
-<h2>Module 0：Agent 基礎與工作流</h2>
-<ul class="cards">
-<li><a href="lessons/00-foundations/01-workflow-vs-agent.html"><b>1. 下一步由誰決定？</b><span>workflow 與 agent 的差別，以及何時不該用 agent</span></a></li>
-<li><a href="lessons/00-foundations/02-augmented-llm.html"><b>2. 模型只會提出要求，動手的是你的程式</b><span>檢索、工具與記憶，一次工具呼叫的完整往返</span></a></li>
-<li><a href="lessons/00-foundations/03-prompt-chaining.html"><b>3. 把一件難事拆成幾件簡單的事</b><span>Prompt chaining，以及步驟之間的 gate</span></a></li>
-<li><a href="lessons/00-foundations/04-routing.html"><b>4. 先分類，再交給專門的流程</b><span>Routing、structured outputs，以及量測準確率</span></a></li>
-<li><a href="lessons/00-foundations/05-parallelization.html"><b>5. 同時做，為了更快或更有把握</b><span>分工與投票、併發上限、部分失敗</span></a></li>
-<li><a href="lessons/00-foundations/06-orchestrator-workers.html"><b>6. 要做哪些事，由模型看過才決定</b><span>Orchestrator-workers 與計畫檢查</span></a></li>
-<li><a href="lessons/00-foundations/07-evaluator-optimizer.html"><b>7. 一個寫，一個挑毛病，改到合格為止</b><span>Evaluator-optimizer、停止條件、evaluator 校準</span></a></li>
-<li><a href="lessons/00-foundations/08-agent-loop.html"><b>8. 把方向盤交給模型，煞車留在自己手上</b><span>手寫 agent 迴圈、真人核准、idempotency</span></a></li>
-<li><a href="lessons/00-foundations/09-tool-design.html"><b>9. 讓模型很難用錯你的工具</b><span>工具說明、防呆與錯誤訊息</span></a></li>
-<li><a href="lessons/00-foundations/10-support-agent.html"><b>10. 能展示的 demo，和敢上線的產品</b><span>整合成客服 agent，加上 evals、成本與觀測</span></a></li>
-</ul>
-<h2>Module 1：Tool 設計、Context 與 MCP</h2>
-<p>以〈<a href="https://www.anthropic.com/research/writing-tools-for-agents">Writing effective tools for agents — with agents</a>〉為主線，接續 M0-09、M0-10。</p>
-<ul class="cards">
-<li><a href="lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html"><b>11. 別把 REST API 直接交給模型</b><span>合併工具、命名空間，以及規格的固定成本</span></a></li>
-<li><a href="lessons/01-tool-context-mcp/02-tool-response-design.html"><b>12. 工具回傳的每個字，模型都要讀</b><span>語意化識別符、response_format、截斷與錯誤訊息</span></a></li>
-<li><a href="lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html"><b>13. 先量再改，改完再量</b><span>用 eval 與 transcript 找出工具的問題，決定能不能上線</span></a></li>
-</ul>
-<h2>複習</h2>
-<p><a href="reference/patterns.html">Pattern 速查表</a>：要選架構時看這張。<a href="reference/glossary.html">術語表</a>：課程用語的定義。</p>
+<p class="lead">以 Anthropic 的工程文章為主線，從判斷何時不需要 agent 開始，一路做到能上線的客服 agent，再深入工具設計。</p>
+<ul class="stats" id="stats"></ul>
+<div id="resume"></div>
+<noscript><p class="note">課程目錄需要 JavaScript 才能顯示。你也可以從 <a href="https://github.com/VagrantPi/learn-agent#課程">GitHub 上的課程清單</a>進入每一課。</p></noscript>
+<p class="soft">每課約 15 到 30 分鐘，包含互動比較、測驗與程式練習。一天一課，隔天再上下一課，會記得比較牢。</p>
+<div id="modules"></div>
+<section id="reference"><h2>速查</h2><ul class="cards" id="reference-list"></ul></section>
 <h2>程式練習</h2>
 <p>需要 Node.js 24.2 以上。在 <code>code/</code> 執行一次 <code>npm install</code>，之後每課的練習都用假模型測試，不需要 API key，也不花錢。</p>
-<p class="soft">M0-01 到 M0-10 的圖片出自原文，版權屬 Anthropic，僅供學習引用。M1-01 起的圖片為自行繪製。</p>
+<p class="soft">Module 0 的圖片出自原文，版權屬 Anthropic，僅供學習引用。Module 1 起的圖片為自行繪製。</p>
+<section id="roadmap" class="roadmap" hidden><h2>規劃中</h2><p>以下內容還沒完成，目前無法閱讀。</p><ul id="roadmap-list"></ul></section>
 </main>
-<script src="assets/nav.js"></script>
+<script src="assets/curriculum.js"></script><script src="assets/progress.js"></script><script src="assets/home.js"></script><script src="assets/nav.js"></script>
 </body></html>
