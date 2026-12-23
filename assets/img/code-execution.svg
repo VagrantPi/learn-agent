@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="400" fill="#fff"/>
+<g fill="#33342f" font-weight="700"><text x="240" y="42">直接呼叫工具</text><text x="750" y="42">寫程式呼叫工具</text></g>
+<path d="M480 20v360" stroke="#d9dad2" stroke-dasharray="6 6"/>
+<g fill="#eef4ea" stroke="#a9d394" stroke-width="2"><rect x="30" y="80" width="150" height="230"/><rect x="510" y="80" width="130" height="230"/></g>
+<g fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"><rect x="300" y="80" width="150" height="90"/><rect x="300" y="220" width="150" height="90"/><rect x="730" y="80" width="240" height="230"/></g>
+<g fill="#fff" stroke="#bab2f7" stroke-width="2"><rect x="755" y="130" width="90" height="60"/><rect x="855" y="130" width="90" height="60"/></g>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-start="url(#a)" marker-end="url(#a)"><path d="M186 125H294"/><path d="M186 265H294"/></g>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M644 150H724"/><path d="M726 250H650"/></g>
+<g font-weight="700"><g fill="#3f7a1d"><text x="105" y="202">模型</text><text x="575" y="202">模型</text></g><g fill="#5a4fae"><text x="375" y="132">試算表</text><text x="375" y="272">CRM</text><text x="850" y="114" font-size="20">執行環境</text></g></g>
+<g fill="#5a4fae" font-size="18"><text x="800" y="166">試算表</text><text x="900" y="166">CRM</text><text x="850" y="232">200 列資料</text><text x="850" y="262">在這裡篩選</text></g>
+<g fill="#33342f" font-size="18"><text x="240" y="112">200 列</text><text x="240" y="252">逐筆呼叫</text><text x="685" y="136">程式</text><text x="687" y="280">一行結果</text></g>
+<g fill="#5b5d54" font-size="19"><text x="240" y="358">中間結果都經過模型</text><text x="750" y="358">中間結果留在執行環境</text></g>
+</svg>

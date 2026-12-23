@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M1-07：用程式呼叫工具</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/code-execution-with-mcp#code-execution-with-mcp-improves-context-efficiency">原文</a></nav>
+<main>
+<h1>讓模型寫程式，不要讓它搬資料</h1>
+<p class="lead">MCP（Model Context Protocol）是讓 agent 連接外部系統的開放標準。接上的工具越多，工具定義和中間結果就越占 context。這課讓模型改寫程式來呼叫工具，資料留在程式裡處理。學完後，你能判斷什麼時候值得這樣做，以及要多準備什麼。</p>
+<figure><img src="../../assets/img/code-execution.svg" width="1000" height="400" alt="左邊直接呼叫工具，200 列資料與每一次呼叫都經過模型；右邊模型送出一段程式，資料在執行環境裡篩選，只回傳一行結果">
+<figcaption>綠色是模型，紫色是程式。</figcaption></figure>
+<blockquote><p>原文的例子：把工具變成程式 API，讓 agent 只載入需要的定義，token 從 <b>150,000 降到 2,000</b>，節省 98.7%。</p></blockquote>
+
+<h2>同一件工作，兩種呼叫方式</h2>
+<p>任務：把試算表裡所有「待付款」的客戶，在 CRM 加上標籤。試算表有 200 列，其中 5 列待付款。agent 接了 5 個 MCP server，共 20 個工具。</p>
+<div class="trace" id="trace"></div>
+<table><thead><tr><th>近似 token</th><th>工具定義</th><th>請求次數</th><th>全部請求合計</th></tr></thead><tbody>
+<tr><td>直接呼叫</td><td>2,303</td><td>7</td><td>71,823</td></tr>
+<tr><td>寫程式呼叫</td><td>202</td><td>5</td><td>2,960</td></tr></tbody></table>
+<p class="soft">資料來自 <code>node 01-tool-context-mcp/07-code-execution-with-mcp/main.ts</code>，由假模型照劇本執行，token 是估算值。真的模型可能一次提出多個呼叫，請求會少一些，但資料列仍會進入 context。</p>
+
+<h2>兩種浪費</h2>
+<ul><li><b>工具定義。</b>多數 MCP client 一開始就把所有工具的說明放進 context。接上數千個工具時，還沒讀到使用者的問題，就要先處理數十萬個 token。</li>
+<li><b>中間結果。</b>從 A 工具拿資料、交給 B 工具，資料要經過模型兩次：讀進來一次，再寫出去一次。原文說，一場兩小時會議的逐字稿，可能因此多出 50,000 個 token，而且抄寫時還可能出錯。</li></ul>
+<p>M1-02 的分頁與截斷，可以減少第二種浪費，但資料還是要經過模型。這課讓它<b>完全不經過</b>。</p>
+
+<h2>做法：工具變成檔案，模型寫程式</h2>
+<p>每個 MCP 工具對應一個檔案。模型像看專案一樣，先列出目錄，再讀需要的那幾個：</p>
+<pre>servers/
+├── sheets/getRows.ts
+├── crm/addTag.ts
+└── …
+
+// 讀完兩個檔案後，模型寫出這段程式
+const rows = await servers.sheets.getRows({ sheet_id: "orders-2026-12" });
+const pending = rows.filter((r) =&gt; r.status === "待付款");
+for (const r of pending)
+  await servers.crm.addTag({ customer_id: r.customer_id, tag: "需追蹤" });
+console.log("已標記 " + pending.length + " 位");</pre>
+<p>只有 <code>console.log</code> 的內容會回到模型。迴圈、判斷和重試也都在程式裡完成，不必每一步都等模型回應。</p>
+<p>需要時才讀定義，叫做<b>漸進揭露（progressive disclosure）</b>，和 M1-04 的 just-in-time 是同一個想法。除了目錄，也可以提供 <code>search_tools</code> 工具，讓模型選擇只看名稱、加上說明，或看完整定義。</p>
+
+<h2>另一個好處：模型看不到個資</h2>
+<p>資料留在執行環境，模型只看得到你輸出的內容。更敏感的資料，可以由 MCP client 自動換成代號：</p>
+<pre>// 模型看到的
+{ id: "C2", email: "[EMAIL_2]" }
+
+// 模型用代號呼叫工具，送出前才換回真正的值
+updateContact({ customer_id: "C2", email: "[EMAIL_2]" })
+                                  → bob@example.com</pre>
+<p>這是程式強制執行的規則，不是請模型小心。</p>
+
+<h2>代價：你要執行模型寫的程式</h2>
+<p>原文特別提醒，這需要安全的執行環境，包含 <b>sandbox（隔離的執行空間）、資源上限與監控</b>。直接呼叫工具沒有這些負擔。</p>
+<table><thead><tr><th></th><th>直接呼叫</th><th>寫程式呼叫</th></tr></thead><tbody>
+<tr><td>適合</td><td>工具少、結果短、每步都要判斷</td><td>工具多、資料大、步驟固定</td></tr>
+<tr><td>權限控管</td><td>可以逐次核准（M0-08）</td><td>一段程式可能呼叫很多次，要在工具端把關</td></tr>
+<tr><td>額外負擔</td><td>沒有</td><td>sandbox、時間與記憶體上限、監控</td></tr></tbody></table>
+<div class="note"><p><b>補充：核准不能只看程式碼</b></p>
+<p>退款、刪除這類動作，仍要在工具被呼叫的那一刻檢查權限與金額。看一眼程式就按核准，看不出迴圈會跑 5 次還是 5,000 次。</p>
+<p>範例用 <code>node:vm</code> 執行程式，只是為了離線示範。它<b>不是安全邊界</b>，不要用來執行真的模型寫的程式。Claude API 有代管的做法：<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling">programmatic tool calling</a>，在 Anthropic 的容器裡執行。</p></div>
+
+<h2>這個任務，用哪一種？</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：做一個看不到個資的執行環境</h2>
+<ol><li>打開 <code>code/01-tool-context-mcp/07-code-execution-with-mcp/exercise.ts</code>，完成 <code>searchTools</code>、<code>createVault</code> 和 <code>runScript</code>。</li>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 01-tool-context-mcp/07-code-execution-with-mcp/exercise.test.ts</pre></li></ol>
+<p>第 5 項最容易漏掉：錯誤訊息也會回到模型，所以同樣要遮蔽個資。</p>
+
+<h2>回想前幾課</h2>
+<p>1. M1-01 說固定的步驟可以合併成一個工具。和這課讓模型寫程式，差在哪裡？<br>2. M1-06 的 sub-agent 也能讓雜訊不進主 context。什麼時候選這課的做法？</p>
+<details><summary>看答案</summary><ol><li>合併是你事先寫好，適合經常重複的組合。寫程式是模型當場組合，適合事先想不到的組合，但要付出 sandbox 的成本。</li><li>篩選規則寫得成程式時，例如「狀態是待付款」，用程式比較便宜，結果也固定。需要讀懂內容才能判斷時，例如「找出語氣不滿的客訴」，才需要 sub-agent。</li></ol></details>
+
+<h2>接下來</h2>
+<p><b>說一個你的系統裡，要在兩個服務之間搬資料的流程</b>，我們一起看該合併成工具，還是交給模型寫程式。這課有哪裡不清楚，也可以直接問。</p>
+<p>主要來源：原文 <a href="https://www.anthropic.com/research/code-execution-with-mcp#code-execution-with-mcp-improves-context-efficiency">Code execution with MCP improves context efficiency</a> 與 <a href="https://www.anthropic.com/research/code-execution-with-mcp#benefits-of-code-execution-with-mcp">Benefits of code execution with MCP</a> 兩節。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "直接呼叫": { steps: [
+    ["code", "把 20 個工具的定義全部放進 context"],
+    ["model", "呼叫 sheets__getRows"],
+    ["code", "200 列資料全部回到 context，包含姓名與 Email"],
+    ["model", "自己找出 5 列待付款，逐一呼叫 crm__addTag"],
+    ["code", "每次呼叫，都把 200 列再送一次"]],
+    sum: "7 次請求，合計約 71,823 tokens。模型用閱讀的方式做篩選，資料越多越可能漏掉。" },
+  "寫程式呼叫": { steps: [
+    ["model", "列出 servers/，讀取 getRows.ts 與 addTag.ts"],
+    ["code", "只載入這 2 個工具的定義"],
+    ["model", "寫一段程式：讀取、篩選、逐筆加標籤"],
+    ["code", "在執行環境裡跑完，只回傳「已標記 5 位」和客戶編號"]],
+    sum: "5 次請求，合計約 2,960 tokens。200 列資料和 Email 從來沒有進入 context。" }
+});
+quiz(document.getElementById("quiz"), ["直接呼叫", "寫程式"], [
+  { q: "查一筆訂單的狀態，回答客人。", a: 0, why: "一次呼叫、結果很短，不值得為它準備 sandbox。" },
+  { q: "從一萬列資料算出每個地區的總金額。", a: 1, why: "彙總是程式的強項，模型只需要看結果。" },
+  { q: "把會議逐字稿原封不動貼到 CRM。", a: 1, why: "內容不需要模型理解，經過模型只會多花 token，還可能抄錯。" },
+  { q: "對一筆訂單退款，需要主管核准。", a: 0, why: "單一的高風險動作，逐次核准最清楚。" },
+  { q: "每 5 秒檢查一次部署是否完成，完成後通知。", a: 1, why: "原文的例子。迴圈交給程式，不必每次檢查都呼叫模型。" },
+  { q: "讀一封客訴信，決定下一步要查什麼。", a: 0, why: "每一步都要讀懂內容才能決定，寫不成固定的程式。" }
+]);
+</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</body></html>

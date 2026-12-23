@@ -47,11 +47,17 @@
 | M1-05 [清理與壓縮歷史](lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html) | `code/01-tool-context-mcp/05-compaction-and-tool-clearing/` | Long-horizon tasks：Compaction |
 | M1-06 [筆記與 sub-agent](lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html) | `code/01-tool-context-mcp/06-structured-notes-and-subagents/` | Long-horizon tasks：Structured note-taking、Sub-agent architectures |
 
+單元 1C 的來源是〈[Code execution with MCP: Building more efficient agents](https://www.anthropic.com/research/code-execution-with-mcp)〉（Anthropic，2025-11-04）。
+
+| 課 | 程式 | 對應原文 |
+|---|---|---|
+| M1-07 [用程式呼叫工具](lessons/01-tool-context-mcp/07-code-execution-with-mcp.html) | `code/01-tool-context-mcp/07-code-execution-with-mcp/` | Code execution with MCP improves context efficiency、Benefits of code execution with MCP |
+| M1-08 [保存狀態與 skill](lessons/01-tool-context-mcp/08-state-and-skills.html) | `code/01-tool-context-mcp/08-state-and-skills/` | State persistence and skills |
+
 ### Roadmap
 
 以下尚未開始：
 
-- 單元 1C：[Code execution with MCP: Building more efficient agents](https://www.anthropic.com/research/code-execution-with-mcp)（Anthropic，2025-11-04）
 - Module 2：長任務 Harness 與記憶層（來源待定）
 
 複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)
@@ -83,7 +89,9 @@ reference/                    術語表與速查表
 
 M1-01、M1-03 用規則模型（`code/shared/rule-model.ts`）比較工具改版前後的差別。它會讀工具規格與回傳內容，結果固定，用來驗證評估流程。課文裡的通過率與 token 都是它的結果，token 是近似值，不代表 Claude 的實際表現。
 
-M1-04 到 M1-06 的 token 也是近似值，模型的回答與摘要由假模型照劇本提供。它們只能比較 context 的長短，不能證明回答品質變好。
+M1-04 到 M1-08 的 token 也是近似值，模型的回答與摘要由假模型照劇本提供。它們只能比較 context 的長短，不能證明回答品質變好。
+
+M1-07、M1-08 用 `node:vm` 執行程式，只供離線示範，不是安全邊界。不要用它執行真的模型寫的程式。
 
 在 `code/` 執行全部測試：`npm run typecheck && npm test && npm run test:solutions`
 

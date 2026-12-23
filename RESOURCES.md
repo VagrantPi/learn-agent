@@ -24,7 +24,6 @@
   把每次呼叫送到觀測平台。用於：M0-10 之後，把作品接上正式的觀測工具。
 - [Pricing（Claude Platform Docs）](https://platform.claude.com/docs/en/about-claude/pricing)
   現行價格與快取費率。用於：估算每件案子的成本，每次估算前都重新查。
-
 - [Effective context engineering for AI agents（Anthropic，2025-09-29）](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)
   如何挑選與管理放進 context 的內容。單元 1B 的主線。用於：M1-04 到 M1-06。
 - [Context Rot（Chroma，2025-07-14）](https://www.trychroma.com/research/context-rot)
@@ -39,13 +38,20 @@
   多 agent 系統的實作經驗與 token 成本。用於：M1-06，判斷值不值得用 sub-agent。
 - [Cookbook: Memory and context management（Anthropic）](https://platform.claude.com/cookbook/tool-use-memory-cookbook)
   原文結尾推薦的範例實作。用於：單元 1B 之後，用真的 API 試一次。
+- [Code execution with MCP: Building more efficient agents（Anthropic，2025-11-04）](https://www.anthropic.com/research/code-execution-with-mcp)
+  讓 agent 寫程式呼叫 MCP 工具，中間結果留在執行環境裡。單元 1C 的主線。用於：M1-07、M1-08。
+- [Programmatic tool calling（Claude Platform Docs）](https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling)
+  由 Anthropic 代管容器的現行做法。用於：M1-07，正式使用前先看這份。
+- [Making Claude Code safer with sandboxing（Anthropic）](https://www.anthropic.com/research/claude-code-sandboxing)
+  檔案與網路隔離的實作經驗。用於：M1-07，評估自建 sandbox 的成本。
+- [Agent Skills（Claude Platform Docs）](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview)
+  Skill 的格式、三層載入與安全提醒。用於：M1-08。
 
 ## Roadmap
 
 還沒整合進課程的來源：
 
-- 單元 1C：[Code execution with MCP: Building more efficient agents（Anthropic，2025-11-04）](https://www.anthropic.com/research/code-execution-with-mcp)
-  讓 agent 寫程式呼叫 MCP 工具，中間結果留在執行環境裡。
+- Module 2：長任務 Harness 與記憶層
 
 ## Wisdom (Communities)
 

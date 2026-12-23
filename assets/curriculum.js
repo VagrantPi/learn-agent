@@ -34,7 +34,7 @@ const CURRICULUM = {
       label: "Module 1",
       title: "Tool 設計、Context 與 MCP",
       summary: "決定該給 agent 哪些工具與內容，讓長任務不失焦，並用 eval 證明改動有效。",
-      status: "in-progress",
+      status: "done",
       units: [
         {
           code: "1A",
@@ -56,7 +56,15 @@ const CURRICULUM = {
             { code: "M1-06", title: "別讓搜尋過程占滿主視窗", short: "筆記與 sub-agent", summary: "外部筆記、context 隔離，以及中斷後怎麼接續", path: "lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html", codePath: "code/01-tool-context-mcp/06-structured-notes-and-subagents" },
           ],
         },
-        { code: "1C", title: "Code execution with MCP: Building more efficient agents（2025/11）", sourceUrl: "https://www.anthropic.com/research/code-execution-with-mcp", lessons: [] },
+        {
+          code: "1C",
+          title: "Code execution with MCP: Building more efficient agents（2025/11）",
+          sourceUrl: "https://www.anthropic.com/research/code-execution-with-mcp",
+          lessons: [
+            { code: "M1-07", title: "讓模型寫程式，不要讓它搬資料", short: "用程式呼叫工具", summary: "工具定義與中間結果的浪費、漸進揭露、個資代號，以及 sandbox 的成本", path: "lessons/01-tool-context-mcp/07-code-execution-with-mcp.html", codePath: "code/01-tool-context-mcp/07-code-execution-with-mcp" },
+            { code: "M1-08", title: "這次寫好的程式，下次直接用", short: "保存狀態與 skill", summary: "可以接續的中間結果、skill 的三層載入，以及驗證過才存", path: "lessons/01-tool-context-mcp/08-state-and-skills.html", codePath: "code/01-tool-context-mcp/08-state-and-skills" },
+          ],
+        },
       ],
     },
     { id: "m2", label: "Module 2", title: "長任務 Harness 與記憶層", summary: "", status: "planned", units: [] },

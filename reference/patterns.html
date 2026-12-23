@@ -33,6 +33,10 @@
 <dt><a href="../lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html">壓縮</a></dt><dd>用在：需要大量來回，歷史接近上限。<br>小心：先求不漏，再求精簡；摘要要讀還沒清理過的歷史。</dd>
 <dt><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">外部筆記</a></dt><dd>用在：有明確里程碑，或 context 可能中途清空。<br>小心：一有結論就寫，附上依據；同一件事用固定的 id 覆蓋。</dd>
 <dt><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">Sub-agent 隔離</a></dt><dd>用在：搜尋過程很長，但只需要結論。<br>小心：總 token 會變多；它看不到主對話，問題要寫完整。</dd>
+<dt><a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">用程式呼叫工具</a></dt><dd>用在：工具很多，或大量資料只需要篩選、彙總與搬移。<br>小心：需要 sandbox、資源上限與監控；高風險動作仍要在工具端核准。</dd>
+<dt><a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">個資代號</a></dt><dd>用在：工具要用到個資，但模型不需要知道內容。<br>小心：錯誤訊息和 log 也要遮蔽。</dd>
+<dt><a href="../lessons/01-tool-context-mcp/08-state-and-skills.html">保存中間結果</a></dt><dd>用在：批次工作很長，中斷後不想全部重來。<br>小心：每完成一筆就存；重做同一筆也要安全。</dd>
+<dt><a href="../lessons/01-tool-context-mcp/08-state-and-skills.html">Skill</a></dt><dd>用在：同樣的工作會反覆出現。<br>小心：驗證過才存，會變的值改成參數，只用可信的來源。</dd>
 </dl>
 <h2>上線前檢查</h2>
 <ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>

@@ -61,6 +61,13 @@
 <dt>外部筆記（structured note-taking、agentic memory）</dt><dd>agent 定期寫到 context 外面，之後再讀回來的進度與結論。</dd>
 <dt>Sub-agent</dt><dd>由主 agent 派出，在自己的 context 裡完成一項工作的 agent。</dd>
 <dt>Context 隔離</dt><dd>讓 sub-agent 的中間過程留在它自己的 context，只把摘要交回主 agent。</dd>
+<dt>用程式呼叫工具（code execution with MCP）</dt><dd>把 MCP 工具變成程式 API，由模型寫程式呼叫，中間結果留在執行環境。<br><small>避免說：讓模型直接執行工具</small></dd>
+<dt>執行環境</dt><dd>執行模型所寫程式的地方，和模型的 context 分開。只有程式輸出的內容會回到模型。</dd>
+<dt>漸進揭露（progressive disclosure）</dt><dd>先只給名稱或目錄，需要時才讀取完整的定義或內容。</dd>
+<dt>Sandbox</dt><dd>限制檔案、網路與資源的隔離執行空間，用來執行不能完全信任的程式。</dd>
+<dt>個資代號（PII tokenization）</dt><dd>送進模型前，把個資換成 <code>[EMAIL_1]</code> 這類代號，呼叫工具時再由程式換回真正的值。</dd>
+<dt>保存狀態（state persistence）</dt><dd>把中間結果與進度寫成檔案，讓之後的程式接續，不必重做。</dd>
+<dt>Skill</dt><dd>附有說明、程式與相關檔案的資料夾，讓模型在特定工作上做得更好。核心是 <code>SKILL.md</code>。</dd>
 </dl>
 <h2>快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>
