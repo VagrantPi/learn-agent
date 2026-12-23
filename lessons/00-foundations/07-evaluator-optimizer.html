@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>M0-07：evaluator-optimizer</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
+<title>M0-07：evaluator-optimizer</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-evaluator-optimizer">原文（選讀）</a></nav>
 <main>
 <h1>一個寫，一個挑毛病，改到合格為止</h1>
@@ -261,5 +263,5 @@ quiz(document.getElementById("quiz"), ["值得", "不值得"], [
   { q: "回信有字數上限，也要求語氣誠懇。檢查的順序該怎麼排？", options: ["先用程式數字數，再請模型評語氣", "先請模型評語氣，再用程式數字數"], a: 0, why: "字數檢查免費又立刻有結果。超過就先退回，不必付費評估一封一定要重寫的信。" },
   { q: "100 封信裡，evaluator 和真人有 90 封一致，10 封不一致全是放行壞信。這代表什麼？", options: ["一致率很高，可以放心上線", "它太寬鬆，壞信會送到客人手上"], a: 1, why: "總分掩蓋了錯誤的方向。先把標準寫得更嚴格，或補上壞信的例子，再重新對答案。" }
 ]);
-</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
 </body></html>

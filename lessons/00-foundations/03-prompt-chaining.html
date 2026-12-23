@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>M0-03：prompt chaining</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
+<title>M0-03：prompt chaining</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining">原文（選讀）</a></nav>
 <main>
 <h1>把一件難事拆成幾件簡單的事</h1>
@@ -301,5 +303,5 @@ quiz(document.getElementById("quiz"), ["程式檢查", "模型檢查"], [
   { q: "Gate 沒通過，重試也用完了。哪一種處理最危險？", options: ["改用固定範本，只填日期和金額", "記一行 log，繼續執行下一步", "丟出錯誤，由呼叫的一方處理"], a: 1, why: "後面的步驟會把壞資料寫得很通順，更難發現。範本和錯誤都沒有讓壞資料往下流。" },
   { q: "一個 prompt 測了 200 筆真實輸入，全部合格。同事建議拆成三步，會更準。你該怎麼做？", options: ["先不拆，等出現失敗案例再說", "先拆開，步驟多一定比較準確"], a: 0, why: "拆開的好處是修正失敗，現在沒有失敗，只會得到三倍的呼叫次數和更長的等待。" }
 ]);
-</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
 </body></html>

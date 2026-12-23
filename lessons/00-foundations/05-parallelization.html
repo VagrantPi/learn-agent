@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>M0-05：parallelization</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
+<title>M0-05：parallelization</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-parallelization">原文（選讀）</a></nav>
 <main>
 <h1>同時做，為了更快或更有把握</h1>
@@ -254,5 +256,5 @@ quiz(document.getElementById("quiz"), ["分工", "投票", "依序"], [
   { q: "十條規則的檢查，第七條逾時了。報告該怎麼呈現？", options: ["九條結果，第七條算通過", "九條結果，第七條標示錯誤", "整份報告都不要顯示"], a: 1, why: "其他九條仍然有用，但要讓人知道第七條沒有檢查。當成通過，就是把未知說成安全。" },
   { q: "模型不知道上週的新退貨規定，一直答錯。改成投五票有用嗎？", options: ["有用，多數決會修正錯誤", "沒用，五票都缺少同樣的資料"], a: 1, why: "投票能減少偶發的不穩定，不能補上缺少的知識。應該用檢索把新規定放進 prompt。" }
 ]);
-</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
 </body></html>

@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>M0-02：augmented LLM</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
+<title>M0-02：augmented LLM</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#building-block-the-augmented-llm">原文（選讀）</a></nav>
 <main>
 <h1>模型只會提出要求，動手的是你的程式</h1>
@@ -309,5 +311,5 @@ quiz(document.getElementById("quiz"), ["模型", "你的程式"], [
   { q: "讀程式：客人說「把錢還我」，retrieve() 會回傳什麼？", options: ["退款規定，因為意思相同", "空陣列，因為沒有關鍵字"], a: 1, why: "它只用 includes 比對「退款」「退貨」這些字，不理解意思。這就是關鍵字檢索的限制。" },
   { q: "讀程式：模型要求查訂單 999，run 丟出「查無訂單 999」。接下來會發生什麼事？", options: ["answer() 中斷，錯誤往外丟", "錯誤送回模型，由它說明"], a: 1, why: "runTools 接住錯誤，變成 is_error: true 的 tool_result，然後照常送出第 2 趟。" }
 ]);
-</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
 </body></html>

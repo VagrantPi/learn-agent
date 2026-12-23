@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>M0-04：routing</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
+<title>M0-04：routing</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-routing">原文（選讀）</a></nav>
 <main>
 <h1>先分類，再交給專門的流程</h1>
@@ -276,5 +278,5 @@ quiz(document.getElementById("quiz"), ["適合 routing", "不適合"], [
   { q: "讀程式：模型回傳 {\"category\":\"admin\"}，classify() 會怎樣？", options: ["丟出錯誤，整個請求失敗", "當成 unclear，轉給真人", "找不到分支，回傳空白"], a: 1, why: "admin 不在 CATEGORIES 裡，find 找不到，?? 就改用 unclear。最壞的情況是多一位客人轉給真人。" },
   { q: "客人抱怨答非所問。你想知道是分類錯，還是回答錯，最需要什麼？", options: ["一個更強的分類模型", "每次分類結果的紀錄", "一份更長的技術 prompt"], a: 1, why: "先看那一次被分到哪一類。沒有紀錄，換模型或改 prompt 都只是猜測。" }
 ]);
-</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
 </body></html>

@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>M0-09：工具設計</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
+<title>M0-09：工具設計</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#appendix-2-prompt-engineering-your-tools">原文</a></nav>
 <main>
 <h1>讓模型很難用錯你的工具</h1>
@@ -86,5 +88,5 @@ quiz(document.getElementById("quiz"), ["改說明", "改介面"], [
   { q: "模型偶爾在 user 參數填入其他客人。", a: 1, why: "拿掉這個參數，由程式從登入狀態帶入。授權不能靠提醒。" },
   { q: "模型不知道回傳的金額已包含運費，又多加了一次。", a: 0, why: "在說明裡寫清楚回傳值的意義。也可以把欄位命名得更明確，但首先要說清楚。" }
 ]);
-</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
 </body></html>

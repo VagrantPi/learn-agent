@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>M1-02：工具回傳設計</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
+<title>M1-02：工具回傳設計</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/writing-tools-for-agents#returning-meaningful-context-from-your-tools">原文</a></nav>
 <main>
 <h1>工具回傳的每個字，模型都要讀</h1>
@@ -93,5 +95,5 @@ quiz(document.getElementById("quiz"), ["concise", "detailed"], [
   { q: "確認有沒有人反映過同樣的問題。", a: 0, why: "看主旨就能判斷。真的要處理某一張時，再用 detailed 查一次。" },
   { q: "把三張重複的工單合併成一張。", a: 1, why: "合併是後續動作，要用 ID 指明是哪三張。" }
 ]);
-</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
 </body></html>

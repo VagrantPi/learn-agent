@@ -82,6 +82,15 @@
 
 複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)
 
+## 安裝到手機
+
+[課程網站](https://vagrantpi.github.io/learn-agent/)可以安裝成 App，用獨立視窗開啟，離線也能閱讀：
+
+- **Android**：用 Chrome 打開首頁，點「安裝」
+- **iPhone、iPad**：用 Safari 打開首頁，點「分享」→「加入主畫面」。App 的學習進度和 Safari 分開記錄
+
+有網路時會自動顯示最新的內容，不需要更新 App。
+
 ## 目錄結構
 
 課程與程式都分成「模組／課」兩層，編號在模組內各自從 01 開始，例如 `M1-01`：
@@ -92,12 +101,13 @@ lessons/<模組>/<課號>-<名稱>.html
 code/<模組>/<課號>-<名稱>/      該課的範例、練習與測試
 code/shared/                  各課共用的程式
 reference/                    術語表與速查表
+manifest.webmanifest、sw.js    安裝成 App 與離線閱讀，新增課程時不用改
 TEACHING_SPEC.md              課文的寫作規格與檢查清單
 ```
 
 新增一課（內容依 [TEACHING_SPEC.md](TEACHING_SPEC.md)）：
 
-1. 新增 `lessons/<模組>/<課號>-<名稱>.html`。可以複製同模組的一課來改，`<html>` 的 `data-root="../.."` 要保留
+1. 新增 `lessons/<模組>/<課號>-<名稱>.html`。可以複製同模組的一課來改，`<html>` 的 `data-root="../.."`、`<head>` 的標籤與結尾的 `<script>` 都要保留
 2. 有練習的話，新增 `code/<模組>/<課號>-<名稱>/`，測試指令會自動包含它
 3. 在 `assets/curriculum.js` 加一筆，首頁、側欄、麵包屑與上下課就會一起更新
 4. 在這份 README 的課程清單加一行

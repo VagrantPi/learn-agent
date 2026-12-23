@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>M0-01：workflow 還是 agent</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
+<title>M0-01：workflow 還是 agent</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents">原文（選讀）</a></nav>
 <main>
 <h1>下一步由誰決定？</h1>
@@ -185,5 +187,5 @@ quiz(document.getElementById("quiz"), ["單次呼叫", "workflow", "agent"], [
   { q: "員工詢問請假規定，系統先檢索相關條文，再根據條文回答。", a: 0, why: "檢索是程式固定執行的前置步驟，模型只呼叫一次。單次呼叫加檢索，對許多應用就夠了。" },
   { q: "同事用框架做的客服開始亂答，但程式裡的 prompt 看起來沒問題。第一步該做什麼？", options: ["換一個更強的模型試試", "看實際送出的請求內容", "多加一個 agent 來檢查"], a: 1, why: "框架可能加了你不知道的指示，或漏掉了歷史。先看模型真正收到什麼，才知道問題在哪。換模型和加 agent 都是還沒診斷就動手，還會提高成本。" }
 ]);
-</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
 </body></html>

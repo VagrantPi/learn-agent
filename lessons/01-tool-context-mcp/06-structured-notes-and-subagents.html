@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>M1-06：筆記與 sub-agent</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
+<title>M1-06：筆記與 sub-agent</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#context-engineering-for-long-horizon-tasks">原文</a></nav>
 <main>
 <h1>別讓搜尋過程占滿主視窗</h1>
@@ -98,5 +100,5 @@ quiz(document.getElementById("quiz"), ["外部筆記", "Sub-agent"], [
   { q: "同時確認三個互不相關的故障假設。", a: 1, why: "彼此獨立，各自用乾淨的 context 調查，不會互相干擾。" },
   { q: "程式可能隨時重啟，不能重做已完成的步驟。", a: 0, why: "進度要存在外面。Sub-agent 的 context 也會跟著程式一起消失。" }
 ]);
-</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
 </body></html>

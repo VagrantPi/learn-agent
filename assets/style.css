@@ -20,6 +20,7 @@ blockquote{margin:20px 0;padding:14px 18px;background:var(--model-bg);border-rad
 blockquote p{margin:0}
 .note{margin:20px 0;padding:14px 18px;border:1px dashed var(--line);border-radius:6px}
 .note>:last-child{margin-bottom:0}
+.install h2{font-size:18px;margin:0 0 4px}.install ol{margin:0 0 12px;padding-left:24px}
 code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
 pre{overflow-x:auto;padding:14px 16px;border:1px solid var(--line);border-radius:6px;line-height:1.65;margin:4px 0 16px}
 button{font:inherit;min-height:44px;padding:6px 18px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
