@@ -2,21 +2,21 @@
 {
   const MODULES = [
     ["Module 0：Agent 基礎與工作流", [
-      ["lessons/0001-workflow-vs-agent.html", "workflow 還是 agent"],
-      ["lessons/0002-augmented-llm.html", "augmented LLM"],
-      ["lessons/0003-prompt-chaining.html", "Prompt chaining"],
-      ["lessons/0004-routing.html", "Routing"],
-      ["lessons/0005-parallelization.html", "Parallelization"],
-      ["lessons/0006-orchestrator-workers.html", "Orchestrator-workers"],
-      ["lessons/0007-evaluator-optimizer.html", "Evaluator-optimizer"],
-      ["lessons/0008-agent-loop.html", "agent 迴圈"],
-      ["lessons/0009-tool-design.html", "工具設計"],
-      ["lessons/0010-support-agent.html", "客服 agent 作品"],
+      ["lessons/00-foundations/01-workflow-vs-agent.html", "workflow 還是 agent"],
+      ["lessons/00-foundations/02-augmented-llm.html", "augmented LLM"],
+      ["lessons/00-foundations/03-prompt-chaining.html", "Prompt chaining"],
+      ["lessons/00-foundations/04-routing.html", "Routing"],
+      ["lessons/00-foundations/05-parallelization.html", "Parallelization"],
+      ["lessons/00-foundations/06-orchestrator-workers.html", "Orchestrator-workers"],
+      ["lessons/00-foundations/07-evaluator-optimizer.html", "Evaluator-optimizer"],
+      ["lessons/00-foundations/08-agent-loop.html", "agent 迴圈"],
+      ["lessons/00-foundations/09-tool-design.html", "工具設計"],
+      ["lessons/00-foundations/10-support-agent.html", "客服 agent 作品"],
     ]],
     ["Module 1：Tool 設計、Context 與 MCP", [
-      ["lessons/0011-tool-naming-and-scoping.html", "工具的範圍與命名"],
-      ["lessons/0012-tool-response-design.html", "工具回傳設計"],
-      ["lessons/0013-eval-driven-tool-iteration.html", "用 eval 改進工具"],
+      ["lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html", "工具的範圍與命名"],
+      ["lessons/01-tool-context-mcp/02-tool-response-design.html", "工具回傳設計"],
+      ["lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html", "用 eval 改進工具"],
     ]],
   ];
   const REFERENCE = [["reference/patterns.html", "Pattern 速查表"], ["reference/glossary.html", "術語表"]];

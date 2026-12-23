@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M1-01：工具的範圍與命名</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
+<nav class="top"><a href="../00-foundations/10-support-agent.html">上一課</a><span>M1-01</span><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/writing-tools-for-agents#choosing-the-right-tools-for-agents">原文</a></nav>
+<main>
+<h1>別把 REST API 直接交給模型</h1>
+<p class="lead">M0-09 把一個工具寫好。這課往前一步：該有哪些工具？你會學到兩個方法。<b>合併（consolidation）</b>是讓一個工具做完一整段工作，<b>命名空間（namespacing）</b>是用共同的前綴把相關工具分組。學完後，你能把一組 CRUD endpoint 重構成 agent 用得順的工具。</p>
+<figure><img src="../../assets/img/tool-consolidation.svg" width="1000" height="470" alt="左邊：模型分別呼叫查客人、列訂單、查包裹三個工具，中間結果都經過模型。右邊：模型只呼叫 shop_orders_track，三個步驟在工具內依序完成">
+<figcaption>綠色是模型，紫色是程式碼。</figcaption></figure>
+<blockquote><p>原文：工具是<b>確定性的系統</b>和<b>非確定性的 agent</b> 之間的契約。常見的錯誤，是只把現有的功能或 API endpoint 包一層，不管它適不適合 agent。</p></blockquote>
+
+<h2>同一個後端，兩種工具</h2>
+<p>客人用 Email 來信：「我的藍牙耳機到哪了？」後端有三個 endpoint：查客人、列訂單、查包裹。以下是可能發生的過程：</p>
+<div class="trace" id="trace"></div>
+<p>對程式來說，多打兩次 API 幾乎沒有成本。對 agent 來說，每一步都要再送一次完整的對話，中間結果也會一直留在 context（模型一次能處理的內容）裡。</p>
+
+<h2>合併：以工作為單位，不以 endpoint 為單位</h2>
+<p>完整程式在 <code>code/01-tool-context-mcp/01-tool-naming-and-scoping/main.ts</code>。</p>
+<pre>run: async (input) =&gt; {
+  const customer = await backend.findCustomer(email);
+  if (!customer) throw new Error(`找不到 ${email} 的客人。請向客人確認……`);
+  const orders = await backend.listOrders(customer.id);  // 內部 id 不經過模型
+  ……  // 運送中的訂單，順便查包裹位置
+}</pre>
+<p>原文舉的例子：</p>
+<table><thead><tr><th>不要只給</th><th>考慮改成</th></tr></thead><tbody>
+<tr><td><code>list_users</code>、<code>list_events</code>、<code>create_event</code></td><td><code>schedule_event</code>：找出空檔並建立活動</td></tr>
+<tr><td><code>read_logs</code></td><td><code>search_logs</code>：只回傳相關的幾行與前後文</td></tr>
+<tr><td><code>get_customer_by_id</code>、<code>list_transactions</code>、<code>list_notes</code></td><td><code>get_customer_context</code>：一次整理好客人的近況</td></tr></tbody></table>
+<div class="note"><p><b>補充：什麼時候不要合併</b></p>
+<ul><li><b>風險不同。</b>查詢和退款放在一起，就沒辦法只對退款要求真人核准（M0-08）。</li>
+<li><b>中間需要判斷。</b>查完之後要做什麼，得由模型看過結果才決定，就留成兩個工具。</li>
+<li><b>不是每次都一起用。</b>硬合併會讓多數呼叫帶回用不到的資料。</li></ul>
+<p>原文的標準是：每個工具都要有<b>清楚而且不重複的用途</b>。</p></div>
+
+<h2>命名空間：名稱先回答「這是誰的」</h2>
+<p>客服 agent 常同時接上好幾個系統，每個系統都有自己的「搜尋」。</p>
+<pre>// 改良前：該用哪一個？
+search        search_items        find
+
+// 改良後：服務_資源_動作
+shop_orders_track
+helpdesk_tickets_search
+helpcenter_articles_search</pre>
+<p>接上多個 MCP server 時特別需要這樣做。MCP（Model Context Protocol）是讓 agent 連接外部工具的通用協定，所以工具常常出自不同團隊，名稱很容易相近。</p>
+<p>服務名稱該放前面還是後面？原文說兩者在他們的評估裡<b>有明顯差異，而且因模型而異</b>，建議用自己的 eval 決定。官方的<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#best-practices-for-tool-definitions">現行文件</a>則建議用服務名稱當前綴。可以先用前綴，有數據再改。</p>
+
+<h2>量量看</h2>
+<p>工具規格每次請求都會送出，所以工具越多，每一步的固定成本越高。執行 <code>node 01-tool-context-mcp/01-tool-naming-and-scoping/main.ts</code>：</p>
+<table><thead><tr><th></th><th>改良前</th><th>改良後</th></tr></thead><tbody>
+<tr><td>工具數量</td><td>9</td><td>3</td></tr><tr><td>規格長度（近似 token）</td><td>470</td><td>271</td></tr><tr><td>第一步選對工具</td><td>0 / 5</td><td>5 / 5</td></tr></tbody></table>
+<p class="soft">選工具的是課程附的「規則模型」：它比對任務和工具名稱、說明有幾個相同的詞，分不出高下就算選錯。它比真的模型笨得多，所以 0 分不代表 Claude 也會全錯。這個數字只告訴你：規格本身有沒有提供足夠的線索。</p>
+
+<h2>這兩個功能，該不該合併？</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：把五個 CRUD 變成兩個工具</h2>
+<p>客服要先了解來電的客人，現在得呼叫好幾次。把它們重構成 <code>crm_customers_search</code> 和 <code>crm_customers_get_context</code>。</p>
+<ol><li>打開 <code>code/01-tool-context-mcp/01-tool-naming-and-scoping/exercise.ts</code>，完成 <code>crmTools</code>。</li>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 01-tool-context-mcp/01-tool-naming-and-scoping/exercise.test.ts</pre></li></ol>
+<p>第 5 項是合併帶來的新問題：三個來源壞了一個，不該讓整個工具都失敗。</p>
+
+<h2>回想前幾課</h2>
+<p>1. 練習裡同時查三個來源，這是 M0-05 的哪一種平行？為什麼不需要模型參與？<br>2. M0-09 的 <code>search_my_orders</code> 沒有 <code>customer_id</code> 參數，這課的 <code>shop_orders_track</code> 卻要填 Email。哪一種情境下，後者是安全的？</p>
+<details><summary>看答案</summary><ol><li>Sectioning（分工）。要查哪三個來源是固定的，合併方式也固定，寫在程式裡就好。</li><li>使用者是客服人員，本來就有權查任何客人。如果是客人自己在對話，Email 必須由程式從登入狀態帶入，否則填別人的 Email 就能看到別人的訂單。</li></ol></details>
+
+<h2>接下來</h2>
+<p><b>把你手上一組真實的 API endpoint 貼給我</b>，或貼上你的 <code>crmTools</code>。我陪你判斷哪些該合併、哪些該分開。這課有哪裡不清楚，也可以直接問。</p>
+<p>主要來源：原文 <a href="https://www.anthropic.com/research/writing-tools-for-agents#choosing-the-right-tools-for-agents">Choosing the right tools for agents</a> 與 <a href="https://www.anthropic.com/research/writing-tools-for-agents#namespacing-your-tools">Namespacing your tools</a> 兩節。</p>
+<p>下一課：<a href="02-tool-response-design.html">工具回傳的每個字，模型都要讀</a>。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "一個 endpoint 一個工具": { steps: [
+    ["model", "9 個工具裡，挑出 get_customer_by_email"],
+    ["code", "回傳客人的內部 id"],
+    ["model", "把 id 抄進 list_orders"],
+    ["code", "回傳這位客人的所有訂單"],
+    ["model", "找出耳機那筆，把訂單編號抄進 get_shipment"],
+    ["code", "回傳包裹位置"],
+    ["model", "回覆客人"]],
+    sum: "四次模型呼叫。每抄一次編號，就多一次抄錯的機會。" },
+  "一個工作流一個工具": { steps: [
+    ["model", "呼叫 shop_orders_track，填入 Email"],
+    ["code", "查客人、列訂單、查包裹，整理成每筆一行"],
+    ["model", "回覆：耳機在中壢轉運站"]],
+    sum: "兩次模型呼叫。固定的步驟交給程式，模型只負責理解問題和回覆。" }
+});
+quiz(document.getElementById("quiz"), ["應該合併", "應該分開"], [
+  { q: "查訂單，以及對訂單退款。", a: 1, why: "風險不同。分開才能只對退款要求真人核准，查詢則直接放行。" },
+  { q: "用 Email 查客人編號，再用編號列出訂單。每次都連著用。", a: 0, why: "固定的順序，中間不需要判斷。合併後，編號也不必經過模型。" },
+  { q: "找出大家都有空的時段，再建立會議。", a: 0, why: "這是原文的 schedule_event 例子。但如果要先讓使用者挑時段，中間就有判斷，要分開。" },
+  { q: "搜尋公開的說明文章，以及搜尋內部的客服工單。", a: 1, why: "用途和資料來源都不同，內部工單也不能當成公開答案。分開並用命名空間標明。" },
+  { q: "讀出整份 log，再從裡面找錯誤訊息。", a: 0, why: "原文的 search_logs：在程式裡過濾，只把相關的幾行交給模型。" },
+  { q: "查包裹狀態，再依狀態決定要補寄、退款還是等待。", a: 1, why: "下一步取決於查到什麼，這正是需要模型判斷的地方。" }
+]);
+</script><script src="../../assets/nav.js"></script>
+</body></html>

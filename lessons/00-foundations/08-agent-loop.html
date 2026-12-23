@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M0-08：agent 迴圈</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
+<nav class="top"><a href="07-evaluator-optimizer.html">上一課</a><span>第 8 課</span><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#agents">原文</a></nav>
+<main>
+<h1>把方向盤交給模型，煞車留在自己手上</h1>
+<p class="lead">前五個 pattern 的路徑都寫在程式裡。這課只留下一個迴圈，由模型決定每一步，並決定何時結束。學完後，你能手寫 agent，並說明哪些護欄必須由程式負責。</p>
+<blockquote><p>原文：agent 能處理複雜的任務，但實作往往很單純。它通常就是<b>LLM 在迴圈裡，根據環境回饋使用工具</b>。</p></blockquote>
+
+<h2>同一個 agent，走出兩條不同的路</h2>
+<p>客人說：「訂單 1042 還沒到，我想退款。」程式完全相同，差別只在真人是否核准。</p>
+<div class="trace" id="trace"></div>
+
+<h2>整個 agent 就是這個迴圈</h2>
+<p>和第 2 課相比，只是把 <code>if</code> 換成了 <code>for</code>。完整程式在 <code>code/00-foundations/08-agent-loop/main.ts</code>。</p>
+<pre>for (let step = 1; step &lt;= maxSteps; step++) {
+  const reply = await llm({ system, tools: specs, messages: history });
+  history.push({ role: "assistant", content: reply.content });
+
+  if (reply.stop_reason !== "tool_use") {        // 模型決定結束
+    return { status: "done", text: textOf(reply), steps: step, history };
+  }
+  history.push(await runTools(reply, tools));    // 環境回饋，下一輪就看得到
+}
+return { status: "step_limit", ... };            // 程式強制結束，交給真人</pre>
+<p>官方文件描述的<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works#the-agentic-loop-client-tools">標準迴圈</a>也是這個形狀：只要 <code>stop_reason</code> 是 <code>tool_use</code>，就執行工具並繼續。</p>
+
+<h2>環境回饋讓 agent 能修正自己</h2>
+<figure><img src="../../assets/img/coding-agent-flow.png" width="2400" height="1666" alt="Coding agent 時序圖：人先和 LLM 釐清任務，接著 LLM 搜尋檔案，反覆寫程式與執行測試，直到測試通過，最後把結果顯示給人">
+<figcaption>Coding agent：先釐清任務，再反覆修改到測試通過。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#agents">Building effective agents</a></figcaption></figure>
+<p>原文強調，agent 每一步都要從環境取得 <b>ground truth</b>，例如工具結果或程式執行結果，才能判斷進度。測試有沒有通過，不是模型說了算。</p>
+
+<h2>兩道護欄和一個觀察點，都寫在程式裡</h2>
+<ul><li><b>步數上限。</b>原文提到，常見做法是加上停止條件，例如最多執行幾輪。</li>
+<li><b>真人核准。</b>退款會動到錢，所以標記 <code>needsApproval</code>。寫在 prompt 裡的「請先詢問」只是建議，寫在程式裡才擋得住。</li>
+<li><b>過程透明。</b><code>onStep</code> 顯示每一步。出錯時，你才知道 agent 是在哪裡走偏的。</li></ul>
+<div class="note"><p><b>補充：步數越多，費用增加得越快</b></p>
+<p>每一步都要重送整份歷史。假設第一次送 2k tokens，之後每步多 1k，走 10 步累計送出約 65k，是第一步的 30 多倍。官方的 <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">prompt caching</a> 能降低重複部分的費用，前提是歷史只往後加，不改前面。</p></div>
+<div class="note"><p><b>補充：正式專案要自己寫迴圈嗎？</b></p>
+<p>不一定。SDK 的 <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner">tool runner</a> 會代為執行迴圈，<a href="https://platform.claude.com/docs/en/managed-agents/overview">Managed Agents</a> 則連執行環境都代管。先手寫一次，之後才看得懂它們替你做了什麼，也知道出錯時該查哪裡。</p></div>
+
+<h2>交給模型，還是寫在程式？</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：擋下原地打轉和重複退款</h2>
+<ol><li>打開 <code>code/00-foundations/08-agent-loop/exercise.ts</code>。<code>isStuck</code> 偵測連續重複的呼叫，<code>once</code> 保證相同的退款只執行一次。</li>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 00-foundations/08-agent-loop/exercise.test.ts</pre></li></ol>
+<p><code>once</code> 就是後端常見的 idempotency，只是這次重複送出請求的是模型。</p>
+<details><summary>選做：看真的 agent 自己決定步驟（會產生少量費用）</summary><p>設定憑證的方式見<a href="02-augmented-llm.html">第 2 課</a>。退款是模擬的，不會動到真的訂單。</p><pre>node 00-foundations/08-agent-loop/main.ts</pre><p>跑兩次，一次核准，一次拒絕，看看它怎麼反應。</p></details>
+
+<h2>回想前幾課</h2>
+<p>1. 第 7 課也有迴圈，為什麼不算 agent？<br>2. 第 4 課的 router 能怎麼和這個 agent 搭配？</p>
+<details><summary>看答案</summary><ol><li>它的迴圈裡永遠是「產生、評估」兩步，順序由程式固定。Agent 的迴圈裡，下一步做什麼由模型決定。</li><li>先用 router 分流，一般問題走便宜的單次呼叫，只有需要調查的退款爭議才交給 agent。真實產品多半是這樣混用。</li></ol></details>
+
+<h2>接下來</h2>
+<p><b>用三句話回答這題，貼給我：「你怎麼防止 agent 失控？」</b>這是面試常見題，我會根據你的回答繼續追問。</p>
+<p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#agents">Agents</a> 一節，再讀官方的 <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works">How tool use works</a>。</p>
+<p>下一課：<a href="09-tool-design.html">讓模型很難用錯你的工具</a>。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "真人核准": { steps: [
+    ["model", "查訂單，得到「運送中，已延遲 6 天」"],
+    ["model", "查物流，得到「包裹遺失」"],
+    ["model", "要求退款，理由是包裹遺失"],
+    ["code", "退款需要核准，暫停並詢問真人，真人核准後執行"],
+    ["model", "看到退款成功，判斷任務完成，回覆客人"]],
+    sum: "沒有任何一行程式寫著「先查訂單，再查物流」。這個順序是模型看了結果後決定的。" },
+  "真人拒絕": { steps: [
+    ["model", "查訂單，得到「運送中，已延遲 6 天」"],
+    ["model", "查物流，得到「包裹遺失」"],
+    ["model", "要求退款，理由是包裹遺失"],
+    ["code", "暫停並詢問真人，真人拒絕，把拒絕當成工具結果送回"],
+    ["model", "改變做法，告訴客人已轉交專人"]],
+    sum: "拒絕也是一種環境回饋。Agent 沒有當掉，而是換了一條路。" }
+});
+quiz(document.getElementById("quiz"), ["交給模型", "寫在程式"], [
+  { q: "最多只能走 10 步。", a: 1, why: "這是煞車。模型卡住時，往往不知道自己卡住了。" },
+  { q: "查完訂單後，要不要再查物流。", a: 0, why: "要看訂單的結果才知道，這正是使用 agent 的理由。" },
+  { q: "任務完成了沒有，可以回覆客人了嗎？", a: 0, why: "由模型判斷何時停止要求工具。程式的步數上限只是最後一道防線。" },
+  { q: "單筆退款不得超過 5000 元。", a: 1, why: "金額上限是硬規則，要在工具裡檢查。寫在 prompt 裡，可能被忽略，也可能被惡意訊息繞過。" },
+  { q: "退款前必須有真人核准。", a: 1, why: "核准要由程式強制執行，模型無法跳過。" },
+  { q: "工具回傳「查無訂單」後，接著該怎麼處理。", a: 0, why: "可以請客人確認編號，也可以換個方式查詢。模型能依情況選擇。" }
+]);
+</script><script src="../../assets/nav.js"></script>
+</body></html>

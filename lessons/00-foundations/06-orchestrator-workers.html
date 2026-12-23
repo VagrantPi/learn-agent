@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M0-06：orchestrator-workers</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
+<nav class="top"><a href="05-parallelization.html">上一課</a><span>第 6 課</span><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-orchestrator-workers">原文</a></nav>
+<main>
+<h1>要做哪些事，由模型看過才決定</h1>
+<p class="lead">上一課的分工寫死在程式裡。這課由 orchestrator 依輸入拆出任務，交給 workers，再合併結果。學完後，你能判斷何時需要動態分工，並檢查模型寫的計畫。</p>
+<figure><img src="../../assets/img/orchestrator-workers.png" width="2401" height="1000" alt="Orchestrator-workers：輸入進入 orchestrator，以虛線分派給三個 LLM 呼叫，再由 synthesizer 彙整後輸出">
+<figcaption>要開哪些 LLM Call，由 Orchestrator 決定。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-orchestrator-workers">Building effective agents</a></figcaption></figure>
+<blockquote><p>原文：它的形狀和 parallelization 相似，關鍵差別是<b>彈性</b>。子任務<b>不是事先定義</b>，而是由 orchestrator 依照輸入決定。</p></blockquote>
+
+<h2>同一個變更流程，任務數量每次不同</h2>
+<p>說明中心有很多文章。每次政策變更，要改的文章都不一樣。</p>
+<div class="trace" id="trace"></div>
+
+<h2>三個階段：規劃、執行、彙整</h2>
+<p>完整程式在 <code>code/00-foundations/06-orchestrator-workers/main.ts</code>。</p>
+<pre>const tasks = await plan(llm, change, articles);            // 模型決定有哪些任務
+if (tasks.length === 0) return { drafts: {}, summary: "沒有需要修改的文章。" };
+
+const texts = await mapLimit(tasks, 3, (task) =&gt;            // 第 5 課的 mapLimit
+  rewrite(llm, task, articles[task.article]));
+const drafts = Object.fromEntries(tasks.map((t, i) =&gt; [t.article, texts[i]]));
+
+const summary = await ask(llm, "……說明改了哪些文章……",      // 彙整給審核者
+  JSON.stringify({ change, drafts }));</pre>
+<h3>計畫是模型寫的，執行前先檢查</h3>
+<pre>if (unknown.length) throw new Error(`計畫提到不存在的文章：${unknown.join("、")}`);
+if (有重複) throw new Error("同一篇文章被分派兩次");
+if (tasks.length &gt; MAX_TASKS) throw new Error(`任務過多：${tasks.length}`);</pre>
+<div class="note"><p><b>補充：彈性帶來的三個新風險</b></p>
+<ul><li><b>成本不固定。</b>N 個任務要呼叫 N + 2 次。沒有任務上限，一次變更就可能花掉預期的十倍。</li>
+<li><b>計畫會漏。</b>模型可能改了寫「7 天」的文章，卻漏掉寫「一週」的。能用程式檢查的，就再檢查一次。</li>
+<li><b>Worker 看不到彼此。</b>一篇寫「14 天」，另一篇寫「兩週」，各自都對，放在一起卻不一致。彙整階段要負責發現這種問題。</li></ul></div>
+
+<h2>固定分工，還是動態分工？</h2>
+<p>判斷方法：寫程式的當下，你能不能列出所有子任務，或寫出拆分的規則？可以，就不需要 orchestrator。</p>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：補上 main.ts 的兩個弱點</h2>
+<ol><li>打開 <code>code/00-foundations/06-orchestrator-workers/exercise.ts</code>。<code>missedArticles</code> 找出計畫漏掉的文章，<code>runWorkers</code> 讓單一失敗不拖垮全部。</li>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 00-foundations/06-orchestrator-workers/exercise.test.ts</pre></li></ol>
+<p>可以直接使用第 5 課的 <code>mapLimit</code>。</p>
+
+<h2>回想前幾課</h2>
+<p>1. 任務由模型決定，為什麼原文仍把它歸在 workflow？<br>2. <code>plan()</code> 裡的檢查，相當於第 3 課的什麼？</p>
+<details><summary>看答案</summary><ol><li>規劃、執行、彙整這三個階段和順序都寫死在程式裡，模型只決定中間有哪些任務。它做完一次計畫就結束，不會看了結果再決定下一步。這是 workflow 裡最接近 agent 的一種。</li><li>Gate。同樣是用程式擋住不合格的輸出，不讓錯誤流到下一步。</li></ol></details>
+
+<h2>接下來</h2>
+<p><b>說說看：你會把哪些檢查交給程式，哪些留給審核的人？</b>用「更新 200 篇說明文章」當例子，寫 3 點貼給我。</p>
+<p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#workflow-orchestrator-workers">Workflow: Orchestrator-workers</a> 一節。</p>
+<p>下一課：<a href="07-evaluator-optimizer.html">一個寫，一個挑毛病，改到合格為止</a>。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "退貨期改 14 天": { steps: [
+    ["code", "把變更內容和所有文章交給 orchestrator"],
+    ["model", "決定要改兩篇：退貨說明、會員常見問題"],
+    ["code", "檢查計畫：文章都存在、沒有重複、沒有超過上限"],
+    ["code", "同時執行兩個 worker，各改一篇"],
+    ["code", "請模型彙整，交給真人審核"]],
+    sum: "共呼叫 4 次模型。有哪些任務，執行前不知道。" },
+  "免運門檻改 800 元": { steps: [
+    ["code", "把變更內容和所有文章交給 orchestrator"],
+    ["model", "決定只改一篇：運費說明"],
+    ["code", "檢查計畫，通過"],
+    ["code", "執行一個 worker"],
+    ["code", "請模型彙整，交給真人審核"]],
+    sum: "同一份程式，這次只呼叫 3 次。" }
+});
+quiz(document.getElementById("quiz"), ["固定分工", "動態分工"], [
+  { q: "依照功能需求修改程式碼，要動的檔案每次都不同。", a: 1, why: "原文舉的正是這個例子：檔案數量和修改內容都取決於任務。" },
+  { q: "每則評論都要檢查語氣、事實和個資。", a: 0, why: "三項檢查永遠一樣，用第 5 課的 sectioning 就夠。" },
+  { q: "回答開放式的研究問題，要查哪些來源得看題目。", a: 1, why: "子任務由問題決定，也是原文的例子。" },
+  { q: "公司改名，要找出哪些網頁需要改寫，以及各自怎麼改。", a: 1, why: "要看過內容才知道改哪裡、怎麼改。如果只是把舊名換成新名，用搜尋取代就好，連模型都不需要。" },
+  { q: "一份報告有幾章，就開幾個呼叫各自摘要。", a: 0, why: "數量雖然會變，但拆分規則是固定的，一個 for 迴圈就能做到。" },
+  { q: "每篇公告都要翻成英文、日文和韓文。", a: 0, why: "語言清單事先就知道，不需要模型來規劃。" }
+]);
+</script><script src="../../assets/nav.js"></script>
+</body></html>

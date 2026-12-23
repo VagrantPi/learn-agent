@@ -5,23 +5,23 @@
 - [Building effective agents（Anthropic，2024/12）](https://www.anthropic.com/research/building-effective-agents)
   整套課程的主線。頁首註明工具生態已改變，所以用它學 pattern 與取捨，不用它查現行 API。
 - [Cookbook: basic workflows（Anthropic）](https://platform.claude.com/cookbook/patterns-agents-basic-workflows)
-  原文連結的範例實作。用於：第 3 到 5 課對照程式碼。
+  原文連結的範例實作。用於：M0-03 到 M0-05 對照程式碼。
 - [Tool use 文件（Claude Platform Docs）](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview)
-  工具呼叫的現行官方文件。用於：第 2、8 課寫程式前查證。
+  工具呼叫的現行官方文件。用於：M0-02、M0-08 寫程式前查證。
 - [Writing effective tools for agents — with agents（Anthropic，2025-09-11）](https://www.anthropic.com/research/writing-tools-for-agents)
-  工具的撰寫、評估與改進。Module 1-A 的主線。用於：第 9 課的補充，以及第 11 到 13 課。
+  工具的撰寫、評估與改進。Module 1-A 的主線。用於：M0-09 的補充，以及 M1-01 到 M1-03。
 - [Cookbook: Tool evaluation（Anthropic，2025-09-10）](https://platform.claude.com/cookbook/tool-evaluation-tool-evaluation)
-  上文連結的評估範例實作，用 Python 寫成。用於：第 13 課之後，用真的模型評估工具。
+  上文連結的評估範例實作，用 Python 寫成。用於：M1-03 之後，用真的模型評估工具。
 - [Define tools（Claude Platform Docs）](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools)
-  工具定義的現行官方建議。用於：第 9、11 課，查證命名與說明的寫法。
+  工具定義的現行官方建議。用於：M0-09、M1-01，查證命名與說明的寫法。
 - [Demystifying evals for AI agents（Anthropic）](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)
-  agent 評估的結構與起步路線。用於：第 10 課。
+  agent 評估的結構與起步路線。用於：M0-10。
 - [AI Evals FAQ（Hamel Husain）](https://hamel.dev/blog/posts/evals-faq/)
-  給工程師與 PM 的 evals 實務問答。用於：第 10 課的錯誤分析。
+  給工程師與 PM 的 evals 實務問答。用於：M0-10 的錯誤分析。
 - [Claude API errors（Claude Platform Docs）](https://platform.claude.com/docs/en/api/errors)
   錯誤代碼與 SDK 的重試規則。用於：決定哪些失敗要自己處理。
 - [OpenTelemetry with the Anthropic SDK（Claude Platform Docs）](https://platform.claude.com/docs/en/manage-claude/opentelemetry/sdk)
-  把每次呼叫送到觀測平台。用於：第 10 課之後，把作品接上正式的觀測工具。
+  把每次呼叫送到觀測平台。用於：M0-10 之後，把作品接上正式的觀測工具。
 - [Pricing（Claude Platform Docs）](https://platform.claude.com/docs/en/about-claude/pricing)
   現行價格與快取費率。用於：估算每件案子的成本，每次估算前都重新查。
 

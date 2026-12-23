@@ -5,24 +5,24 @@
 <main><h1>Pattern 速查表</h1>
 <p>從上往下選，第一個夠用的就停。每往下一步，都要能說出它改善了什麼。</p>
 <dl>
-<dt><a href="../lessons/0002-augmented-llm.html">單次呼叫，加上檢索與範例</a></dt><dd>用在：一個輸入、一個輸出。<br>小心：工具失敗也要把錯誤回傳給模型。</dd>
-<dt><a href="../lessons/0003-prompt-chaining.html">Prompt chaining</a></dt><dd>用在：能拆成固定順序的步驟。<br>小心：前面漏掉的，後面看不出來，所以要加 gate。</dd>
-<dt><a href="../lessons/0004-routing.html">Routing</a></dt><dd>用在：類別明確，分開處理比較好，而且分得準。<br>小心：留一條「不確定」的路，並量測準確率。</dd>
-<dt><a href="../lessons/0005-parallelization.html">Parallelization</a></dt><dd>用在：子任務互相獨立，或需要多次判斷。<br>小心：省時間，不省錢；要有併發上限。</dd>
-<dt><a href="../lessons/0006-orchestrator-workers.html">Orchestrator-workers</a></dt><dd>用在：看過輸入，才知道有哪些子任務。<br>小心：執行前先檢查計畫，並限制任務數量。</dd>
-<dt><a href="../lessons/0007-evaluator-optimizer.html">Evaluator-optimizer</a></dt><dd>用在：標準說得清楚，修改後確實會變好。<br>小心：要有輪數上限，evaluator 要和真人對答案。</dd>
-<dt><a href="../lessons/0008-agent-loop.html">Agent</a></dt><dd>用在：步數與路徑無法事先寫死，而且有環境回饋。<br>小心：步數上限、真人核准、重複執行也安全。</dd>
+<dt><a href="../lessons/00-foundations/02-augmented-llm.html">單次呼叫，加上檢索與範例</a></dt><dd>用在：一個輸入、一個輸出。<br>小心：工具失敗也要把錯誤回傳給模型。</dd>
+<dt><a href="../lessons/00-foundations/03-prompt-chaining.html">Prompt chaining</a></dt><dd>用在：能拆成固定順序的步驟。<br>小心：前面漏掉的，後面看不出來，所以要加 gate。</dd>
+<dt><a href="../lessons/00-foundations/04-routing.html">Routing</a></dt><dd>用在：類別明確，分開處理比較好，而且分得準。<br>小心：留一條「不確定」的路，並量測準確率。</dd>
+<dt><a href="../lessons/00-foundations/05-parallelization.html">Parallelization</a></dt><dd>用在：子任務互相獨立，或需要多次判斷。<br>小心：省時間，不省錢；要有併發上限。</dd>
+<dt><a href="../lessons/00-foundations/06-orchestrator-workers.html">Orchestrator-workers</a></dt><dd>用在：看過輸入，才知道有哪些子任務。<br>小心：執行前先檢查計畫，並限制任務數量。</dd>
+<dt><a href="../lessons/00-foundations/07-evaluator-optimizer.html">Evaluator-optimizer</a></dt><dd>用在：標準說得清楚，修改後確實會變好。<br>小心：要有輪數上限，evaluator 要和真人對答案。</dd>
+<dt><a href="../lessons/00-foundations/08-agent-loop.html">Agent</a></dt><dd>用在：步數與路徑無法事先寫死，而且有環境回饋。<br>小心：步數上限、真人核准、重複執行也安全。</dd>
 </dl>
 <h2>工具設計</h2>
 <p>不論選哪個 pattern，只要用到工具就適用。</p>
 <dl>
-<dt><a href="../lessons/0009-tool-design.html">防呆（poka-yoke）</a></dt><dd>用在：模型常填錯同一個參數。<br>小心：能拿掉參數或用 enum 限制，就不要只靠說明提醒。</dd>
-<dt><a href="../lessons/0011-tool-naming-and-scoping.html">合併工具</a></dt><dd>用在：幾個呼叫總是照固定順序一起出現。<br>小心：風險不同，或中間需要模型判斷時，要分開。</dd>
-<dt><a href="../lessons/0011-tool-naming-and-scoping.html">命名空間</a></dt><dd>用在：接上多個服務，工具名稱開始相近。<br>小心：前綴或後綴的效果因模型而異，用自己的 eval 決定。</dd>
-<dt><a href="../lessons/0012-tool-response-design.html">語意化識別符</a></dt><dd>用在：回傳裡有 UUID、狀態代碼或時間戳。<br>小心：下一個工具需要的 ID 仍要拿得到。</dd>
-<dt><a href="../lessons/0012-tool-response-design.html">response_format</a></dt><dd>用在：有時只要閱讀，有時還要接著呼叫其他工具。<br>小心：預設用 concise，並在說明寫出何時用 detailed。</dd>
-<dt><a href="../lessons/0012-tool-response-design.html">分頁與截斷</a></dt><dd>用在：回傳可能很長。<br>小心：要說明還有多少、怎麼繼續；依 token 截斷時用 offset，不用頁碼。</dd>
-<dt><a href="../lessons/0013-eval-driven-tool-iteration.html">用 eval 改進工具</a></dt><dd>用在：要改工具，或要證明改了有用。<br>小心：除了通過率，也要看呼叫次數、錯誤與 token；留一組任務不看。</dd>
+<dt><a href="../lessons/00-foundations/09-tool-design.html">防呆（poka-yoke）</a></dt><dd>用在：模型常填錯同一個參數。<br>小心：能拿掉參數或用 enum 限制，就不要只靠說明提醒。</dd>
+<dt><a href="../lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html">合併工具</a></dt><dd>用在：幾個呼叫總是照固定順序一起出現。<br>小心：風險不同，或中間需要模型判斷時，要分開。</dd>
+<dt><a href="../lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html">命名空間</a></dt><dd>用在：接上多個服務，工具名稱開始相近。<br>小心：前綴或後綴的效果因模型而異，用自己的 eval 決定。</dd>
+<dt><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">語意化識別符</a></dt><dd>用在：回傳裡有 UUID、狀態代碼或時間戳。<br>小心：下一個工具需要的 ID 仍要拿得到。</dd>
+<dt><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">response_format</a></dt><dd>用在：有時只要閱讀，有時還要接著呼叫其他工具。<br>小心：預設用 concise，並在說明寫出何時用 detailed。</dd>
+<dt><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">分頁與截斷</a></dt><dd>用在：回傳可能很長。<br>小心：要說明還有多少、怎麼繼續；依 token 截斷時用 offset，不用頁碼。</dd>
+<dt><a href="../lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html">用 eval 改進工具</a></dt><dd>用在：要改工具，或要證明改了有用。<br>小心：除了通過率，也要看呼叫次數、錯誤與 token；留一組任務不看。</dd>
 </dl>
 <h2>上線前檢查</h2>
 <ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>
