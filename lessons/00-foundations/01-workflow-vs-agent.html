@@ -1,51 +1,137 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M0-01：workflow 還是 agent</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
-<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents">原文（選讀）</a></nav>
 <main>
 <h1>下一步由誰決定？</h1>
-<p class="lead">程式碼決定，就是 workflow；模型決定，就是 agent。學完這課，你能替一個產品需求選出最簡單可行的架構，並說出理由。</p>
-<p class="soft">綠底的引文是原文說法（中譯）；虛線框是我的補充。</p>
+<p class="lead">上一課你看懂了一次 API 呼叫。真正的產品常常要呼叫好幾次，還要查資料、做檢查。這課談的是怎麼把這些呼叫組成一個後端系統：步驟由你的程式寫死，還是讓模型看情況決定？學完後，你能替一個需求選出最簡單可行的架構，並說出理由。</p>
+<p>先備知識：<a href="00-llm-api-basics.html">M0-00</a>，特別是 <code>messages</code> 和 <code>tool_use</code> 的兩趟往返。這課只談判斷，沒有對應的 <code>code/</code> 練習，程式從下一課開始寫。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Workflow</dt><dd>由工程師事先寫好步驟，程式依序呼叫 LLM 和工具的系統。像 CI pipeline：看設定檔就知道會跑哪些階段。</dd>
+<dt>Agent</dt><dd>把「下一步做什麼、什麼時候結束」交給 LLM 決定的系統。像值班工程師查問題：看完 log 才決定要不要查資料庫。不像的地方是，模型不會為結果負責，所以限制要由你的程式設定。</dd>
+<dt>Agentic system</dt><dd>workflow 和 agent 的合稱，也就是把多次模型呼叫和工具組合起來的系統。只呼叫一次模型就結束的功能不算。</dd>
+<dt>Framework（框架）</dt><dd>把呼叫模型、定義工具、串接步驟都包好的現成程式庫。像 ORM 幫你包住 SQL：寫起來快，但出問題時，你還是得看懂它實際送出了什麼。</dd>
+<dt>Latency（延遲）</dt><dd>從送出請求到收到結果的時間，和一般 API 的延遲同義。差別是數量級：查資料庫通常是毫秒，模型寫一段回覆常要好幾秒。</dd>
+<dt>Cost（成本）</dt><dd>這裡指 API 費用，依輸入和輸出的 <a href="../../reference/glossary.html#g-token">token</a> 數量計算。一個功能呼叫模型越多次、每次帶的內容越長，就越貴。</dd>
+<dt>Determinism／Predictability（確定性／可預測性）</dt><dd>確定性是同樣的輸入一定得到同樣的輸出，例如一般的純函式。LLM 做不到。可預測性比較寬鬆：文字每次可能不同，但你事先知道系統會走哪些步驟、最多呼叫幾次。Workflow 有的是後者。</dd>
+<dt>Trace</dt><dd>一次執行的完整紀錄，包含每個請求、回應和工具呼叫。和分散式系統的 trace 相同，用來回答「它剛才到底做了什麼」。</dd>
+</dl>
 
 <h2>同一個請求，三種做法</h2>
-<p>客人傳來：「訂單 1042 還沒到，我想退款。」切換看看，每一步是誰決定要走的。</p>
+<p>客人傳來：「訂單 1042 還沒到，我想退款。」你可以只呼叫一次模型，可以寫一條固定流程，也可以讓模型自己查。切換看看，每一步是誰決定要走的。</p>
 <div class="trace" id="trace"></div>
+<p>三種都會用到模型，差別在控制權：</p>
+<ul>
+<li><b>單次呼叫</b>沒有「下一步」。模型寫完，流程就結束。</li>
+<li><b>Workflow</b> 有下一步，但寫在你的程式裡。模型就算分類成「退款」，也只是在你準備好的路裡選一條。</li>
+<li><b>Agent</b> 的下一步取決於上一步的結果。查到「包裹遺失」才提出退款，如果查到「明天送達」，它可能改成安撫客人。你事先不知道會走哪條路。</li>
+</ul>
 
-<h2>原文怎麼劃這條線</h2>
+<h2>寫成程式，差別在哪裡？</h2>
+<p>原文把這條線劃得很清楚：</p>
 <blockquote><p><b>Workflow</b>：LLM 和工具依照<b>預先寫好的程式路徑</b>編排。<br><b>Agent</b>：由 LLM <b>動態主導</b>自己的流程與工具使用，掌控如何完成任務。</p></blockquote>
-<p>原文把兩者合稱 agentic system<a href="https://www.anthropic.com/research/building-effective-agents#what-are-agents">（What are agents?）</a>。寫成程式，差別在控制流程放在哪裡：</p>
-<h3>Workflow：路徑寫在你的程式裡</h3>
-<pre data-lang="ts">const type = await classify(message)      // 模型只回傳類別
-if (type === "refund") return refundFlow(message)
-return generalFlow(message)               // 有哪些路，你早就知道</pre>
-<h3>Agent：你只寫迴圈，路徑由模型走出來</h3>
+<p>下面兩段是示意用的虛擬碼。先看 workflow：</p>
+<pre data-lang="ts">const type = await classify(message);     // 模型只回傳類別
+if (type === "refund") return refundFlow(message);
+return generalFlow(message);              // 有哪些路，你早就知道</pre>
+<p>模型參與了，但 <code>if</code> 是你寫的。這段程式不管跑幾次，都只有兩種走法。你可以替每一種寫測試，也可以算出最多會呼叫幾次模型。</p>
+<p>再看 agent：</p>
 <pre data-lang="ts">for (let i = 0; i &lt; MAX_STEPS; i++) {
-  const reply = await llm(history, tools)
-  if (!reply.toolCall) return reply.text  // 模型決定結束
-  history.push(reply, await run(reply.toolCall))
+  const reply = await llm(history, tools);
+  if (!reply.toolCall) return reply.text;  // 模型決定結束
+  history.push(reply, await run(reply.toolCall));
 }
-throw new Error("超過步數上限")</pre>
-<p class="soft">兩段都是示意用的虛擬碼，真正的 API 從第 2 課開始寫。</p>
+throw new Error("超過步數上限");</pre>
+<p>這裡面沒有任何業務邏輯：看不到「先查訂單」，也看不到「再退款」。逐行對照上一課學過的 JSON：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="虛擬碼對照表"><table style="min-width:560px"><thead><tr><th>虛擬碼</th><th>實際發生的事</th></tr></thead><tbody>
+<tr><td><code>llm(history, tools)</code></td><td>送出一次 HTTP 請求。<code>history</code> 就是完整的 <code>messages</code> 陣列，因為 API 不記得前面的內容。</td></tr>
+<tr><td><code>reply.toolCall</code></td><td>回應裡的 <code>tool_use</code> 區塊，也就是模型開出的工單。沒有工單，表示模型認為工作完成了。</td></tr>
+<tr><td><code>run(reply.toolCall)</code></td><td>你的程式執行工具，並把結果包成 <code>tool_result</code>。</td></tr>
+<tr><td><code>history.push(…)</code></td><td>把工單和結果都加進 <code>messages</code>，下一圈再整份送出。</td></tr>
+<tr><td><code>MAX_STEPS</code></td><td>你設定的上限。模型可能一直不結束，所以煞車要寫在程式裡。</td></tr>
+</tbody></table></div>
+<p>上一課的 <code>tool_use</code> 往返只走一次。把它放進迴圈，由模型決定要走幾圈，就是 agent。</p>
 <figure><img src="../../assets/img/autonomous-agent.png" width="2401" height="1000" alt="Agent 流程圖：人與 LLM 雙向溝通，LLM 對環境採取行動，環境傳回回饋，如此循環，直到停止">
-<figcaption>Agent 的迴圈：行動、取得環境回饋、再決定。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#agents">Building effective agents</a></figcaption></figure>
+<figcaption>圖中的 Environment（環境）就是工具能碰到的一切，例如資料庫和檔案；Action 是工具呼叫，Feedback 是工具結果。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#agents">Building effective agents</a></figcaption></figure>
 
-<h2>最容易判斷錯的地方</h2>
-<p>「有模型在做選擇」不等於 agent。下圖的 router 由 LLM 選路，但三條路都是事先寫好的，所以仍是 workflow。</p>
+<h3>最容易判斷錯的地方</h3>
+<p>「有模型在做選擇」不等於 agent。下圖的 <a href="../../reference/glossary.html#g-router">router</a> 由 LLM 選路，但三條路都是事先寫好的，選完就照著走，所以仍是 workflow。</p>
 <figure><img src="../../assets/img/routing.png" width="2401" height="1000" alt="Routing 流程圖：輸入進入 LLM router，再走向三個 LLM 呼叫的其中一個，最後輸出">
-<figcaption>Routing 是 workflow。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-routing">Building effective agents</a></figcaption></figure>
-<div class="note"><p><b>補充：實用的檢查法。</b>執行之前，你能不能畫出所有可能的路徑？畫得出來是 workflow；步數和順序要跑了才知道，就是 agent。真實系統常混用兩者，邊界不一定乾淨。</p></div>
+<figcaption>Router 只決定走哪條路，不能發明新的路。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-routing">Building effective agents</a></figcaption></figure>
+<div class="note"><p><b>補充：實用的檢查法。</b>執行之前，你能不能畫出所有可能的路徑？畫得出來是 workflow；步數和順序要跑了才知道，就是 agent。真實系統常混用兩者，例如 workflow 的其中一步是一個小 agent，邊界不一定乾淨。</p></div>
 
 <h2>從最簡單的開始，有證據才往上加</h2>
-<blockquote><p>先找最簡單的解法，需要時才增加複雜度。這可能代表<b>完全不做 agentic system</b>。</p></blockquote>
-<ol>
-<li><b>單次呼叫</b>，加上檢索和範例。原文說，這對許多應用通常就夠了。</li>
-<li><b>Workflow</b>。任務定義清楚，要可預測、結果一致。</li>
-<li><b>Agent</b>。步數難以預測、路徑無法寫死，而且你對模型的判斷有一定信任。</li>
-</ol>
-<p>往上走通常是用延遲和成本換任務表現<a href="https://www.anthropic.com/research/building-effective-agents#when-and-when-not-to-use-agents">（When (and when not) to use agents）</a>。Agent 還多一個風險：錯誤會累積<a href="https://www.anthropic.com/research/building-effective-agents#agents">（Agents）</a>。</p>
-<div class="note"><p><b>補充：錯誤累積有多快？</b>假設每步成功率 95%、各步獨立、錯了無法補救，全部做對的機率是：</p>
+<p>原文最重要的建議不是怎麼做 agent，而是先不要做：找最簡單的解法，需要時才增加複雜度，甚至可能完全不需要 agentic system。作者群和數十個團隊合作後觀察到，最成功的系統用的多半是簡單、可組合的做法，而不是複雜的框架。</p>
+<p>為什麼？因為每往上一層，你都要付出具體的代價：</p>
+<ul>
+<li><b>更慢。</b>每多一次呼叫，客人就多等一次。前後相依的步驟不能同時做，時間只能相加。</li>
+<li><b>更貴。</b>Agent 每一圈都重送整份歷史。假設每圈新增兩則訊息，四圈送出的訊息數是 1、3、5、7，加起來 16 則，而不是 4 則。</li>
+<li><b>更難找出錯誤。</b>單次呼叫錯了，看一個 prompt 就好。跑了十步的 agent 錯了，要先找出是哪一步開始偏掉。</li>
+<li><b>錯誤會累積。</b>前一步的錯誤結果，會成為下一步的輸入。</li>
+</ul>
+<div class="note"><p><b>補充：錯誤累積有多快？</b>假設每步成功率 95%、各步獨立、錯了無法補救。兩步都對的機率是 0.95 × 0.95，約 90%。繼續乘下去：</p>
 <div class="bars"><div><span>5 步</span><span><i style="display:block;width:77%"></i></span><b>77%</b></div><div><span>10 步</span><span><i style="display:block;width:60%"></i></span><b>60%</b></div><div><span>20 步</span><span><i style="display:block;width:36%"></i></span><b>36%</b></div></div>
-<p>這是簡化模型。真實的 agent 能從環境回饋發現錯誤並修正，所以測試結果這類可驗證的回饋特別有價值。</p></div>
+<p>這是簡化的算法，不是實測數據。真實的 agent 能從工具結果發現錯誤並修正，所以像測試結果這種可以驗證的回饋特別有價值。</p></div>
+<p>所以選架構像爬樓梯，每一階都要有往上的理由：</p>
+<h3>第一階：把單次呼叫做好</h3>
+<p>先把指示寫清楚，用<a href="../../reference/glossary.html#g-retrieval">檢索</a>放進需要的資料，再附上幾個好的輸入與輸出範例。原文認為，這對許多應用通常就夠了。</p>
+<p><b>往上的理由</b>：你用一批真實的輸入測過，發現它穩定地在某處失敗，例如同時要求它摘要、翻譯、又檢查格式時，總會漏掉一項。「感覺不夠聰明」不是理由。</p>
+<h3>第二階：workflow</h3>
+<p>任務可以拆成明確的步驟，而且你寫得出來。換到的是可預測和一致：每次都走同樣的步驟，每一步都能單獨測試。</p>
+<p><b>往上的理由</b>：你發現自己寫不出步驟。每個案例要走的路都不同，<code>if</code> 越加越多，還是一直遇到沒想過的情況。</p>
+<h3>第三階：agent</h3>
+<p>步數難以預測、路徑無法寫死，而且你對模型的判斷有一定的信任。原文建議先在<a href="../../reference/glossary.html#g-sandbox">沙盒</a>裡大量測試，並加上適當的<a href="../../reference/glossary.html#g-guardrail">護欄</a>。</p>
+<p><b>不該用的時候</b>：錯誤的代價很高又無法復原、客人需要立刻得到回應，或者你沒有辦法判斷它做得對不對。最後一項最常被忽略。沒有測試結果或明確的完成條件，agent 就不知道自己做錯了，你也不知道。</p>
+
+<h2>三種架構比一比</h2>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="三種架構比較表"><table style="min-width:680px"><thead><tr><th style="width:110px"></th><th>單次呼叫</th><th>Workflow</th><th>Agent</th></tr></thead><tbody>
+<tr><td><b>控制權</b></td><td>程式。模型只負責寫內容</td><td>程式決定步驟，模型完成每一步</td><td>模型決定步驟，程式設定限制</td></tr>
+<tr><td><b>延遲</b></td><td>最低，等一次</td><td>步驟相加，事先估得出來</td><td>最高，而且每次不同</td></tr>
+<tr><td><b>Token 成本</b></td><td>最低</td><td>有上限，等於各步驟的總和</td><td>最高，每圈重送的歷史越來越長</td></tr>
+<tr><td><b>可預測性</b></td><td>流程固定，文字會變</td><td>流程固定，文字會變</td><td>流程和文字都會變</td></tr>
+<tr><td><b>除錯</b></td><td>看一個請求和回應</td><td>找出是哪一步的輸出錯了</td><td>要重看整份 trace，也不容易重現</td></tr>
+<tr><td><b>適合</b></td><td>摘要、分類、改寫、依文件回答</td><td>步驟固定的公告、報表、分流</td><td>查故障原因、修 bug 這類開放式問題</td></tr>
+<tr><td><b>不適合</b></td><td>需要依中間結果再查資料</td><td>每個案例的步驟都不同</td><td>步驟寫得出來，或無法驗證結果</td></tr>
+</tbody></table></div>
+<p>這張表是我們依原文的取捨，加上後端的考量整理而成。實際的延遲和費用取決於模型和內容，上線前要自己量。</p>
+
+<h2>三組後端的例子</h2>
+<h3>銷售報表：不需要 agent</h3>
+<p>每天把訂單資料整理成固定格式的報表，再加上一段文字摘要。數字用 SQL 算，格式用程式排，只有摘要需要模型，所以是<b>單次呼叫</b>。</p>
+<p>如果做成 agent，讓它自己決定查哪些資料表，會發生什麼事？同一份報表，今天的「營收」可能包含退款，明天可能沒有。你還要多付好幾次呼叫的錢，換來一份不能信任的報表。能寫成 SQL 的事，就不要交給模型。</p>
+<h3>翻譯 500 筆商品描述：workflow 就好</h3>
+<p>每一筆都是「翻譯，檢查有沒有漏掉規格數字，存檔」。步驟固定、數量已知，用<b> workflow</b> 就好：一個迴圈，失敗的那一筆單獨重試。</p>
+<p>如果交給 agent「把這些商品翻完」，它可能翻到第 300 筆就宣布完成，或重複翻同一筆。進度管理是程式的強項，<code>for</code> 迴圈不會數錯。</p>
+<h3>修 bug：值得用 agent</h3>
+<p>線上出現錯誤，要讀 log、推測原因、改程式，再跑測試。測試失敗就換一個假設。你沒辦法事先寫出「第三步要打開哪個檔案」，因為那取決於第二步看到什麼。</p>
+<p>這個任務還有兩個條件，讓它特別適合 <b>agent</b>：測試會明確告訴模型對或錯，而且改動可以在合併之前由人審查。如果硬寫成固定流程，只能處理你已經想到的那幾種 bug。</p>
+
+<h2>要不要直接用框架？</h2>
+<p>搜尋「怎麼做 agent」，會先看到一堆框架。原文列出幾個例子：Claude Agent SDK、AWS 的 Strands Agents SDK，以及用圖形介面拉流程的 Rivet 和 Vellum。</p>
+<p><b>它們解決的問題是真的。</b>呼叫模型、解析工具參數、把步驟串起來，這些瑣碎的工作都幫你做好，很快就能跑出第一版。</p>
+<p><b>代價是多了一層看不見的東西：</b></p>
+<ul>
+<li><b>Prompt 被藏起來。</b>框架會在你的文字前後加上自己的指示。模型行為奇怪時，你看到的 prompt 不是它實際收到的 prompt。</li>
+<li><b>除錯要先穿過抽象層。</b>你想知道的只是「<code>messages</code> 裡有什麼」，卻要先讀懂框架的類別和回呼。</li>
+<li><b>很容易加太多。</b>加一個 agent 只要一行，你就會忍不住加，即使單次呼叫已經夠用。</li>
+</ul>
+<p>原文說，誤解底層的運作是客戶常犯錯的原因之一。所以建議先直接使用 LLM API，許多做法只要幾行程式。這套課程也是這樣：每個 pattern 都自己寫一次，你會發現它們只是函式、<code>if</code> 和迴圈。</p>
+<h3>如果團隊已經在用框架</h3>
+<p>不必重寫，但要能回答一個問題：<b>這一步實際送出的 JSON 是什麼？</b>幾種查法：</p>
+<ol>
+<li>打開框架或 SDK 的除錯紀錄。這套課程使用的官方 TypeScript SDK，設定環境變數 <code>ANTHROPIC_LOG=debug</code> 就會印出請求的細節。</li>
+<li>如果框架允許設定 API 的網址，把它指向你自己的 proxy，記下請求後再轉送。</li>
+<li>拿到 JSON 之後，用上一課的知識檢查：<code>system</code> 被加了什麼？<code>tools</code> 有沒有你不知道的工具？<code>messages</code> 是不是越來越長？</li>
+</ol>
+<p>這些紀錄可能包含客人的資料，只在開發環境打開。如果找不到任何方法看到請求，這就是換掉它的好理由。原文也建議，走向正式環境時，不要怕減少抽象層，改用基本的元件。</p>
+
+<h2>接下來會學的地圖</h2>
+<p>單次呼叫和 agent 之間，有五種常見的 workflow。現在不用記，只要看出綠色（模型）和紫色（程式）怎麼搭配，以及路徑由誰決定。虛線框表示不一定會執行，或數量不固定。</p>
+<figure><img src="../../assets/img/agentic-patterns-map.svg" width="1000" height="1050" alt="鳥瞰圖：單次呼叫（M0-02）；五種 workflow：Prompt chaining（M0-03）依序執行並檢查、Routing（M0-04）分類後走一條路、Parallelization（M0-05）同時執行再合併、Orchestrator-workers（M0-06）由模型拆解再彙整、Evaluator-optimizer（M0-07）一寫一評；最後是 Agent 迴圈（M0-08）">
+<figcaption>這些是可以組合的積木，不是必須照抄的標準答案。</figcaption></figure>
+<p>其中兩種看起來很像 agent。Orchestrator-workers 的子任務由模型拆解，evaluator-optimizer 會反覆修改，但「拆解、執行、彙整」和「寫、評、再寫」的順序都寫在程式裡，所以仍算 workflow。</p>
 
 <h2>練習：選最簡單可行的架構</h2>
 <p>先自己想出理由再按。目標是「夠用的最簡單做法」，不是最厲害的做法。</p>
@@ -58,9 +144,14 @@ throw new Error("超過步數上限")</pre>
 <details><summary>寫完再看：好答案會包含什麼</summary>
 <ul><li>先問要改善什麼、怎麼衡量，而不是先選架構</li><li>先看單次呼叫或 routing 能處理多少請求</li><li>說出代價：延遲、成本、錯誤累積</li><li>說出什麼情況值得用 agent：要查哪些資料、走幾步，無法事先寫死</li><li>若要做，提到護欄：步數上限、退款由人核准、先在沙盒測試</li></ul></details>
 
+<h2>回想上一課</h2>
+<p>1. Agent 的迴圈跑到第三圈時，為什麼要把前兩圈的內容再送一次？<br>2. Agent「自己決定退款」時，真正執行退款的是誰？</p>
+<details><summary>看答案</summary><ol><li>API 是無狀態的，不會記得前兩圈。少了之前的 <code>tool_use</code> 和 <code>tool_result</code>，模型不知道已經查過什麼，可能重查一次，或憑空猜測。</li><li>你的程式。模型只會產生一張 <code>tool_use</code> 工單。所以就算是 agent，你也能在執行前擋下來，要求真人核准。</li></ol></details>
+
 <h2>接下來</h2>
-<p><b>把上面的回答貼給我</b>，我會像面試官一樣追問，並據此調整第 2 課。哪裡不清楚，也直接問我。</p>
-<p>想讀原文，只讀這三節：<a href="https://www.anthropic.com/research/building-effective-agents#what-are-agents">What are agents?</a>、<a href="https://www.anthropic.com/research/building-effective-agents#when-and-when-not-to-use-agents">When (and when not) to use agents</a>、<a href="https://www.anthropic.com/research/building-effective-agents#when-and-how-to-use-frameworks">When and how to use frameworks</a>。</p>
+<p>不管選哪一種架構，最小的積木都是同一個：一個能查資料、能要求工具、能帶著記憶的 LLM 呼叫。<a href="02-augmented-llm.html">M0-02</a> 會把它寫成真的程式。</p>
+<p><b>把面試題的回答貼給我</b>，我會像面試官一樣追問。也可以說說你工作上的一個需求，我們一起判斷該用哪一階。</p>
+<p class="soft">延伸閱讀（不讀也能完成後面的課）：Anthropic〈<a href="https://www.anthropic.com/research/building-effective-agents">Building effective agents</a>〉的 <a href="https://www.anthropic.com/research/building-effective-agents#what-are-agents">What are agents?</a>、<a href="https://www.anthropic.com/research/building-effective-agents#when-and-when-not-to-use-agents">When (and when not) to use agents</a> 與 <a href="https://www.anthropic.com/research/building-effective-agents#when-and-how-to-use-frameworks">When and how to use frameworks</a>。文章發表於 2024 年 12 月，開頭註明工具生態在那之後變化很大，所以框架清單只當例子看。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
@@ -69,29 +160,30 @@ trace(document.getElementById("trace"), {
     ["code", "把客人訊息和退款政策放進 prompt"],
     ["code", "呼叫模型一次，由它寫出回覆"],
     ["code", "送出回覆"]],
-    sum: "模型只負責寫內容。它查不到訂單，只能說明退款規定。" },
+    sum: "呼叫 1 次。模型只負責寫內容。它看不到訂單，只能說明退款規定。" },
   "workflow": { steps: [
     ["code", "固定先請模型分類，模型回傳「退款」"],
     ["code", "依類別進入事先寫好的退款流程"],
     ["code", "查詢訂單 1042"],
     ["code", "請模型依訂單資料寫回覆"],
     ["code", "檢查格式後送出"]],
-    sum: "模型參與兩次，但先做什麼、後做什麼，都寫在程式裡。每次執行都可預測。" },
+    sum: "呼叫 2 次，每次執行都一樣。先做什麼、後做什麼，都寫在程式裡。" },
   "agent": { steps: [
-    ["model", "先查訂單，結果是「運送中，已延遲 6 天」"],
-    ["model", "再查物流，結果是「包裹遺失」"],
-    ["model", "提出退款申請"],
+    ["model", "要求查訂單，程式回傳「運送中，已延遲 6 天」"],
+    ["model", "看過結果，要求查物流，程式回傳「包裹遺失」"],
+    ["model", "看過結果，要求退款"],
     ["code", "退款一律暫停，等真人核准"],
-    ["model", "收到核准，判斷任務完成，回覆客人"]],
-    sum: "模型看到每一步的結果，才決定下一步。真人核准這道護欄仍寫死在程式裡，不交給模型。" }
+    ["model", "收到核准結果，判斷任務完成，回覆客人"]],
+    sum: "這次呼叫 4 次，換一張訂單可能是 2 次或 7 次。真人核准這道護欄仍寫死在程式裡，不交給模型。" }
 });
 quiz(document.getElementById("quiz"), ["單次呼叫", "workflow", "agent"], [
-  { q: "客服信分成退款、技術、一般三類，每一類都有既定的處理流程。", a: 1, why: "模型負責分類，但路徑都是事先寫好的。這就是 routing。" },
-  { q: "把一份會議逐字稿濃縮成五點摘要。", a: 0, why: "一個輸入、一個輸出，沒有中間步驟。先把 prompt 寫好，品質不夠再考慮拆步驟。" },
-  { q: "依照 GitHub issue 修 bug：不知道要改哪些檔案，改完要跑測試，失敗就再改。", a: 2, why: "步數和要改的檔案無法預測，而測試結果提供可驗證的回饋。原文也舉 coding agent 為例。" },
+  { q: "客服信分成退款、技術、一般三類，每一類都有既定的處理流程。", a: 1, why: "模型負責分類，但路徑都是事先寫好的，這就是 routing。單次呼叫不夠，因為三類要用不同的資料和規則；也不需要 agent，因為沒有寫不出來的步驟。" },
+  { q: "把一份會議逐字稿濃縮成五點摘要。", a: 0, why: "一個輸入、一個輸出，沒有中間步驟。先把 prompt 寫好，測過發現品質不夠，再考慮拆成 workflow。" },
+  { q: "依照 GitHub issue 修 bug：不知道要改哪些檔案，改完要跑測試，失敗就再改。", a: 2, why: "步數和要改的檔案無法預測，而測試結果提供可以驗證的回饋。寫成 workflow 的話，你得先猜出所有 bug 的修法。" },
   { q: "每晚固定抓三份報表，各自摘要，再合併成一封信寄出。主管希望「做成 agent」。", a: 1, why: "步驟、數量和順序都固定，寫死更便宜也更可靠。需求裡出現 agent 這個詞，不是用 agent 的理由。" },
-  { q: "線上錯誤率突然升高，要查 log、指標和近期部署來找原因。只開放唯讀權限。", a: 2, why: "下一步查什麼，取決於剛才查到什麼。唯讀權限也降低了模型判斷錯誤的代價。" },
-  { q: "員工詢問請假規定，系統先檢索相關條文，再根據條文回答。", a: 0, why: "檢索是由程式固定執行的前置步驟，模型只呼叫一次。原文說單次呼叫加檢索，對許多應用就夠了。" }
+  { q: "線上錯誤率突然升高，要查 log、指標和近期部署來找原因。只開放唯讀權限。", a: 2, why: "下一步查什麼，取決於剛才查到什麼，所以寫不成固定流程。唯讀權限也降低了模型判斷錯誤的代價。" },
+  { q: "員工詢問請假規定，系統先檢索相關條文，再根據條文回答。", a: 0, why: "檢索是程式固定執行的前置步驟，模型只呼叫一次。單次呼叫加檢索，對許多應用就夠了。" },
+  { q: "同事用框架做的客服開始亂答，但程式裡的 prompt 看起來沒問題。第一步該做什麼？", options: ["換一個更強的模型試試", "看實際送出的請求內容", "多加一個 agent 來檢查"], a: 1, why: "框架可能加了你不知道的指示，或漏掉了歷史。先看模型真正收到什麼，才知道問題在哪。換模型和加 agent 都是還沒診斷就動手，還會提高成本。" }
 ]);
 </script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

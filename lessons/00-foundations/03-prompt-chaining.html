@@ -1,88 +1,305 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M0-03：prompt chaining</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
-<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining">原文（選讀）</a></nav>
 <main>
 <h1>把一件難事拆成幾件簡單的事</h1>
-<p class="lead">Prompt chaining 讓每次呼叫只做一小步，並在步驟之間用程式把關。這道關卡叫 <b>gate</b>：檢查上一步的輸出，通過才往下走，沒通過就重試或停止。學完後，你能替一條 chain 寫出 gate，不讓錯誤流到下一步。</p>
+<p class="lead">一次要求模型做太多事，它常會漏掉一項，而且你很難發現。Prompt chaining 讓每次呼叫只做一小步，並在步驟之間用程式把關。這道關卡叫 <b>gate</b>：檢查上一步的輸出，通過才往下走，沒通過就重試或停止。學完後，你能替一條 chain 寫出 gate，不讓錯誤流到下一步。</p>
+<p>先備知識：<a href="01-workflow-vs-agent.html">M0-01</a> 的 workflow，以及 <a href="02-augmented-llm.html">M0-02</a> 的單次呼叫。這課不會用到工具。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Prompt chaining</dt><dd>把任務拆成固定順序的多次模型呼叫，前一次的輸出就是下一次的輸入。它是 workflow 的一種。</dd>
+<dt>Gate（程式檢查關卡）</dt><dd>兩次呼叫之間的一段普通程式，檢查上一步的輸出合不合格。像 CI 的測試關卡，沒過就不會部署。它不是另一次模型呼叫。</dd>
+<dt>Intermediate output（中間輸出）</dt><dd>還沒到最後，只給下一步使用的結果，例如公告的大綱。像 ETL 寫進暫存表的資料，使用者看不到，但出錯時很值得查。</dd>
+<dt>Pipeline</dt><dd>資料依序通過好幾個處理階段的架構。Chain 就是一條 pipeline，只是有些階段由模型完成。</dd>
+<dt>Serial／Sequential（依序執行）</dt><dd>前一步完成，下一步才開始。像連續好幾個 <code>await</code>，總時間是每一步相加。</dd>
+<dt>Trade-off（取捨）</dt><dd>為了得到一個好處，而付出另一個代價。這課的取捨是：用更長的等待時間，換更高的準確度。</dd>
+<dt>Retry／Fallback（重試／降級）</dt><dd>重試是再做一次，降級是改用比較差但可靠的備案。像第三方服務掛掉時，先重試，再改用快取的舊資料。不像的地方：網路重試可以送出一樣的請求，模型重試最好附上哪裡錯了。</dd>
+</dl>
+
+<h2>問題：一個 prompt 做太多事</h2>
+<p>颱風讓倉庫停工，你要發一份出貨延遲公告，中英文各一份。最直接的寫法是一個 prompt 全部包辦：</p>
+<pre data-lang="text">請依以下事實寫一份出貨延遲公告。
+必須提到原因、新到貨日和補償，150 字以內，語氣誠懇，
+不要承諾事實沒有的內容。接著翻成英文，數字和日期格式不變，
+最後檢查一次有沒有遺漏。</pre>
+<p>有時候會成功。但某天，公告漏了補償，英文版的日期格式也變了。這時你會遇到三個問題：</p>
+<ul>
+<li><b>不知道哪裡錯。</b>是一開始就沒想到補償，還是寫的時候為了控制字數刪掉了？你只看得到最後的結果。</li>
+<li><b>不敢改 prompt。</b>加強補償的指示之後，語氣可能變差。所有要求綁在一起，改一處就要全部重新測試。</li>
+<li><b>只能整份重來。</b>中文是對的，只有英文錯，也得兩份都重新產生。</li>
+</ul>
+<p>你在後端看過一樣的東西：一個 500 行、什麼都做的函式。解法也一樣，拆成三個只做一件事的函式。</p>
+
+<h2>拆成一條 chain</h2>
 <figure><img src="../../assets/img/prompt-chaining.png" width="2401" height="1000" alt="Prompt chaining：輸入經過第一個 LLM 呼叫，通過 gate 後依序進入第二、第三個呼叫；沒通過就離開">
-<figcaption>中間的 Gate 是程式檢查，沒過就離開。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining">Building effective agents</a></figcaption></figure>
-<blockquote><p>原文：適合能<b>輕易且乾淨地拆成固定子任務</b>的工作。主要目的是<b>用延遲換取準確度</b>，讓每次呼叫都是更簡單的任務。</p></blockquote>
+<figcaption>三次呼叫依序執行，第一次之後有一道 gate，沒過就離開。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining">Building effective agents</a></figcaption></figure>
+<p>同一份公告，現在分成三步：</p>
+<table><thead><tr><th>步驟</th><th>輸入</th><th>輸出</th></tr></thead><tbody>
+<tr><td>1. 列大綱</td><td>事實</td><td>3 到 5 個重點</td></tr>
+<tr><td><b>Gate</b></td><td>大綱</td><td>通過，或問題清單</td></tr>
+<tr><td>2. 寫公告</td><td>大綱</td><td>中文公告</td></tr>
+<tr><td>3. 翻譯</td><td>中文公告</td><td>英文公告</td></tr>
+</tbody></table>
+<p>如果你寫過 <code>cat log | grep ERROR | sort</code>，這個形狀你已經很熟了。每一段只做一件事，靠輸出和輸入接起來。ETL 也一樣：抽取、轉換、載入，中間可以檢查資料。</p>
+<p><b>和 Unix pipe 不像的地方</b>：<code>grep</code> 的結果每次相同，模型的輸出每次可能不同，而且錯了也不會回傳錯誤碼。所以中間要多一道檢查。</p>
+
+<h3>為什麼拆開通常比較準？</h3>
+<ul>
+<li><b>每次的任務比較簡單。</b>翻譯那一步只要顧好翻譯，不必同時記得字數和語氣。原文說，prompt chaining 的主要目的就是用延遲換取更高的準確度，做法是讓每次呼叫都是更簡單的任務。</li>
+<li><b>每一步都能單獨測試。</b>給一份固定的大綱，就能反覆測寫公告的 prompt，不受其他步驟影響。</li>
+<li><b>找得到錯在哪裡。</b>中間輸出都留著，看大綱有沒有補償，就知道是第幾步漏掉的。</li>
+<li><b>可以只重做失敗的那一步。</b></li>
+</ul>
+<p>拆開也有副作用：每一步只看得到前一步給的內容。翻譯那一步不知道原始事實，寫公告那一步也不知道。<b>前面漏掉的，後面不會發現。</b>這就是 gate 存在的理由。</p>
 
 <h2>壞掉的時候，才看得出 gate 的價值</h2>
-<p>任務：把颱風延遲的事實寫成公告，再翻成英文。假設模型擬大綱時漏了補償。</p>
+<p>假設模型列大綱時漏了補償。切換看看，同一個錯誤在不同設計下會走到哪裡。每一步都標示「程式碼決定」，因為內容由模型寫，但下一步做什麼全寫在程式裡：</p>
 <div class="trace" id="trace"></div>
 
-<h2>Gate 就是普通的程式</h2>
-<p>它不用聰明，但要便宜、結果固定，而且說得出哪裡不對。完整程式在 <code>code/00-foundations/03-prompt-chaining/main.ts</code>。</p>
-<p>這個函式就是公告流程的 gate。它檢查大綱有沒有漏掉必要內容、點數對不對，並回傳所有問題：</p>
-<pre data-lang="ts">function outlineProblems(outline: string): string[] {
+<h2>Gate：用普通的程式攔住壞輸出</h2>
+<p>Gate 沒有用到 AI。它就是你平常寫的驗證函式，只是檢查的對象是模型的輸出。常見的檢查有：</p>
+<table><thead><tr><th>檢查方式</th><th>例子</th></tr></thead><tbody>
+<tr><td>必要內容</td><td>大綱有沒有出現「補償」</td></tr>
+<tr><td>長度或數量</td><td>公告有沒有超過 150 字、重點是不是 3 到 5 點</td></tr>
+<tr><td>正規表達式</td><td>日期是不是 <code>2026-12-25</code> 這種格式</td></tr>
+<tr><td>JSON Schema 驗證</td><td>輸出的 JSON 有沒有缺欄位、型別對不對</td></tr>
+<tr><td>禁用詞清單</td><td>有沒有出現「保證」「絕對」這類法務禁止的字</td></tr>
+<tr><td>和來源比對</td><td>原文的每個數字，譯文裡都還在嗎</td></tr>
+</tbody></table>
+<p>為什麼不請另一個模型檢查？因為上面這些都有明確的規則，用程式檢查有三個好處：<b>不花 token</b>、<b>幾乎不用等</b>，而且<b>結果固定</b>，同一份輸出檢查一百次都一樣。你也可以替它寫一般的單元測試。</p>
+
+<h3>Gate 擋不住什麼？</h3>
+<p>它只擋得住你寫得出規則的錯誤。這課的範例檢查大綱有沒有「補償」兩個字，所以這份大綱會<b>通過</b>：</p>
+<pre data-lang="text">- 原因：颱風
+- 新到貨日 2026-12-25
+- 補償 1000 元</pre>
+<p>實際的補償是 100 元，多了一個零。Gate 只看字有沒有出現，不看金額對不對。要擋住它，就得再加一條規則，例如「大綱的每個數字都要出現在事實裡」。</p>
+<p>還有一些標準寫不成規則，像「語氣夠不夠誠懇」。那才值得多花一次模型呼叫來評估，<a href="07-evaluator-optimizer.html">M0-07</a> 會教。</p>
+
+<h2>沒通過，然後呢？</h2>
+<p>Gate 只負責找出問題，要怎麼處理是另一個決定。有三種選擇，通常會組合使用：</p>
+<figure><img src="../../assets/img/gate-branches.svg" width="1000" height="515" alt="流程圖：步驟 1 的輸出進入 gate。通過就進入步驟 2。沒通過而且還有重試次數，就附上問題再做一次；沒有次數了，就改用備用做法，或中止並回報錯誤">
+<figcaption>不管走哪一條，壞資料都不會進入步驟 2。</figcaption></figure>
+<h3>重試：附上哪裡錯了</h3>
+<p>適合偶爾漏掉一項這種錯誤。重點是<b>把問題告訴模型</b>。原封不動再送一次，它不知道上次錯在哪裡，很可能再犯。另外一定要有次數上限，否則一個永遠過不了的 gate 會讓你一直付錢。</p>
+<h3>降級：改用比較差但可靠的做法</h3>
+<p>重試用完了，但客人還在等。可以改用固定範本，只填入日期和金額，或把草稿交給真人。文字比較死板，但不會漏掉必要的內容。</p>
+<h3>中止：明確地失敗</h3>
+<p>沒有合適的備案時，就丟出錯誤，讓呼叫的一方知道。對後端來說，明確的失敗比安靜的錯誤好處理得多：前者會觸發告警，後者會變成一封漏掉補償的公告，寄給所有客人。</p>
+<p>最糟的是第四種：<b>記一行 log，然後繼續往下走。</b>後面的步驟會把壞資料寫得更通順，反而更難發現。</p>
+
+<h2>代價：每多一步，就多等一次</h2>
+<p>步驟之間前後相依，時間只能相加。假設每次呼叫要 3 秒：</p>
+<table><thead><tr><th>情況</th><th>呼叫次數</th><th>等待時間</th></tr></thead><tbody>
+<tr><td>一個 prompt 全包</td><td>1</td><td>3 秒</td></tr>
+<tr><td>Chain，一次通過</td><td>3</td><td>9 秒</td></tr>
+<tr><td>Chain，大綱重試一次</td><td>4</td><td>12 秒</td></tr>
+</tbody></table>
+<p class="soft">3 秒是為了計算方便的假設。實際時間依模型和輸出長度而異，要自己量。</p>
+<p>如果公告是背景工作，多等 9 秒沒有人在意。如果客人正盯著畫面，就要想清楚準確度值不值得。</p>
+<h3>什麼時候適合？</h3>
+<blockquote><p>原文：適合能<b>輕易且乾淨地拆成固定子任務</b>的工作。</p></blockquote>
+<p>「固定」是關鍵。你在寫程式的時候，就要知道有哪幾步、順序是什麼。</p>
+<h3>什麼時候不要用？</h3>
+<ul>
+<li><b>單次呼叫已經夠好。</b>先用真實的輸入測過。沒有失敗，就不需要拆。</li>
+<li><b>步驟之間沒有關係。</b>把公告同時翻成英文、日文和韓文，三種翻譯互不影響，排隊執行只是浪費時間。應該同時做，也就是 parallelization（平行執行），<a href="05-parallelization.html">M0-05</a> 會教。</li>
+<li><b>步驟的數量要看情況。</b>「找出這個 bug 的原因」可能要三步，也可能要二十步，寫不成固定的 chain。</li>
+<li><b>對延遲極度敏感。</b>輸入時的自動完成要在一瞬間回應，等不了三次呼叫。</li>
+<li><b>拆開會遺失必要的資訊。</b>如果第三步常常需要第一步看過的細節，代表切的位置不對。</li>
+</ul>
+
+<h2>兩個典型案例</h2>
+<p>這兩個例子來自原文。「合在一起會怎樣」是我們補充的分析。</p>
+<h3>先列大綱，檢查，再寫全文</h3>
+<p>寫一份技術文件：模型先列大綱，程式檢查必要的章節都在，再依大綱寫全文。</p>
+<p><b>合在一起會怎樣？</b>模型一邊寫一邊決定結構，寫到一半才發現少了「錯誤處理」，已經來不及調整。你也要等整篇寫完才知道結構錯了。大綱只有幾行，在這裡發現錯誤，重做的成本最低。所以 gate 要盡量放在前面。</p>
+<h3>先寫文案，再翻譯</h3>
+<p>行銷文案先用中文寫好，再翻成其他語言，並檢查品牌名稱和數字都還在。</p>
+<p><b>合在一起會怎樣？</b>兩個版本同時產生，內容可能不一致，例如中文說「買一送一」，英文變成「50% off」。分開之後，中文版可以先由人確認，翻譯只需要忠於它。中文不變時，也能只重跑翻譯。</p>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/00-foundations/03-prompt-chaining/</code>：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>完整的公告 chain，大綱後面有 gate。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>4 項測試：資料怎麼傳遞、重試、停止、回報所有問題</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：替翻譯加上 gate</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 5 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
+</tbody></table>
+
+<h3>假模型怎麼扮演每一步？</h3>
+<p>Chain 會呼叫模型好幾次，<code>fakeLlm</code> 就依序回傳劇本的每一句。這是「大綱漏了補償，重試後通過」的劇本，<code>GOOD</code> 是一份合格的大綱：</p>
+<pre data-lang="ts">const llm = fakeLlm(
+  "- 原因：颱風\n- 新到貨日 2026-12-25", // 第 1 次：大綱，漏了補償
+  GOOD,                                  // 第 2 次：重試的大綱，合格
+  "中文",                                // 第 3 次：公告
+  "English",                             // 第 4 次：譯文
+);</pre>
+<p>假模型<b>不讀指示</b>。第 3 次回傳「中文」，只因為它排在第三個。所以如果你的程式少重試一次，拿到的就會是錯的那一句，測試就會失敗。如果多呼叫一次，劇本用完，會丟出錯誤。</p>
+<p>它省略了網路、認證、等待時間、限流和費用，也不會自己犯錯，所有錯誤都是劇本安排的。測試通過能證明：<b>壞輸出出現時，你的程式會正確處理</b>。它不能證明真的模型多久會漏一次補償，也不能證明重試的說明真的有用。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">為了方便閱讀，以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：三份指示。</b>檔案開頭的 <code>OUTLINE</code>、<code>WRITE</code>、<code>TRANSLATE</code>，是每一步各自的 <a href="../../reference/glossary.html#g-system-prompt">system prompt</a>。每份只談一件事，例如 <code>WRITE</code> 說「不要加入大綱沒有的承諾」，但完全沒提到翻譯。</p>
+
+<p><b>第二段：gate。</b>要回答的問題是「這份大綱哪裡不合格」。</p>
+<pre data-lang="ts">export function outlineProblems(outline: string): string[] {
   const points = outline.split("\n").filter((line) =&gt; line.startsWith("- "));
   const problems = ["原因", "到貨", "補償"]
     .filter((word) =&gt; !outline.includes(word))
     .map((word) =&gt; `缺少「${word}」`);
-  if (points.length &lt; 3 || points.length &gt; 5)
+  if (points.length &lt; 3 || points.length &gt; 5) {
     problems.push(`需要 3 到 5 點，目前 ${points.length} 點`);
-  return problems;  // 空陣列代表通過
+  }
+  return problems;
 }</pre>
-<p>外層的迴圈依結果決定下一步：通過就交出大綱，沒通過就附上問題重試，次數用完就停止。</p>
-<pre data-lang="ts">for (let i = 0; i &lt; maxAttempts; i++) {
-  const outline = await ask(llm, OUTLINE, input);
-  problems = outlineProblems(outline);          // gate
-  if (problems.length === 0) return outline;
-  input = `${facts}\n\n上一版大綱：\n${outline}\n\n請修正：${problems.join("；")}`;
-}
-throw new Error(`大綱未通過檢查：${problems.join("；")}`);</pre>
-<p>Chain 本身就是三行：</p>
-<pre data-lang="ts">const outline = await makeOutline(llm, facts);  // 步驟 1，附 gate
-const zh = await ask(llm, WRITE, outline);      // 步驟 2，只看得到大綱
-const en = await ask(llm, TRANSLATE, zh);       // 步驟 3，只看得到公告</pre>
-<div class="note"><p><b>補充：設計 chain 的三個判斷</b></p>
-<ul><li><b>每一步只給它需要的資料。</b>好處是專注、token 少。代價是前一步漏掉的事實，後面不會知道，所以 gate 要放在資訊可能遺失的地方。</li>
-<li><b>重試要有上限，也要附上原因。</b>原封不動再問一次，常得到同樣的錯。</li>
-<li><b>失敗時明確停止。</b>拋出錯誤、交給真人，都比送出漏掉補償的公告好。</li></ul></div>
+<p>它回傳<b>問題清單</b>，而不是 <code>true</code> 或 <code>false</code>。空陣列代表通過。這樣設計是因為下一步要把問題告訴模型，只知道「不合格」沒辦法修正。它也一次找出所有問題，免得修好一個，下一輪才發現另一個。</p>
 
-<h2>這項檢查該由誰做？</h2>
-<p>原文的 gate 是程式檢查。實務上有些標準程式寫不出來，才值得多花一次模型呼叫。替每項檢查選出合適的做法。</p>
+<p><b>第三段：帶著 gate 的步驟 1。</b>這裡決定通過與不通過要怎麼走。</p>
+<pre data-lang="ts">export async function makeOutline(llm: Llm, facts: string, maxAttempts = 2) {
+  let input = facts;
+  let problems: string[] = [];
+  for (let i = 0; i &lt; maxAttempts; i++) {
+    const outline = await ask(llm, OUTLINE, input);
+    problems = outlineProblems(outline);                             // 1
+    if (problems.length === 0) return outline;                       // 2
+    input = `${facts}\n\n上一版大綱：\n${outline}\n\n請修正：${…}`;    // 3
+  }
+  throw new Error(`大綱未通過檢查：${problems.join("；")}`);           // 4
+}</pre>
+<ol>
+<li><b>Gate 在這一行</b>，也就是 <code>main.ts</code> 的第 20 行。緊接在模型回覆之後，任何人使用大綱之前。</li>
+<li><b>通過</b>：立刻回傳，離開迴圈。</li>
+<li><b>沒通過</b>：準備下一次的輸入。最後的 <code>${…}</code> 在檔案裡是所有問題用「；」接起來。</li>
+<li><b>次數用完</b>：丟出錯誤，後面的步驟都不會執行。</li>
+</ol>
+<p><code>ask</code> 是 <code>shared/llm.ts</code> 的小函式：送出一份指示和一段輸入，拿回文字。每次都是全新的對話，不帶歷史。所以重試時，第 3 點要把事實、上一版和問題<b>全部寫進去</b>，模型才知道自己在修什麼。第 2 次請求實際送出的內容是：</p>
+<pre data-lang="text">事實
+
+上一版大綱：
+- 原因：颱風
+- 新到貨日 2026-12-25
+
+請修正：缺少「補償」；需要 3 到 5 點，目前 2 點</pre>
+<p class="soft">第一行的「事實」是測試用的簡短輸入，實際執行時會是完整的事實。</p>
+<p>注意 <code>maxAttempts = 2</code> 是<b>總共</b>做兩次，也就是最多重試一次，不是重試兩次。</p>
+
+<p><b>第四段：整條 chain。</b></p>
+<pre data-lang="ts">export async function delayNotice(llm: Llm, facts: string) {
+  const outline = await makeOutline(llm, facts);  // 步驟 1，附 gate
+  const zh = await ask(llm, WRITE, outline);      // 步驟 2，只看得到大綱
+  const en = await ask(llm, TRANSLATE, zh);       // 步驟 3，只看得到公告
+  return { zh, en };
+}</pre>
+<p>輸出交給下一步，就只是把變數傳進下一個函式。<code>makeOutline</code> 丟出錯誤時，後面兩行不會執行，這就是「中止」。</p>
+<p>要降級的話，由呼叫的一方決定，因為只有它知道這份公告有多急。以下是示意，不在檔案裡：</p>
+<pre data-lang="ts">try {
+  return await delayNotice(llm, facts);
+} catch (error) {
+  logger.error(error);             // 留下紀錄，才知道多常發生
+  return askHumanToWrite(facts);   // 備案：交給真人
+}</pre>
+
+<h2>確認你真的懂了</h2>
+<p>前四題選出該由誰檢查，後四題判斷 chain 的行為和適用時機。</p>
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：不讓翻譯弄丟數字</h2>
-<p>「補償 100 元」翻成英文時變成「a coupon」，客服就要處理客訴。替翻譯步驟加上 gate。</p>
-<ol><li>打開 <code>code/00-foundations/03-prompt-chaining/exercise.ts</code>，完成 <code>missingNumbers</code> 和 <code>translate</code>。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 00-foundations/03-prompt-chaining/exercise.test.ts</pre></li></ol>
-<p class="soft">還沒安裝過？先在 <code>code/</code> 執行 <code>npm install</code>。</p>
+<p><code>main.ts</code> 只檢查了大綱。如果翻譯把「補償 100 元」變成「a coupon」，沒有人會發現，直到客人來問。替步驟 3 加上 gate：打開 <code>exercise.ts</code>，完成兩個函式。</p>
+<h3>第一個：missingNumbers(zh, en)</h3>
+<p>這就是 gate。找出中文有、英文沒有的數字，依出現順序，不重複：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="missingNumbers 的輸入與輸出"><table style="min-width:600px"><thead><tr><th>中文</th><th>英文</th><th>結果</th></tr></thead><tbody>
+<tr><td>延遲 3 天，補償 100 元</td><td>3 days late</td><td><code>["100"]</code></td></tr>
+<tr><td>延遲 3 天，補償 100 元，共 100 元</td><td>late</td><td><code>["3", "100"]</code></td></tr>
+<tr><td>延遲 10 天</td><td>a 100 TWD coupon</td><td><code>["10"]</code></td></tr>
+<tr><td>沒有數字</td><td>none</td><td><code>[]</code></td></tr>
+</tbody></table></div>
+<p>拆成三個小問題來想：</p>
+<ul>
+<li><b>怎麼從文字取出數字？</b>正規表達式 <code>\d+</code> 會抓到一整串連續的數字。記得加上 <code>g</code>，才會找出全部。</li>
+<li><b>沒有數字時會怎樣？</b><code>"none".match(/\d+/g)</code> 回傳的是 <code>null</code>，不是空陣列，直接使用會出錯。</li>
+<li><b>怎麼比對？</b>看第三列。用 <code>en.includes("10")</code> 會得到 <code>true</code>，因為 <code>100</code> 裡面就有 <code>10</code>。所以英文也要先取出完整的數字，再一個一個比。</li>
+</ul>
+<h3>第二個：translate(llm, zh, maxAttempts)</h3>
+<p>流程和 <code>makeOutline</code> 相同，一步一步對照：</p>
+<ol>
+<li>用 <code>ask</code> 請模型翻譯。指示可以參考 <code>main.ts</code> 的 <code>TRANSLATE</code>。它沒有匯出，所以在你的檔案裡自己寫一份。</li>
+<li>用 <code>missingNumbers</code> 檢查，沒有遺漏就回傳譯文。</li>
+<li>有遺漏就準備新的輸入，要包含<b>中文原文</b>和<b>遺漏的數字</b>。</li>
+<li>次數用完，丟出錯誤。</li>
+</ol>
+<p>容易出錯的地方：每次都要拿<b>原本的中文</b>和譯文比對，不是拿重試用的輸入。重試的輸入多了你加上的說明，裡面可能有其他數字。</p>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>找出遺漏、依序、不重複，沒有數字時不會出錯</td></tr>
+<tr><td>2</td><td>比對完整的數字，100 不算有 10</td></tr>
+<tr><td>3</td><td>第一次就通過時，只呼叫模型一次</td></tr>
+<tr><td>4</td><td>重試的輸入同時包含原文和遺漏的數字</td></tr>
+<tr><td>5</td><td>一直不通過時丟出錯誤，而且剛好呼叫兩次</td></tr>
+</tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行。還沒安裝過，先執行 <code>npm install</code>：</p>
+<pre data-lang="sh">node --test 00-foundations/03-prompt-chaining/exercise.test.ts</pre>
+<p>還沒動手時，前 4 項顯示 <code>Error: TODO</code>。第 5 項比較特別，顯示的是 <code>0 !== 2</code>：它預期會丟出錯誤，而 <code>TODO</code> 剛好也是錯誤，所以過了那一關，接著才發現模型一次都沒被呼叫。寫完後常見的錯誤：</p>
+<ul>
+<li>出現「劇本只有 1 句，卻呼叫了第 2 次」：檢查通過了，卻沒有立刻回傳。</li>
+<li>測試 5 顯示 <code>3 !== 2</code>：把 <code>maxAttempts</code> 當成重試次數了，它是總次數。</li>
+<li>測試 4 顯示「重試時要附上原文」：新的輸入只寫了問題，忘了原文。</li>
+</ul>
+<div class="note"><p><b>想一想：這個 gate 也有盲點</b></p><p>如果中文是「1000 元」，英文寫成「1,000」，<code>\d+</code> 會把它切成 <code>1</code> 和 <code>000</code>，於是誤判為遺漏。測試沒有要求處理這種情況，但真實的翻譯很常見。你會怎麼改？改完之後，還有哪些情況會誤判？</p></div>
 
 <h2>回想前兩課</h2>
-<p>1. 公告流程有三次模型呼叫，還會重試。為什麼它仍是 workflow，不是 agent？<br>2. 每步成功率 95%，三步全對的機率大約多少？Gate 改變了什麼？</p>
-<details><summary>看答案</summary><ol><li>步驟、順序、重試上限都寫在程式裡，執行前就畫得出所有路徑。</li><li>假設各步獨立，約 86%。Gate 能抓到一部分錯誤並重試，所以整體成功率會提高；抓不到的錯誤仍會往下流。</li></ol></details>
+<p>1. 公告流程有三次模型呼叫，還會重試。為什麼它仍是 workflow，不是 agent？<br>2. 每步成功率 95%，三步全對的機率大約多少？Gate 改變了什麼？<br>3. 步驟 3 為什麼看不到最初的事實？如果想讓它看到，要改哪裡？</p>
+<details><summary>看答案</summary><ol><li>步驟、順序、重試上限都寫在程式裡，執行前就畫得出所有路徑。模型沒有決定下一步的權力。</li><li>假設各步獨立，0.95 × 0.95 × 0.95 約 86%。Gate 能抓到一部分錯誤並重試，所以整體成功率會提高；抓不到的錯誤仍會往下流。</li><li>API 是無狀態的，<code>ask</code> 每次又只送出一段輸入，所以它只看得到中文公告。想讓它看到事實，就要把事實也寫進那一步的輸入，代價是多花 token。</li></ol></details>
 
 <h2>接下來</h2>
+<p>Chain 讓每個輸入都走同一條路。但客服收到的訊息有退款、有技術問題，處理方式完全不同。<a href="04-routing.html">M0-04</a> 會教怎麼先分類，再交給不同的流程。</p>
 <p><b>把你的 <code>exercise.ts</code> 貼給我</b>，或告訴我一個你工作上的多步驟任務，我陪你找出 gate 該放在哪裡。</p>
-<p>主要來源：原文 <a href="https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining">Workflow: Prompt chaining</a> 一節，再對照 Anthropic 的<a href="https://platform.claude.com/cookbook/patterns-agents-basic-workflows">範例實作</a>。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining">Building effective agents</a>〉的 prompt chaining 一節，以及 Anthropic 的<a href="https://platform.claude.com/cookbook/patterns-agents-basic-workflows">範例實作</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
 trace(document.getElementById("trace"), {
-  "有 gate": { steps: [
-    ["code", "請模型擬大綱，得到兩點：原因、新到貨日"],
-    ["code", "Gate 檢查：缺少「補償」，只有 2 點，不通過"],
-    ["code", "附上問題重試，這次三點齊全，通過"],
-    ["code", "請模型依大綱寫成中文公告"],
-    ["code", "請模型把公告翻成英文"]],
-    sum: "多花一次呼叫，錯誤在第一步就被修正。" },
+  "一次通過": { steps: [
+    ["code", "步驟 1：請模型列大綱，得到原因、新到貨日和補償"],
+    ["code", "Gate：三項都在，共 3 點，通過"],
+    ["code", "步驟 2：請模型依大綱寫成中文公告"],
+    ["code", "步驟 3：請模型把公告翻成英文"]],
+    sum: "呼叫 3 次。Gate 幾乎不花時間，也不花 token。" },
+  "攔下後重試": { steps: [
+    ["code", "步驟 1：請模型列大綱，得到的只有原因和新到貨日"],
+    ["code", "Gate：缺少「補償」，只有 2 點，不通過"],
+    ["code", "把事實、上一版大綱和問題組成新的輸入"],
+    ["code", "步驟 1 再做一次：模型補上補償，三點齊全"],
+    ["code", "Gate：通過"],
+    ["code", "步驟 2：請模型依大綱寫成中文公告"],
+    ["code", "步驟 3：請模型把公告翻成英文"]],
+    sum: "呼叫 4 次。多花一次，錯誤在第一步就被修正。" },
+  "攔下後中止": { steps: [
+    ["code", "步驟 1：請模型列大綱，得到的內容缺少補償"],
+    ["code", "Gate：不通過，附上問題重試"],
+    ["code", "步驟 1 再做一次：結果還是缺少補償"],
+    ["code", "Gate：不通過，次數用完，丟出「大綱未通過檢查」"]],
+    sum: "呼叫 2 次就停止。步驟 2 和 3 都沒有執行，沒有公告寄出，由呼叫的一方決定備案。" },
   "沒有 gate": { steps: [
-    ["code", "請模型擬大綱，得到兩點：原因、新到貨日"],
-    ["code", "請模型依大綱寫成中文公告，沒有提到補償"],
-    ["code", "請模型把公告翻成英文，也沒有提到補償"]],
+    ["code", "步驟 1：請模型列大綱，得到的內容缺少補償"],
+    ["code", "步驟 2：請模型依大綱寫成中文公告，沒有提到補償"],
+    ["code", "步驟 3：請模型把公告翻成英文，也沒有提到補償"]],
     sum: "後兩步都做對了，結果還是錯的。每一步都看不到前面遺漏了什麼。" }
 });
 quiz(document.getElementById("quiz"), ["程式檢查", "模型檢查"], [
-  { q: "輸出的 JSON 有沒有缺欄位。", a: 0, why: "格式是明確規則，程式檢查又快又準。" },
-  { q: "道歉信讀起來有沒有誠意。", a: 1, why: "語氣沒有固定規則。第 7 課會專門處理這種評估。" },
+  { q: "輸出的 JSON 有沒有缺欄位。", a: 0, why: "格式是明確的規則，程式檢查又快又準，也不花 token。" },
+  { q: "道歉信讀起來有沒有誠意。", a: 1, why: "語氣寫不成固定規則。M0-07 會專門處理這種評估。" },
   { q: "大綱的兩個論點有沒有互相矛盾。", a: 1, why: "需要理解語意，關鍵字比對做不到。" },
-  { q: "摘要有沒有超過 200 字。", a: 0, why: "計算長度是程式的強項，不需要花錢請模型數。" },
-  { q: "回答有沒有偏離客人真正想問的事。", a: 1, why: "要理解問題和回答的關係，程式很難判斷。" },
-  { q: "文案有沒有出現法務列出的禁用詞。", a: 0, why: "清單是固定的，直接比對即可，也方便稽核。" }
+  { q: "文案有沒有出現法務列出的禁用詞。", a: 0, why: "清單是固定的，直接比對即可，也方便稽核。" },
+  { q: "大綱寫了「補償 1000 元」，實際上是 100 元。main.ts 的 gate 會怎麼判斷？", options: ["通過，因為有「補償」兩個字", "不通過，因為金額和事實不同"], a: 0, why: "outlineProblems 只檢查詞有沒有出現，沒有拿到事實可以比對。Gate 只擋得住你寫出規則的錯誤。" },
+  { q: "公告要同時翻成英、日、韓三種語言，互不影響。該怎麼做？", options: ["依序翻譯，加進同一條 chain", "同時翻譯，不需要排隊等待"], a: 1, why: "Chain 適合前後相依的步驟。沒有相依關係卻排隊，延遲變成三倍，準確度也不會提高。" },
+  { q: "Gate 沒通過，重試也用完了。哪一種處理最危險？", options: ["改用固定範本，只填日期和金額", "記一行 log，繼續執行下一步", "丟出錯誤，由呼叫的一方處理"], a: 1, why: "後面的步驟會把壞資料寫得很通順，更難發現。範本和錯誤都沒有讓壞資料往下流。" },
+  { q: "一個 prompt 測了 200 筆真實輸入，全部合格。同事建議拆成三步，會更準。你該怎麼做？", options: ["先不拆，等出現失敗案例再說", "先拆開，步驟多一定比較準確"], a: 0, why: "拆開的好處是修正失敗，現在沒有失敗，只會得到三倍的呼叫次數和更長的等待。" }
 ]);
 </script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

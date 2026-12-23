@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 515" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#5b5d54" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="515" fill="#fff"/>
+<rect x="40" y="60" width="190" height="70" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="135.0" y="103" fill="#3f7a1d" font-size="21" font-weight="700">步驟 1：LLM</text>
+<path d="M236 95H352" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="294" y="82" font-size="17" fill="#5b5d54" text-anchor="middle" font-weight="400">輸出</text>
+<rect x="360" y="60" width="220" height="70" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="470.0" y="103" fill="#5a4fae" font-size="21" font-weight="700">Gate：程式檢查</text>
+<path d="M586 95H752" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="668" y="82" font-size="18" fill="#3f7a1d" text-anchor="middle" font-weight="700">通過</text>
+<rect x="760" y="60" width="200" height="70" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="860.0" y="103" fill="#3f7a1d" font-size="21" font-weight="700">步驟 2：LLM</text>
+<path d="M470 136V212" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="486" y="180" font-size="18" fill="#b8431f" text-anchor="start" font-weight="700">沒通過</text>
+<rect x="360" y="220" width="220" height="70" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="470.0" y="263" fill="#5a4fae" font-size="21" font-weight="700">還有重試次數？</text>
+<path d="M354 255H135V138" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="244" y="242" font-size="18" fill="#33342f" text-anchor="middle" font-weight="700">有</text>
+<text x="150" y="200" font-size="17" fill="#5b5d54" text-anchor="start" font-weight="400">附上問題，再做一次</text>
+<path d="M470 296V346H250V380" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M470 346H750V380" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="486" y="330" font-size="18" fill="#33342f" text-anchor="start" font-weight="700">沒有</text>
+<rect x="110" y="388" width="280" height="70" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="250.0" y="430" fill="#5a4fae" font-size="20" font-weight="700">降級：改用備用做法</text>
+<rect x="610" y="388" width="280" height="70" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="750.0" y="430" fill="#b8431f" font-size="20" font-weight="700">中止：回報錯誤</text>
+<text x="250" y="488" font-size="17" fill="#5b5d54" text-anchor="middle" font-weight="400">固定範本，或交給真人撰寫</text>
+<text x="750" y="488" font-size="17" fill="#5b5d54" text-anchor="middle" font-weight="400">後面的步驟都不執行</text>
+</svg>

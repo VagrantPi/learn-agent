@@ -1,27 +1,173 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>M0-02：augmented LLM</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
-<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#building-block-the-augmented-llm">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#building-block-the-augmented-llm">原文（選讀）</a></nav>
 <main>
 <h1>模型只會提出要求，動手的是你的程式</h1>
-<p class="lead">第 1 課的客服查不到訂單。這課替它加上檢索、工具與記憶。學完後，你能自己寫出一個工具，並說清楚一次工具呼叫的完整往返。</p>
+<p class="lead">單獨一個 LLM 不知道你的訂單，也記不住客人。這課替它接上檢索、工具與記憶，做出後面每一課都會用到的基本積木。學完後，你能自己寫出一個工具，並說清楚資料在哪一行進去、在哪一行出來。</p>
+<p>先備知識：<a href="00-llm-api-basics.html">M0-00</a> 的 <code>tool_use</code> 兩趟往返，以及 <a href="01-workflow-vs-agent.html">M0-01</a> 的單次呼叫、workflow 與 agent。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Augmented LLM（增強型 LLM）</dt><dd>接上檢索、工具與記憶的 LLM。像一台只有 CPU 的機器，接上資料庫、外部 API 和 session 之後，才能提供服務。</dd>
+<dt>Retrieval（檢索）</dt><dd>呼叫模型之前，先由程式找出相關資料，放進 prompt。像先查資料庫，再把結果帶進頁面 template。</dd>
+<dt>RAG（retrieval-augmented generation）</dt><dd>「先檢索，再讓模型依資料回答」這種做法的業界名稱。很多人一聽到 RAG 就想到向量資料庫，其實用 SQL 或關鍵字查也算。</dd>
+<dt>Tools（工具）</dt><dd>你寫好的函式，加上一份給模型看的說明。像內部的 API endpoint，差別是呼叫的一方是模型，參數可能填錯。</dd>
+<dt>Memory（記憶）</dt><dd>由你的程式保存，之後再送給模型的內容。模型本身不會記住任何事。</dd>
+<dt>短期記憶（short-term memory）</dt><dd>這一段對話的歷史，也就是 <code>messages</code>。像 session，對話結束就可以丟掉。</dd>
+<dt>長期記憶（long-term memory）</dt><dd>跨越不同對話還要保留的資訊，例如客人的偏好。像存在資料庫的使用者設定，下次對話開始時再讀出來。</dd>
+<dt>Interface（介面）</dt><dd>模型看得到的那一面：工具的名稱、說明、參數，以及回傳的內容。像 API 的公開規格，裡面怎麼實作，呼叫的一方看不到。</dd>
+<dt>Schema</dt><dd>資料格式的規格，例如「<code>order_id</code> 是字串，必填」。工具參數用 JSON Schema 這種標準來寫。</dd>
+</dl>
+
+<h2>只有 LLM，會卡在哪裡？</h2>
+<p>把客人的問題直接送給模型，不加任何東西，會遇到四個限制：</p>
+<ol>
+<li><b>知識停在過去。</b>模型的知識來自訓練時讀過的文字。昨天才改的退貨規定，它不可能知道。</li>
+<li><b>看不到私有資料。</b>訂單 1042 只存在你的資料庫，網路上沒有。被問到時，它可能說不知道，也可能編出一個合理的狀態，也就是<a href="../../reference/glossary.html#g-hallucination">幻覺</a>。</li>
+<li><b>不能產生副作用。</b>它可以寫出「已為您退款」，但沒有任何一筆錢移動。</li>
+<li><b>不記得上一次請求。</b>API 是無狀態的，客人剛剛說過什麼，要由你再送一次。</li>
+</ol>
+<p>檢索解決前兩項，工具解決第二和第三項，記憶解決第四項。</p>
 <figure><img src="../../assets/img/augmented-llm.png" width="2401" height="1000" alt="Augmented LLM：輸入進入 LLM，產生輸出；LLM 另外連到檢索、工具與記憶">
-<figcaption>Augmented LLM，之後每個 pattern 的基本單位。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#building-block-the-augmented-llm">Building effective agents</a></figcaption></figure>
-<blockquote><p>原文建議把重點放在兩件事：依你的使用情境<b>量身調整</b>這些能力，並提供模型<b>容易使用、文件清楚的介面</b>。</p></blockquote>
-
-<h2>一次工具呼叫，其實是兩次請求</h2>
-<p>模型碰不到你的資料庫。它只回傳「我想呼叫 get_order，參數是 1042」，由你的程式執行，再把結果送回去。</p>
+<figcaption>Augmented LLM 的組成。圖中的線看起來像模型直接連到資料，實際上每一條都要經過你的程式。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#building-block-the-augmented-llm">Building effective agents</a></figcaption></figure>
+<p>先比較加上之前和之後，處理同一個問題的過程：</p>
 <div class="trace" id="trace"></div>
-<p>API 的欄位名稱對應如下，<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview">官方文件</a>有完整說明：</p>
-<ul><li><code>tools</code>：你給模型的工具說明書</li><li><code>stop_reason: "tool_use"</code>：模型停下來，等你執行工具</li><li><code>tool_result</code>：你送回的結果，用 <code>tool_use_id</code> 對應是哪一次呼叫</li></ul>
 
-<h2>三種能力，各寫幾行</h2>
-<p>完整程式在 <code>code/00-foundations/02-augmented-llm/main.ts</code>。以下是三個關鍵片段。</p>
-<h3>檢索：程式先找好資料，放進這一輪的訊息</h3>
-<pre data-lang="ts">const policies = retrieve(question);
-const context = policies.length ? `&lt;policy&gt;\n${policies.join("\n")}\n&lt;/policy&gt;\n\n` : "";
-history.push({ role: "user", content: context + question });</pre>
-<h3>工具：說明書給模型看，run 給程式跑</h3>
+<h2>複習：一次工具呼叫，是兩趟請求</h2>
+<p>這是 M0-00 的重點，也是這課程式的核心，花一分鐘確認還記得：</p>
+<ol>
+<li><b>第 1 趟</b>：你送出問題，加上工具說明。模型回傳一個 <code>tool_use</code> 區塊，像一張工單：「請呼叫 <code>get_order</code>，參數是 1042。」這時什麼都還沒查。</li>
+<li><b>中間</b>：你的程式檢查參數、查資料庫，得到「運送中，已延遲 6 天」。</li>
+<li><b>第 2 趟</b>：你把原本的問題、那張工單，以及裝著結果的 <code>tool_result</code> 一起送出。模型讀完，寫出給客人的回覆。</li>
+</ol>
+<p>如果不確定每一趟的 JSON 長什麼樣，先回去看 <a href="00-llm-api-basics.html">M0-00</a> 再往下讀。</p>
+
+<h2>三種能力，各解決一個問題</h2>
+<h3>檢索：程式先找好資料</h3>
+<p>像頁面顯示之前先下一個唯讀的 <code>SELECT</code>，或查一次搜尋引擎。客人問「滿多少免運？」，程式先找到運費規定，和問題放進同一則訊息：</p>
+<pre data-lang="json">{
+  "role": "user",
+  "content":
+    <b>"&lt;policy&gt;\n滿 1000 元免運，未滿收 80 元。\n&lt;/policy&gt;\n\n滿多少免運？"</b>
+}</pre>
+<p>模型看到的就是這段文字，它不知道有「檢索」這件事。<code>&lt;policy&gt;</code> 標籤沒有特殊功能，只是清楚標出哪裡是資料、哪裡是客人的話。</p>
+<p><b>代價</b>：每次都會執行，找錯了就會放進無關的內容，占 token 又干擾判斷。所以適合「事先就知道該查什麼」的資料。</p>
+
+<h3>工具：由模型決定要不要查</h3>
+<p>像把一支 RPC 或 REST API 開放給模型使用。客人不一定會提到訂單，編號也藏在句子裡，程式很難事先判斷，就交給模型。它讀完問題後回傳：</p>
+<pre data-lang="json">{
+  "type": "tool_use",
+  "id": "call_1",
+  "name": "get_order",
+  "input": { "order_id": "1042" }
+}</pre>
+<p>你的程式執行之後送回：</p>
+<pre data-lang="json">{
+  "type": "tool_result",
+  "tool_use_id": "call_1",
+  "content": "運送中，已延遲 6 天"
+}</pre>
+<p>和檢索不同的是，工具也可以改變資料，例如退款或寄信。</p>
+<p><b>代價</b>：多一趟請求，而且模型可能選錯工具或填錯參數。會改變資料的工具，還要考慮權限和重複執行。</p>
+
+<h3>記憶：你存下來，再送一次</h3>
+<p><b>短期記憶</b>就是 <code>messages</code>。像 session，存在你的 Redis 或資料庫，每次請求讀出來。客人先問退款，再問運費，第二輪送出的是：</p>
+<pre data-lang="json">"messages": [
+  { "role": "user", "content": "&lt;policy&gt;…&lt;/policy&gt;\n\n可以退款嗎？" },
+  { "role": "assistant", "content": [{ "type": "text", "text": "可以。" }] },
+  <b>{ "role": "user", "content": "&lt;policy&gt;…&lt;/policy&gt;\n\n要付運費嗎？" }</b>
+]</pre>
+<p class="soft">為了好讀，政策內容寫成「…」，也省略了 SDK 的 <code>citations</code> 欄位。</p>
+<p>有前兩則，模型才知道「運費」指的是退貨的運費。</p>
+<p><b>長期記憶</b>是跨對話的資訊。客人今天說「我都用超商取貨」，下個月開新對話時，<code>messages</code> 是空的，這句話就不見了。你要把它存進資料庫，下次再放進 prompt。該記什麼，可以讓模型用工具提出，這就是本課的練習。</p>
+<p><b>代價</b>：歷史越長，每次請求越貴。長期記憶還會過期，也可能記錯，而且存的是客人的資料，要能查看和刪除。</p>
+
+<h3>三種放在一起看</h3>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="三種能力比較表"><table style="min-width:620px"><thead><tr><th style="width:80px"></th><th>誰決定要用</th><th>誰執行</th><th>放在請求的哪裡</th><th>後端類比</th></tr></thead><tbody>
+<tr><td><b>檢索</b></td><td>你的程式，每次都做</td><td>你的程式</td><td>當輪的 <code>user</code> 訊息</td><td>唯讀 SQL、搜尋引擎</td></tr>
+<tr><td><b>工具</b></td><td>模型</td><td>你的程式</td><td><code>tools</code> 與 <code>tool_result</code></td><td>RPC、REST API</td></tr>
+<tr><td><b>記憶</b></td><td>你的程式，或由模型提出</td><td>你的程式</td><td><code>messages</code></td><td>session、使用者設定</td></tr>
+</tbody></table></div>
+<p>看「誰執行」那一欄：<b>執行的永遠是你的程式</b>。模型只讀文字，並寫出它想要什麼。</p>
+<p class="soft">界線不是絕對的。原文提到，現在的模型也能自己產生搜尋用的關鍵字、決定要保留哪些資訊。那時檢索和記憶就做成工具的形式，例如 <code>search_policy</code>。</p>
+
+<h2>把工具當成寫給新同事的 API 文件</h2>
+<p>原文建議把重點放在兩件事：依你的使用情境<b>調整</b>這些能力，並給模型一個<b>容易使用、文件清楚的介面</b>。</p>
+<p>想像新同事第一天上班，只看得到 API 文件，看不到原始碼，也不能問人。模型每次請求都是這種處境。比較這兩份說明：</p>
+<pre data-lang="json">{
+  "name": "query",
+  "description": "查資料",
+  "input_schema": {
+    "type": "object",
+    "properties": { "t": { "type": "string" }, "v": { "type": "string" } }
+  }
+}</pre>
+<pre data-lang="json">{
+  "name": "get_order",
+  "description": "用訂單編號查詢訂單目前的狀態。客人提到特定訂單時使用。",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "order_id": { "type": "string", "description": "訂單編號，例如 1042" }
+    },
+    "required": ["order_id"]
+  }
+}</pre>
+<p>第一份的問題不是模型不夠聰明，而是資訊不存在。<code>t</code> 要填什麼？查得到庫存嗎？換成真人也只能猜。第二份回答了三個問題：<b>做什麼、什麼時候用、參數長什麼樣</b>。</p>
+<p>好的介面還要<b>可以組合</b>：一個工具的輸出，能直接當成另一個工具的輸入。假設查詢客人的工具回傳 <code>order_id</code>，而且格式和 <code>get_order</code> 要的一樣，模型就能接著使用。如果一個回傳「#1042」，另一個只收「1042」，每次轉換都是出錯的機會。</p>
+<p>工具設計有更多細節，<a href="09-tool-design.html">M0-09</a> 會專門處理。</p>
+
+<h2>什麼時候不要全部加上去？</h2>
+<p>三種能力都是選配。每加一種，就多一筆固定成本和一種出錯的方式：</p>
+<ul>
+<li><b>不需要外部資料，就都不要加。</b>把會議逐字稿濃縮成五點，需要的內容都在輸入裡。</li>
+<li><b>事先知道要查什麼，用檢索，不要用工具。</b>客人從訂單頁面點進客服，程式早就知道是哪一筆，直接查好放進去，可以省下一趟請求。</li>
+<li><b>用不到的工具不要放。</b>工具說明每次請求都會送出並計費，就算模型沒有用到。工具越多，也越容易選錯。</li>
+<li><b>資料不是越多越好。</b>把十條政策全部塞進去，模型要自己從中找出相關的那一條，還可能引用錯的。</li>
+<li><b>單次任務不需要記憶。</b>一次性的翻譯帶著上一次的內容，只會互相干擾。</li>
+</ul>
+<p>從零開始，發現缺少什麼再加，並記錄加了之後改善了什麼。</p>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/00-foundations/02-augmented-llm/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>完整的客服範例，包含三種能力。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>4 項測試，分別檢查檢索、工具、工具失敗與記憶</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習，有兩個 <code>TODO</code></td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的驗收條件，也是 4 項</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
+</tbody></table>
+<p>另外會用到 <code>code/shared/</code> 的三個檔案。<code>llm.ts</code> 定義怎麼呼叫模型，<code>tools.ts</code> 執行工具，<code>fake.ts</code> 是測試用的假模型。M0-00 已經逐段解釋過。</p>
+
+<h3>假模型模擬了什麼？</h3>
+<p>測試不會連到真的 API。劇本是這樣寫的：</p>
+<pre data-lang="ts">const llm = fakeLlm(
+  { tool: "get_order", input: { order_id: "1042" } }, // 第 1 趟的回應
+  "已延遲 6 天，可以退款。",                            // 第 2 趟的回應
+);</pre>
+<p>不管你送什麼問題，它都依序回傳這兩句，並把收到的請求存進 <code>llm.requests</code>，讓測試檢查。</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="假模型與真實 API 的差別"><table style="min-width:520px"><thead><tr><th></th><th>假模型</th><th>真的 API</th></tr></thead><tbody>
+<tr><td><b>HTTP 與認證</b></td><td>沒有，只是呼叫一個函式</td><td>需要 API key，可能收到 401</td></tr>
+<tr><td><b>等待時間</b></td><td>立刻回傳</td><td>要等模型寫完，也可能逾時</td></tr>
+<tr><td><b>限流與過載</b></td><td>不會發生</td><td>429、529，要重試</td></tr>
+<tr><td><b>參數</b></td><td>劇本寫什麼就是什麼</td><td>可能缺欄位、型別錯誤或編造</td></tr>
+<tr><td><b>要不要用工具</b></td><td>劇本決定，不看工具說明</td><td>模型依 <code>description</code> 判斷，可能判斷錯</td></tr>
+</tbody></table></div>
+<p>所以測試通過，證明訊息接得正確、錯誤有處理。它<b>不能</b>證明你的 <code>description</code> 寫得夠清楚，因為假模型根本不讀。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">為了方便閱讀，以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：檢索。</b>要解決的問題是「哪些政策和這句話有關」。</p>
+<pre data-lang="ts">export function retrieve(question: string): string[] {
+  return POLICIES
+    .filter((p) =&gt; p.keywords.some((k) =&gt; question.includes(k)))
+    .map((p) =&gt; p.text);
+}</pre>
+<p>每條政策有幾個關鍵字，問題包含其中一個就選中。很陽春，但資料少的時候夠用，也容易測試。它的弱點也很清楚：客人說「把錢還我」，沒有「退款」兩個字，就找不到。資料變多或比對不準時，再換成搜尋引擎。</p>
+
+<p><b>第二段：工具。</b>一個工具分成兩半，<code>spec</code> 送給模型看，<code>run</code> 留在你的機器上執行。</p>
 <pre data-lang="ts">export const getOrder: Tool = {
   spec: {
     name: "get_order",
@@ -29,64 +175,139 @@ history.push({ role: "user", content: context + question });</pre>
     input_schema: { /* order_id：字串，必填 */ },
   },
   run: (input) =&gt; {
-    const id = stringField(input, "order_id");   // 參數來自模型，先檢查
-    if (!Object.hasOwn(ORDERS, id)) throw new Error(`查無訂單 ${id}`);
-    return ORDERS[id]!;
+    const id = stringField(input, "order_id");                      // 1
+    if (!Object.hasOwn(ORDERS, id)) throw new Error(`查無訂單 ${id}`); // 2
+    return ORDERS[id]!;                                             // 3
   },
 };</pre>
-<h3>記憶：API 不記得上一輪，由你整份重送</h3>
-<pre data-lang="ts">if (reply.stop_reason === "tool_use") {
-  history.push(await runTools(reply, tools));
-  reply = await llm({ ...request, tool_choice: { type: "none" } });
-  history.push({ role: "assistant", content: reply.content });
-}</pre>
-<div class="note"><p><b>補充：三個後端容易踩到的地方</b></p>
-<ul><li><b>歷史只能往後加。</b>檢索結果放在當輪的 user 訊息，不要改寫 <code>system</code> 或舊訊息。改動前面的內容會讓 prompt cache 失效，部分新模型還可能直接<a href="https://platform.claude.com/docs/en/build-with-claude/preserved-thinking">回傳 400</a>。</li>
-<li><b>工具失敗也要回覆。</b>送回 <code>is_error: true</code> 和原因，模型才有機會改正或向客人說明。</li>
-<li><b>整份保存 <code>reply.content</code>。</b>只存文字，會遺失工具呼叫的紀錄。</li></ul></div>
+<ol>
+<li><code>input</code> 來自模型，和使用者送來的表單一樣不能相信。<code>stringField</code> 會取出欄位，缺少或不是字串就丟出錯誤。</li>
+<li>用 <code>Object.hasOwn</code>，是因為 JavaScript 物件內建了 <code>constructor</code> 這類屬性。直接寫 <code>ORDERS["constructor"]</code> 會拿到一個函式，而不是「查無訂單」。</li>
+<li>結尾的 <code>!</code> 告訴 TypeScript「這裡一定有值」，因為上一行已經檢查過。</li>
+</ol>
+<p>注意 <code>run</code> 可以放心丟出錯誤。<code>runTools</code> 會接住，轉成 <code>is_error: true</code> 的結果，模型就能向客人說明。</p>
 
-<h2>誰做的？</h2>
+<p><b>第三段：把三種能力組裝起來。</b><code>answer()</code> 是整課的核心，分兩半看。前半準備並送出第 1 趟：</p>
+<pre data-lang="ts">const policies = retrieve(question);                                    // 1
+const context = policies.length
+  ? `&lt;policy&gt;\n${policies.join("\n")}\n&lt;/policy&gt;\n\n`
+  : "";
+history.push({ role: "user", content: context + question });            // 2
+
+const request = {
+  system: SYSTEM, tools: tools.map((t) =&gt; t.spec), messages: history,   // 3
+};
+let reply = await llm(request);
+history.push({ role: "assistant", content: reply.content });            // 4</pre>
+<ol>
+<li><b>檢索在這裡發生</b>，在呼叫模型之前。沒找到就用空字串，不送出空的標籤。</li>
+<li><b>問題和資料在這裡進入歷史。</b><code>history</code> 是呼叫的一方傳進來的陣列，<code>answer()</code> 直接往裡面加，所以下一輪再傳同一個陣列，就有了短期記憶。</li>
+<li>只取出 <code>spec</code>。<code>run</code> 是函式，不會也不能送給模型。</li>
+<li>存整份 <code>reply.content</code>，不是只存文字。只存文字會遺失 <code>tool_use</code> 區塊，第 2 趟的結果就對不到工單。</li>
+</ol>
+<p>後半處理工具：</p>
+<pre data-lang="ts">if (reply.stop_reason === "tool_use") {                                 // 5
+  history.push(await runTools(reply, tools));                           // 6
+  reply = await llm({ ...request, tool_choice: { type: "none" } });     // 7
+  history.push({ role: "assistant", content: reply.content });
+}
+return textOf(reply);                                                   // 8</pre>
+<ol start="5">
+<li>沒有工單就跳過整段，一趟結束。</li>
+<li><b>工具在這裡執行</b>，結果包成 <code>tool_result</code> 加進歷史。</li>
+<li><code>...request</code> 沿用第 1 趟的內容。裡面的 <code>messages</code> 指向同一個 <code>history</code> 陣列，所以剛加入的工單和結果會一起送出。<code>tool_choice: none</code> 表示這次一定要回答，不能再開工單。</li>
+<li><code>textOf</code> 取出文字，如果 <code>stop_reason</code> 不是 <code>end_turn</code> 就丟出錯誤，避免把半截的回答交給客人。</li>
+</ol>
+<p>檔案最後的 <code>if (import.meta.main)</code> 表示「直接執行這個檔案時才跑」，測試匯入它的時候不會執行。那一段使用真的模型。</p>
+<div class="note"><p><b>補充：兩件正式環境要注意的事</b></p>
+<ul><li><b>歷史只往後加，不改前面。</b>API 有 <a href="../../reference/glossary.html#g-prompt-cache">prompt cache</a>，重複的開頭可以重用，比較便宜。改動前面的內容，快取就失效。所以檢索結果放在當輪的訊息，而不是每次改寫 <code>system</code>。</li>
+<li><b>這個範例沒有檢查權限。</b>任何人說出 1042 都查得到。正式環境要從登入狀態取得客人身分，並在 <code>run</code> 裡確認訂單屬於他。不要把身分交給模型填。</li></ul></div>
+
+<h2>確認你真的懂了</h2>
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：讓模型決定要記住什麼</h2>
-<p>對話歷史只在這段對話有效。做一個 <code>remember</code> 工具，讓模型能存下「客人習慣超商取貨」，下次對話再用。</p>
-<ol><li>第一次使用先安裝：<pre data-lang="sh">cd code
-npm install</pre></li>
-<li>打開 <code>code/00-foundations/02-augmented-llm/exercise.ts</code>，完成兩個函式。</li>
-<li>在 <code>code/</code> 執行測試，做到 4 項全過：<pre data-lang="sh">node --test 00-foundations/02-augmented-llm/exercise.test.ts</pre></li></ol>
-<p>測試用的是照劇本回覆的假模型，不用 API key，也不花錢。卡住 10 分鐘以上再看 <code>solution.ts</code>。</p>
-<details><summary>選做：呼叫真的模型（會產生少量費用）</summary><p>先設定憑證：用 <a href="https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart">ant CLI</a> 執行 <code>ant auth login</code>，或設定環境變數 <code>ANTHROPIC_API_KEY</code>。再執行：</p><pre data-lang="sh">node 00-foundations/02-augmented-llm/main.ts</pre><p>不要把 key 寫進程式或 commit。</p></details>
+<p>對話歷史只在這段對話有效。你要做一個 <code>remember</code> 工具，讓模型能存下「客人習慣超商取貨」，再寫一個函式，把筆記整理成下次對話可以使用的文字。打開 <code>exercise.ts</code>，完成兩個函式。</p>
+<h3>第一個：rememberTool(notes)</h3>
+<p>輸入一個字串陣列，回傳一個工具，形狀和 <code>getOrder</code> 一樣，有 <code>spec</code> 和 <code>run</code>。</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="rememberTool 的輸入與輸出"><table style="min-width:520px"><thead><tr><th>模型給的 input</th><th>notes 之後的內容</th><th>run 的結果</th></tr></thead><tbody>
+<tr><td><code>{ "note": "習慣超商取貨" }</code></td><td><code>["習慣超商取貨"]</code></td><td>回傳 <code>"已記住"</code></td></tr>
+<tr><td><code>{}</code></td><td><code>[]</code>，不變</td><td>丟出錯誤</td></tr>
+</tbody></table></div>
+<p>動手前先想三件事：</p>
+<ul>
+<li><b>工具要怎麼存到外面的陣列？</b><code>getOrder</code> 是固定的物件，<code>rememberTool</code> 則是回傳物件的函式。<code>run</code> 寫在函式裡面，所以用得到參數 <code>notes</code>。</li>
+<li><b>要修改原本的陣列，不是換一個新的。</b>測試檢查的是它傳進來的那個陣列。寫 <code>notes = [...notes, note]</code> 只會改到你自己的變數，外面看不到。</li>
+<li><b>先檢查，再存。</b>順序反過來，壞資料就已經進去了。丟出錯誤不用自己處理，<code>runTools</code> 會接住。</li>
+</ul>
+<h3>第二個：notesBlock(notes)</h3>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="notesBlock 的輸入與輸出"><table style="min-width:460px"><thead><tr><th>輸入</th><th>輸出</th></tr></thead><tbody>
+<tr><td><code>[]</code></td><td><code>""</code></td></tr>
+<tr><td><code>["習慣超商取貨", "吃素"]</code></td><td><code>"已知的客人資訊：\n- 習慣超商取貨\n- 吃素"</code></td></tr>
+</tbody></table></div>
+<p>沒有筆記要回傳空字串。否則模型會看到「已知的客人資訊：」後面一片空白，可能自己編內容填上。另外，最後一行後面沒有換行，冒號是全形。</p>
+<p>這個練習只做到產生文字。實際使用時，新對話開始時從資料庫讀出筆記，把這段文字放在第一則 <code>user</code> 訊息前面，和政策的放法一樣。</p>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>名稱是 <code>remember</code>、有寫 <code>description</code>、<code>note</code> 是必填</td></tr>
+<tr><td>2</td><td>假模型呼叫工具後，筆記存進陣列，而且第 2 趟送回了「已記住」</td></tr>
+<tr><td>3</td><td>缺少參數時什麼都沒存，而且第 2 趟帶著 <code>is_error: true</code></td></tr>
+<tr><td>4</td><td><code>notesBlock</code> 的輸出一字不差</td></tr>
+</tbody></table>
+<p>測試 2 和 3 會把你的工具傳給 <code>main.ts</code> 的 <code>answer()</code>，所以走的是剛才讀過的完整流程。</p>
+<h3>執行</h3>
+<p>第一次使用要先安裝，需要 Node.js 24.2 以上：</p>
+<pre data-lang="sh">cd code
+npm install</pre>
+<p>之後都在 <code>code/</code> 執行：</p>
+<pre data-lang="sh">node --test 00-foundations/02-augmented-llm/exercise.test.ts</pre>
+<p>還沒動手時，4 項都會顯示 <code>Error: TODO</code>，這是正常的。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 2 顯示陣列是空的：你換掉了陣列，或工具名稱拼錯，<code>runTools</code> 找不到。</li>
+<li>測試 3 的陣列裡有 <code>undefined</code>：沒有先檢查參數就存了。</li>
+<li>測試 4 的字串不相等：看差異標示，通常是多一個換行，或用了半形冒號。</li>
+</ul>
+<details><summary>選做：呼叫真的模型（會產生少量費用）</summary><p>先設定環境變數 <code>ANTHROPIC_API_KEY</code>，再執行示範：</p><pre data-lang="sh">node 00-foundations/02-augmented-llm/main.ts</pre><p>不要把 key 寫進程式或 commit。每次的回答會不同，觀察它有沒有用到政策和訂單狀態。</p></details>
 
-<h2>回想第 1 課</h2>
+<h2>回想上一課</h2>
 <p><code>answer()</code> 裡的模型會自己決定要不要查訂單。那它是 agent 嗎？先說出理由，再打開。</p>
-<details><summary>看答案</summary><p>還不是。程式寫死了最多一輪工具，第二次請求一定要回答，所有路徑事先就畫得出來。把這個 <code>if</code> 換成迴圈，讓模型決定何時結束，才是 agent。第 8 課會做這件事。</p></details>
+<details><summary>看答案</summary><p>還不是。程式寫死了最多一輪工具，第 2 趟一定要回答，所以執行前就能畫出全部兩條路：直接回答，或查一次再回答。把這個 <code>if</code> 換成迴圈，讓模型決定何時結束，才是 agent。M0-08 會做這件事。</p></details>
 
 <h2>接下來</h2>
-<p><b>把你的 <code>exercise.ts</code> 貼給我</b>，我會看 description 寫得夠不夠清楚。測試只能檢查你有沒有寫，不能檢查模型看不看得懂。有任何不懂的地方也直接問。</p>
-<p>主要來源：<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview">Tool use with Claude</a>，讀 How tool use works 那一節就好。</p>
+<p>基本積木完成了。一次呼叫做不好的工作，可以拆成好幾次，讓每次只做一件簡單的事。<a href="03-prompt-chaining.html">M0-03</a> 會教怎麼串起來，以及怎麼在中間攔住錯誤。</p>
+<p><b>把你的 <code>exercise.ts</code> 貼給我</b>，我會看 <code>description</code> 寫得夠不夠清楚，這是測試檢查不到的部分。有任何不懂的地方也直接問。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/building-effective-agents#building-block-the-augmented-llm">Building effective agents</a>〉的 augmented LLM 一節，以及 Claude 官方文件的 <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview">Tool use with Claude</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
 trace(document.getElementById("trace"), {
-  "需要工具": { steps: [
-    ["code", "第一次請求：送出問題、相關政策和工具說明書"],
-    ["model", "回傳 tool_use：呼叫 get_order，order_id 是 1042"],
-    ["code", "檢查參數、查資料庫，得到「已延遲 6 天」"],
-    ["code", "第二次請求：附上 tool_result，並且不再開放工具"],
-    ["model", "寫出回覆：「已延遲 6 天，可以全額退款」"]],
-    sum: "兩次請求，客人只看到最後一句。延遲和 token 都要算兩次。" },
-  "不需要工具": { steps: [
-    ["code", "第一次請求：送出「滿多少免運？」和運費政策"],
-    ["model", "判斷資料已足夠，直接回覆：「滿 1000 元免運」"]],
-    sum: "檢索已經給了答案，所以一次請求就結束。" }
+  "只有 LLM": { steps: [
+    ["code", "送出「訂單 1042 還沒到，可以退款嗎？」，沒有附上任何資料"],
+    ["model", "沒看過這筆訂單，也不知道你們的規定，寫出「通常 3 到 5 天會送達，請再等等」"]],
+    sum: "聽起來合理，但完全是猜的。訂單其實已經延遲 6 天，客人可以全額退款。" },
+  "加上檢索與工具": { steps: [
+    ["code", "檢索：問題裡有「退款」，找出退款規定，和問題放在一起"],
+    ["code", "第 1 趟：送出問題、規定和 get_order 的說明"],
+    ["model", "需要訂單狀態，回傳 tool_use：get_order，order_id 是 1042"],
+    ["code", "檢查參數、查詢訂單，得到「運送中，已延遲 6 天」"],
+    ["code", "第 2 趟：送出完整歷史和 tool_result，並且不再開放工具"],
+    ["model", "依規定和狀態寫出「已延遲 6 天，可以全額退款」"]],
+    sum: "兩趟請求。答案的每個部分都有來源：規定來自檢索，狀態來自工具。" },
+  "只需要檢索": { steps: [
+    ["code", "檢索：「滿多少免運？」對到運費規定"],
+    ["code", "第 1 趟：送出問題、規定和 get_order 的說明"],
+    ["model", "資料已經足夠，直接寫出「滿 1000 元免運」"]],
+    sum: "一趟就結束。工具有提供，但模型判斷不需要。" }
 });
-quiz(document.getElementById("quiz"), ["模型", "程式"], [
-  { q: "決定這個問題需不需要查訂單。", a: 0, why: "模型根據問題和工具的 description 判斷，所以說明書寫得好不好，直接影響行為。" },
-  { q: "連到資料庫，讀出訂單狀態。", a: 1, why: "模型只產生呼叫要求，真正執行的是你的程式。權限控管也在這裡做。" },
-  { q: "把上一輪對話帶進下一輪。", a: 1, why: "API 不保存對話，由程式把整份歷史重新送出。" },
-  { q: "從客人的話裡抓出 1042，填進參數。", a: 0, why: "參數由模型產生，所以可能填錯，也可能憑空捏造。" },
+quiz(document.getElementById("quiz"), ["模型", "你的程式"], [
+  { q: "決定這個問題需不需要查訂單。", a: 0, why: "模型根據問題和工具的 description 判斷，所以說明寫得好不好，直接影響行為。" },
+  { q: "連到資料庫，讀出訂單狀態。", a: 1, why: "模型只產生呼叫的要求，真正執行的是 run。權限控管也在這裡做。" },
+  { q: "把上一輪對話帶進下一輪。", a: 1, why: "API 不保存對話，由程式把整份 history 重新送出。" },
+  { q: "從客人的話裡抓出 1042，填進參數。", a: 0, why: "參數由模型產生，所以可能填錯，也可能憑空捏造，使用前要檢查。" },
   { q: "確認這筆訂單真的屬於這位客人。", a: 1, why: "授權不能交給模型。main.ts 為了簡短沒有做這項檢查，正式環境一定要有。" },
-  { q: "限制最多只能用一輪工具。", a: 1, why: "第二次請求設定 tool_choice 為 none，模型就只能回答。" }
+  { q: "讀程式：把 history.push({ role: \"assistant\", content: reply.content }) 改成只存文字。模型開了工單時，第 2 趟會怎樣？", options: ["結果找不到工單，API 回傳錯誤", "照常運作，只是回答比較短"], a: 0, why: "tool_use 區塊被丟掉了，後面的 tool_result 就沒有對應的要求，真的 API 會回傳 400。假模型不檢查這件事，所以要靠測試核對 requests。" },
+  { q: "讀程式：客人說「把錢還我」，retrieve() 會回傳什麼？", options: ["退款規定，因為意思相同", "空陣列，因為沒有關鍵字"], a: 1, why: "它只用 includes 比對「退款」「退貨」這些字，不理解意思。這就是關鍵字檢索的限制。" },
+  { q: "讀程式：模型要求查訂單 999，run 丟出「查無訂單 999」。接下來會發生什麼事？", options: ["answer() 中斷，錯誤往外丟", "錯誤送回模型，由它說明"], a: 1, why: "runTools 接住錯誤，變成 is_error: true 的 tool_result，然後照常送出第 2 趟。" }
 ]);
 </script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
 </body></html>

@@ -156,6 +156,34 @@
 <dd><b>定義</b><span>由你的程式保存，並在之後的請求重新送給模型的內容。</span></dd>
 <dd><b>後端類比</b><span>使用者的 session 或偏好設定，存在你的資料庫，不在模型裡。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/02-augmented-llm.html">M0-02 augmented LLM</a>，詳細說明在 <a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06 筆記與 sub-agent</a></span></dd>
+<dt id="g-short-term-memory">短期記憶（short-term memory）</dt>
+<dd><b>定義</b><span>這一段對話的歷史，也就是每次重送的 <code>messages</code>。對話結束就可以丟掉。</span></dd>
+<dd><b>後端類比</b><span>存在 Redis 的 session。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/02-augmented-llm.html">M0-02 augmented LLM</a></span></dd>
+<dt id="g-long-term-memory">長期記憶（long-term memory）</dt>
+<dd><b>定義</b><span>跨越不同對話仍要保留的資訊，例如客人的偏好。由程式存起來，新對話開始時再放進 prompt。</span></dd>
+<dd><b>後端類比</b><span>存在資料庫的使用者設定。不像的地方：內容可能由模型提出，所以會記錯，也會過期。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/02-augmented-llm.html">M0-02 augmented LLM</a></span></dd>
+<dt id="g-interface">Interface（介面）</dt>
+<dd><b>定義</b><span>模型看得到的那一面：工具的名稱、說明、參數與回傳內容。</span></dd>
+<dd><b>後端類比</b><span>API 的公開規格。實作藏在後面，呼叫的一方只能依規格判斷。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/02-augmented-llm.html">M0-02 augmented LLM</a>，詳細說明在 <a href="../lessons/00-foundations/09-tool-design.html">M0-09 工具設計</a></span></dd>
+<dt id="g-framework">Framework（框架）</dt>
+<dd><b>定義</b><span>把呼叫模型、定義工具、串接步驟包好的現成程式庫。</span></dd>
+<dd><b>後端類比</b><span>包住 SQL 的 ORM。寫得快，但除錯時仍要看懂它實際送出的請求。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a></span></dd>
+<dt id="g-latency">Latency（延遲）</dt>
+<dd><b>定義</b><span>從送出請求到收到結果的時間。前後相依的模型呼叫，延遲要相加。</span></dd>
+<dd><b>後端類比</b><span>一般 API 的回應時間。不像的地方：模型寫一段回覆常要好幾秒，不是毫秒。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a>，詳細說明在 <a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
+<dt id="g-cost">Cost（成本）</dt>
+<dd><b>定義</b><span>API 費用，依輸入與輸出的 token 數量計算。呼叫越多次、內容越長就越貴。</span></dd>
+<dd><b>後端類比</b><span>依用量計費的雲端服務。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a>，詳細說明在 <a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
+<dt id="g-determinism">Determinism／Predictability（確定性／可預測性）</dt>
+<dd><b>定義</b><span>確定性是同樣的輸入必定得到同樣的輸出，LLM 做不到。可預測性是事先知道會走哪些步驟、最多呼叫幾次，workflow 做得到。</span></dd>
+<dd><b>後端類比</b><span>純函式有確定性。固定步驟的批次工作有可預測性，即使每次處理的內容不同。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a></span></dd>
 </dl>
 <h2 id="s-4">五種 workflow</h2>
 <p>固定路徑的常見組合方式。</p>
@@ -163,7 +191,7 @@
 <dt id="g-prompt-chaining">Prompt chaining</dt>
 <dd><b>定義</b><span>把任務拆成固定順序的多次呼叫，前一步的輸出是下一步的輸入。</span></dd>
 <dd><b>後端類比</b><span>Unix pipe 或 ETL：每一段只做一件事。</span></dd>
-<dd><b>首次出現</b><span><a href="../lessons/00-foundations/03-prompt-chaining.html">M0-03 Prompt chaining</a></span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a>，詳細說明在 <a href="../lessons/00-foundations/03-prompt-chaining.html">M0-03 Prompt chaining</a></span></dd>
 <dt id="g-gate">Gate</dt>
 <dd><b>定義</b><span>步驟之間的程式檢查，沒通過就重試或停止。</span></dd>
 <dd><b>後端類比</b><span>CI pipeline 裡的測試關卡，沒過就不會部署。</span></dd>
@@ -179,7 +207,7 @@
 <dt id="g-parallelization">Parallelization</dt>
 <dd><b>定義</b><span>同時執行多個呼叫，再由程式合併結果的 workflow。</span></dd>
 <dd><b>後端類比</b><span><code>Promise.all</code> 同時呼叫多個服務。省時間，不省錢。</span></dd>
-<dd><b>首次出現</b><span><a href="../lessons/00-foundations/05-parallelization.html">M0-05 Parallelization</a></span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a>，詳細說明在 <a href="../lessons/00-foundations/05-parallelization.html">M0-05 Parallelization</a></span></dd>
 <dt id="g-sectioning">Sectioning（分工）</dt>
 <dd><b>定義</b><span>同時執行互相獨立的不同子任務。</span></dd>
 <dd><b>後端類比</b><span>一個頁面同時呼叫商品、庫存、評論三支 API。</span></dd>
@@ -191,7 +219,7 @@
 <dt id="g-orchestrator-workers">Orchestrator-workers</dt>
 <dd><b>定義</b><span>由一個 LLM 依輸入拆出子任務，分派給其他 LLM 執行，再彙整結果的 workflow。</span></dd>
 <dd><b>後端類比</b><span>把工作丟進 queue 給 worker 處理，只是工作清單由模型現場決定。</span></dd>
-<dd><b>首次出現</b><span><a href="../lessons/00-foundations/06-orchestrator-workers.html">M0-06 Orchestrator-workers</a></span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a>，詳細說明在 <a href="../lessons/00-foundations/06-orchestrator-workers.html">M0-06 Orchestrator-workers</a></span></dd>
 <dt id="g-orchestrator">Orchestrator</dt>
 <dd><b>定義</b><span>負責規劃並分派子任務的 LLM。</span></dd>
 <dd><b>後端類比</b><span>產生工作項目的 scheduler。產出的計畫要先檢查再執行。</span></dd>
@@ -203,7 +231,7 @@
 <dt id="g-evaluator-optimizer">Evaluator-optimizer</dt>
 <dd><b>定義</b><span>由一個 LLM 產生內容、另一個評估並給意見，反覆修改的 workflow。</span></dd>
 <dd><b>後端類比</b><span>送 PR、收到 review 意見、修改後再送，直到通過或超過次數。</span></dd>
-<dd><b>首次出現</b><span><a href="../lessons/00-foundations/07-evaluator-optimizer.html">M0-07 Evaluator-optimizer</a></span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a>，詳細說明在 <a href="../lessons/00-foundations/07-evaluator-optimizer.html">M0-07 Evaluator-optimizer</a></span></dd>
 <dt id="g-generator">Generator</dt>
 <dd><b>定義</b><span>負責產生並依意見修改內容的 LLM。</span></dd>
 <dd><b>後端類比</b><span>送 PR 的作者。</span></dd>
@@ -212,6 +240,30 @@
 <dd><b>定義</b><span>負責依標準檢查內容並指出問題的 LLM。</span></dd>
 <dd><b>後端類比</b><span>code reviewer。不像的地方：它也會看錯，要先和真人的判斷核對。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/07-evaluator-optimizer.html">M0-07 Evaluator-optimizer</a></span></dd>
+<dt id="g-pipeline">Pipeline</dt>
+<dd><b>定義</b><span>資料依序通過多個處理階段的架構。</span></dd>
+<dd><b>後端類比</b><span>CI 或 ETL 的 pipeline，只是有些階段由模型完成。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a>，詳細說明在 <a href="../lessons/00-foundations/03-prompt-chaining.html">M0-03 Prompt chaining</a></span></dd>
+<dt id="g-intermediate-output">Intermediate output（中間輸出）</dt>
+<dd><b>定義</b><span>只給下一步使用、還不是最後結果的輸出，例如公告的大綱。</span></dd>
+<dd><b>後端類比</b><span>ETL 的暫存表。使用者看不到，但出錯時最值得查。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/03-prompt-chaining.html">M0-03 Prompt chaining</a></span></dd>
+<dt id="g-sequential">Sequential／Serial（依序執行）</dt>
+<dd><b>定義</b><span>前一步完成，下一步才開始。</span></dd>
+<dd><b>後端類比</b><span>連續好幾個 <code>await</code>，總時間是每一步相加。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/03-prompt-chaining.html">M0-03 Prompt chaining</a></span></dd>
+<dt id="g-trade-off">Trade-off（取捨）</dt>
+<dd><b>定義</b><span>為了得到一個好處，而付出另一個代價，例如用延遲換準確度。</span></dd>
+<dd><b>後端類比</b><span>加索引：查詢變快，寫入變慢。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/03-prompt-chaining.html">M0-03 Prompt chaining</a></span></dd>
+<dt id="g-retry">Retry（重試）</dt>
+<dd><b>定義</b><span>結果不合格時再做一次。要有次數上限，並附上哪裡不合格。</span></dd>
+<dd><b>後端類比</b><span>呼叫第三方服務的重試。不像的地方：送出一樣的內容通常不夠，要告訴模型問題在哪。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/03-prompt-chaining.html">M0-03 Prompt chaining</a></span></dd>
+<dt id="g-fallback">Fallback（降級）</dt>
+<dd><b>定義</b><span>主要做法失敗時，改用比較簡單但可靠的備案，例如固定範本或轉給真人。</span></dd>
+<dd><b>後端類比</b><span>服務掛掉時改用快取的舊資料。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/03-prompt-chaining.html">M0-03 Prompt chaining</a></span></dd>
 </dl>
 <h2 id="s-5">Agent 與護欄</h2>
 <p>把決定權交給模型時，程式要守住的部分。</p>
@@ -219,7 +271,7 @@
 <dt id="g-agent-loop">Agent 迴圈（agent loop）</dt>
 <dd><b>定義</b><span>反覆呼叫模型、執行它要求的工具並送回結果，直到符合停止條件的程式。</span></dd>
 <dd><b>後端類比</b><span>處理事件的 <code>while</code> 迴圈，每次的下一步由上一次的結果決定。</span></dd>
-<dd><b>首次出現</b><span><a href="../lessons/00-foundations/08-agent-loop.html">M0-08 agent 迴圈</a></span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a>，詳細說明在 <a href="../lessons/00-foundations/08-agent-loop.html">M0-08 agent 迴圈</a></span></dd>
 <dt id="g-ground-truth">環境回饋（ground truth）</dt>
 <dd><b>定義</b><span>agent 每一步從環境取得的真實結果，例如工具回傳值或測試結果。</span></dd>
 <dd><b>後端類比</b><span>資料庫實際的查詢結果或測試的 exit code，而不是某個人說「應該好了」。</span></dd>
