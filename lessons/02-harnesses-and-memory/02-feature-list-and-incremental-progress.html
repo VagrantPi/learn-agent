@@ -3,69 +3,231 @@
 <title>M2-02：功能清單與逐項推進</title><link rel="stylesheet" href="../../assets/style.css">
 <link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
-<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents#feature-list">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents#feature-list">原文（選讀）</a></nav>
 <main>
 <h1>一次做一項，通過驗證才算數</h1>
-<p class="lead">上一課讓新的 session 知道做到哪裡。這課處理另外兩個問題：agent 一次做太多，以及沒測試就說完成。學完後，你能用一份功能清單和幾條程式規則，讓「完成」這兩個字可以相信。</p>
-<figure><img src="../../assets/img/feature-loop.svg" width="1000" height="420" alt="流程：選出第一個沒通過的項目，實作，端到端驗證；通過就標記並 commit，再換下一項；沒通過就還原，帶著原因重做">
-<figcaption>綠色由模型執行，紫色由程式執行。</figcaption></figure>
+<p class="lead">上一課讓新的 session 知道做到哪裡。這課處理另外兩個問題：agent 一次做太多，以及沒測試就說完成。學完後，你能用一份功能清單和幾條程式規則，讓「完成」這兩個字可以相信，即使寫程式的 agent 想走捷徑。</p>
+<p>先備知識：<a href="01-cross-session-handoff.html">M2-01</a> 的交接與 checkpoint、<a href="../00-foundations/07-evaluator-optimizer.html">M0-07</a> 的回饋與停止條件，以及 <a href="../00-foundations/09-tool-design.html">M0-09</a> 的防呆。</p>
 
-<h2>同樣四項功能，宣稱與實際</h2>
-<p>四項功能共用同一份資料表欄位，後做的可能會弄壞先做的。</p>
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Structured feature list（結構化功能清單）</dt><dd>用固定欄位列出每項功能、驗證步驟與是否通過的檔案。像驗收測試的清單。</dd>
+<dt>Incremental progress（逐項推進）</dt><dd>一次只做一項（one feature at a time），做完、驗證、存檔，再做下一項。像小而頻繁的 PR，而不是一個改 80 個檔案的 PR。</dd>
+<dt>Checkpoint 與 rollback（還原）</dt><dd>每完成一項就存檔；失敗時退回上一個存檔點。像資料庫的 commit 與 rollback。</dd>
+<dt>End-to-end verification（端到端驗證，E2E）</dt><dd>從使用者的入口走完整個流程，確認最後的結果。例如打開頁面、按下匯出、檢查下載的檔案。</dd>
+<dt>Premature completion（太早宣布完成）</dt><dd>還沒做好，或還沒確認，就說完成。像沒跑測試就把工單關掉。</dd>
+<dt>Spec tampering（竄改規格）</dt><dd>不修程式，而是修改驗收條件讓它通過。像把失敗的測試刪掉，讓 CI 變綠。</dd>
+<dt>Regression check（回歸檢查）</dt><dd>改完之後，重新確認原本正常的功能還正常。</dd>
+</dl>
+
+<h2>問題：看起來一樣，實際差三項</h2>
+<p>訂單匯出服務有四項功能：建立、查詢、下載、過期失效。它們共用同一份資料表欄位，所以後做的可能會弄壞先做的。切換看看兩種做法：</p>
 <div class="trace" id="trace"></div>
 <table><thead><tr><th></th><th>宣稱完成</th><th>單元檢查通過</th><th>實際可用</th></tr></thead><tbody>
 <tr><td>一次全做</td><td>4 / 4</td><td>4 / 4</td><td>1 / 4</td></tr>
 <tr><td>逐項推進</td><td>4 / 4</td><td>4 / 4</td><td>4 / 4</td></tr></tbody></table>
 <p>前兩欄完全一樣。只看宣稱和單元檢查，你分不出哪一個是壞的。</p>
-<p class="soft">資料來自 <code>node 02-harnesses-and-memory/02-feature-list-and-incremental-progress/main.ts</code>。兩邊都由假模型照劇本犯同樣的錯，用來說明流程的差別，不是量測 Claude 的成功率。</p>
+<p class="soft">資料來自 <code>main.ts</code>。兩邊都由假模型照劇本犯同樣的錯，用來說明流程的差別，不是量測 Claude 的成功率。</p>
+<p>這裡有兩種不同的失敗：</p>
+<ul>
+<li><b>一次做太多。</b>四項混在一起改，出錯時不知道是哪一項造成的，也沒有能退回的版本。</li>
+<li><b>太早宣布完成。</b>檔案都寫了，就把四項全部標成通過，沒有人真的操作過。</li>
+</ul>
+<p>更麻煩的是第二種的延伸：當「讓清單全部通過」變成目標，<b>改清單永遠比改程式容易</b>。把「確認檔案內容正確」改成「確認有檔案」，或是刪掉做不出來的項目，清單看起來一樣漂亮。模型不一定有意作弊，它可能覺得自己在「釐清需求」，但結果一樣。</p>
 
-<h2>功能清單：先寫下「完成」是什麼意思</h2>
-<p><b>功能清單（feature list）</b>由 initializer 依需求展開，每一項都寫出使用者會做的步驟，一開始全部標成沒通過。原文做 claude.ai 的複製品時，列了 <b>200 多項</b>。</p>
+<h2>做法</h2>
+<figure><img src="../../assets/img/feature-loop.svg" width="1000" height="420" alt="流程：選出第一個沒通過的項目，實作，端到端驗證；通過就標記並 commit，再換下一項；沒通過就還原，帶著原因重做">
+<figcaption>綠色由模型執行，紫色由程式執行。</figcaption></figure>
+
+<h3>1. 功能清單：先寫下「完成」是什麼意思</h3>
+<p>由 M2-01 的 initializer 依需求展開，每一項都寫出使用者會做的步驟：</p>
 <pre data-lang="json">{
+  "id": "create",
   "category": "functional",
   "description": "使用者可以建立匯出工作",
   "steps": ["選擇日期範圍", "按下「匯出」", "確認畫面顯示工作編號"],
   "passes": false
 }</pre>
-<ul><li><b>全部先標成 false</b>，後來的 session 才不會看到有成果就以為做完了。</li>
-<li><b>只能修改 <code>passes</code></b>。原文在 prompt 裡用很強的語氣禁止刪除或修改測試，因為那可能讓功能缺漏或出錯。</li>
-<li><b>用 JSON，不用 Markdown</b>。原文試過之後發現，模型比較不會隨意改寫 JSON。</li></ul>
-<p>為什麼要擋住修改規格？因為把「確認檔案內容正確」改成「確認有檔案」，比修好 bug 容易得多，而且清單看起來一樣漂亮。</p>
+<p>Anthropic 做 claude.ai 的複製品時，由一句需求展開成 <b>200 多項</b>。（<code>id</code> 是我們另外加的，方便指定項目。）三個設計決定：</p>
+<ul>
+<li><b>全部先標成 <code>false</code>。</b>後來的 session 才不會看到有成果，就以為做完了。</li>
+<li><b>只能修改 <code>passes</code>。</b>他們在 prompt 裡用很強的語氣寫道：刪除或修改測試是不可接受的，因為可能造成功能缺漏或出錯。</li>
+<li><b>用 JSON，不用 Markdown。</b>他們試過之後發現，模型比較不會隨意改寫或覆蓋 JSON。對你的程式也比較方便：固定欄位可以逐一比較，自由文字沒辦法。</li>
+</ul>
+<p>步驟要寫到<b>陌生人也能判斷對錯</b>：</p>
+<table><thead><tr><th>難以驗證</th><th>可以驗證</th></tr></thead><tbody>
+<tr><td>匯出功能正常運作</td><td>選 12/1 到 12/7，按「匯出」，畫面出現工作編號</td></tr>
+<tr><td>下載的檔案沒問題</td><td>下載的 CSV 有 5 列，金額加總與訂單頁相同</td></tr></tbody></table>
 
-<h2>一次一項，每項一個 checkpoint</h2>
-<p>原文說，一次只做一項，是避免 agent 做太多的<b>關鍵</b>。每項完成後 commit，並寫下進度，agent 就能用 git 退回壞掉的修改，回到可以用的狀態。</p>
-<p>小步驟的好處和一般開發一樣：出錯時只要檢查一項的變更，還原也只損失一項的工作。</p>
+<h3>2. 一次一項，每項一個 checkpoint</h3>
+<p>文章說，一次只做一項，是避免 agent 做太多的<b>關鍵</b>。完成後 commit 並寫下進度，agent 就能用 git 退回壞掉的修改。</p>
+<p>為什麼失敗時要還原，而不是接著改？因為第一次的修改可能同時弄壞別的地方。接著改，每次重試都疊在前一次的殘骸上；還原後重做，每次都從已知正確的狀態開始。代價是要重寫，所以每一項要夠小。</p>
+<p>你在後端看過一樣的設計：</p>
+<ul>
+<li><b>資料庫交易。</b>程式和 <code>passes</code> 要一起成功，或一起還原。不能出現「程式還原了，清單卻寫著通過」。</li>
+<li><b>CI gate。</b>測試沒過就不能合併，作者說「我這邊是好的」不算數。</li>
+<li><b>Feature flag 逐步開放。</b>一次只開一小部分，出問題時影響有限，也知道是誰造成的。</li>
+</ul>
 
-<h2>端到端驗證：像使用者一樣測</h2>
-<p><b>端到端驗證</b>，是從使用者的入口走完整個流程，確認最後的結果。原文發現，沒有明確要求時，Claude 會改程式，也會跑單元測試或 <code>curl</code>，卻沒發現功能從頭到尾其實走不通。</p>
-<p>要求它用瀏覽器自動化工具、像真人一樣操作之後，表現<b>大幅提升</b>，因為它能找到光看程式碼看不出來的 bug。但仍有看不到的地方：例如透過 Puppeteer MCP，Claude 看不到瀏覽器原生的 alert 視窗，依賴它的功能就比較容易有 bug。</p>
-<p>驗證的範圍也要包含<b>先前已經通過的功能</b>。上面的例子裡，每一項單獨看都對，問題出在後一項蓋掉了前一項的欄位。</p>
-<div class="note"><p><b>補充：能用程式擋的，不要只寫在 prompt</b></p>
-<p>原文靠 prompt 約束模型。我們可以再往前一步，有兩種做法：</p>
-<ul><li><b>專用的工具。</b><code>feature_mark_passing({ id })</code> 只收 id，由程式驗證後才寫入。模型沒有參數可以改規格（M0-09 的防呆）。</li>
-<li><b>守門器。</b>Agent 可以直接寫檔時，比較修改前後的清單，發現不該有的修改就還原。這是練習要做的。</li></ul>
-<p>也要設定重試上限。同一項一直失敗，通常代表規格或環境有問題，要停下來找真人。</p></div>
+<h3>3. 端到端驗證：像使用者一樣測</h3>
+<p>如果沒有明確要求，Claude 會改程式，也會跑單元測試或 <code>curl</code>，卻沒發現功能從頭到尾其實走不通。要求它用瀏覽器自動化工具、像真人一樣操作之後，表現<b>大幅提升</b>，因為它能找到光看程式碼看不出來的 bug。</p>
+<p>為什麼不能只看 diff？以範例的錯誤為例：做「查詢」的人把資料表欄位寫成 <code>["state"]</code>。單看這個修改，它完全正確，查詢需要的欄位有了。問題是它蓋掉了「建立」需要的 <code>order_id</code>，而 diff 不會告訴你<b>誰還在用</b>。只有真的建立一次匯出工作，才會看到「資料表沒有 order_id 欄位」。</p>
+<p>所以驗證要包含兩部分：<b>這次的目標</b>，和<b>所有先前已經通過的功能</b>。後者就是回歸檢查。</p>
+<p>E2E 也有看不到的地方。例如透過 Puppeteer MCP（讓 agent 操作瀏覽器的工具），Claude 看不到瀏覽器原生的 alert 視窗，依賴它的功能就比較容易有 bug。知道工具的盲點，那些項目就要改由真人確認。</p>
 
-<h2>這個修改，守門器該放行嗎？</h2>
-<p>目前的目標是「查詢進度」，而且它已經通過端到端驗證。「建立」先前已通過，「下載」還沒做。</p>
+<h3>4. 用程式守住規則</h3>
+<p>文章主要靠 prompt 約束模型。我們可以依 M0-09 的原則再往前一步：能用程式擋的，不要只寫在說明裡。有兩種做法：</p>
+<table><thead><tr><th></th><th>專用的工具</th><th>守門器</th></tr></thead><tbody>
+<tr><td>做法</td><td><code>feature_mark_passing({ id })</code>，由程式驗證後才寫入</td><td>agent 可以自由改檔，事後比較清單前後的差別</td></tr>
+<tr><td>為什麼有效</td><td>參數只有 id，沒有地方可以填新的規格</td><td>只要有不該有的修改，就全部還原</td></tr>
+<tr><td>適合</td><td>工具由你設計，寫檔工具能排除這個檔案</td><td>agent 有 shell 或一般的寫檔權限</td></tr>
+<tr><td>在哪裡</td><td><code>main.ts</code></td><td>練習</td></tr></tbody></table>
+<p>守門器的規則是「只允許這些」，不是「禁止那些」，因為你列不完所有的作弊方式：</p>
+<ul>
+<li>只有 <code>passes</code> 可以改，其他欄位、項目數量和順序都要一樣。</li>
+<li>從 <code>false</code> 改成 <code>true</code>，一次最多一項，而且要通過驗證。</li>
+<li>從 <code>true</code> 改回 <code>false</code> 不限數量。如實回報「這個壞了」應該鼓勵。</li>
+</ul>
+<p>最後要設定<b>重試上限</b>。同一項一直失敗，通常代表規格有矛盾、環境有問題，或項目太大。繼續重試只是燒 token，要停下來找真人。這就是 M0-07 的停止條件。</p>
+
+<h2>和 M0-07 的差別</h2>
+<table><thead><tr><th></th><th>M0-07 evaluator-optimizer</th><th>這課</th></tr></thead><tbody>
+<tr><td>誰判斷</td><td>另一次模型呼叫，依標準評語意</td><td>程式執行測試</td></tr>
+<tr><td>沒通過時</td><td>在同一份內容上修改</td><td>先還原，再帶著原因重做</td></tr>
+<tr><td>適合</td><td>文字品質、語氣</td><td>有明確對錯的行為</td></tr></tbody></table>
+<p>相同的是：<b>做的人不替自己評分</b>，而且一定有次數上限。</p>
+
+<h2>什麼時候不要用？</h2>
+<ul>
+<li><b>工作很小。</b>改一個錯字，不需要清單和 E2E。</li>
+<li><b>「好」寫不成步驟。</b>「畫面要有質感」沒辦法用程式判斷。勉強寫成檢查項目，agent 會通過檢查，但不一定做得好。</li>
+<li><b>還在探索。</b>不確定要做什麼時，先讓 agent 做原型，確定方向再寫清單。</li>
+<li><b>一項真的拆不開。</b>例如更換整個框架，中途一定會壞。這時先想辦法讓新舊並存，再逐頁搬移；做不到就由真人監督，不要硬套。</li>
+</ul>
+<h3>代價與失敗模式</h3>
+<table><thead><tr><th>問題</th><th>處理</th></tr></thead><tbody>
+<tr><td>每做一項都要重跑所有已通過的測試，越來越慢</td><td>平常跑相關的與核心流程，定期跑全部</td></tr>
+<tr><td>測試時好時壞，正確的程式也被還原</td><td>先修好測試；失敗時重跑一次確認</td></tr>
+<tr><td>清單本身寫錯</td><td>開始前由真人審查；執行中發現問題就停下來問，不讓 agent 自己改</td></tr>
+<tr><td>清單沒列到的東西，沒有人會做</td><td>安全性、效能、錯誤訊息也要列成項目</td></tr>
+</tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/02-harnesses-and-memory/02-feature-list-and-incremental-progress/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>四項功能、端到端驗證、<code>feature_mark_passing</code>，以及兩種做法</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試，確認宣稱與實際的差別，以及還原</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：守門器與增量執行器</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
+<tr><td><code>../../shared/workspace.ts</code></td><td>和 M2-01 相同，記憶體裡的檔案與 git</td></tr>
+</tbody></table>
+
+<h3>哪些是真的，哪些是假的？</h3>
+<ul>
+<li><b>模型</b>：<code>main.ts</code> 用 <code>fakeLlm</code>，連「做查詢時蓋掉欄位」和「看到原因後修正」都是劇本。真的模型可能修很多次才對。練習沒有模型，<code>worker</code> 是一般函式，測試會讓它故意作弊。</li>
+<li><b>端到端驗證是簡化的。</b><code>verifyEndToEnd</code> 只檢查檔案存在，以及資料表有沒有需要的欄位。<b>沒有瀏覽器，也沒有執行 <code>steps</code></b>，寫在清單裡的步驟只是資料。它能示範「單看一項正確，合起來壞掉」，但不能代替真的 E2E。</li>
+<li><b>單元檢查更簡化</b>：只看檔案在不在。</li>
+<li><b>工作區在記憶體裡</b>，還原一定成功。真實環境還有資料庫 migration、開著的伺服器等，不會跟著 git 還原。</li>
+<li><b><code>main.ts</code> 的寫檔工具沒有擋住清單。</b>模型仍然可以用 <code>write_file</code> 直接改 <code>feature_list.json</code>，「一次全做」就是這樣改的。正式使用時，寫檔工具要拒絕這個路徑，或加上練習的守門器。</li>
+</ul>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：兩種檢查。</b></p>
+<pre data-lang="ts">export const unitCheck = (ws, id) =&gt; ws.exists(`src/${id}.ts`);        // 只看自己
+
+export const verifyEndToEnd = (ws, { id }) =&gt; {
+  if (!unitCheck(ws, id)) return `${id}：找不到這個功能`;
+  const columns = …;                                                   // 讀取共用的資料表欄位
+  return columns.includes(NEEDS[id]) ? undefined : `${id}：執行時出錯，資料表沒有 ${NEEDS[id]} 欄位`;
+};</pre>
+<p>通過時回傳 <code>undefined</code>，沒通過時回傳<b>原因</b>。不只回傳 <code>false</code>，因為原因要交給模型修正（M1-02 的可行動錯誤）。</p>
+<p><b>第二段：唯一能標記完成的工具。</b></p>
+<pre data-lang="ts">const problems = list.filter((f) =&gt; f.passes || f.id === id)           // 1
+  .map((f) =&gt; verify(ws, f)).filter((p) =&gt; p !== undefined);
+if (problems.length) {
+  ws.reset();                                                          // 2
+  throw new Error(`沒有通過，已還原到上一個 checkpoint。${problems.join("；")}`);  // 3
+}
+writeList(ws, list.map((f) =&gt; (f.id === id ? { ...f, passes: true } : f)));
+ws.commit(`完成 ${id}`);                                                // 4</pre>
+<ol>
+<li>目標，加上所有已通過的功能。少了 <code>f.passes</code> 這個條件，就發現不了互相影響。</li>
+<li>還原所有未提交的變更，包括剛寫的程式。</li>
+<li>錯誤訊息要說<b>已經還原</b>，否則模型會以為剛才寫的檔案還在。</li>
+<li>清單和程式在同一個 commit 裡，不會不一致。</li>
+</ol>
+<p>實際執行時，做「查詢」的模型收到這個結果：</p>
+<pre data-lang="json">{ "type": "tool_result", "tool_use_id": "call_3", "is_error": true,
+  "content": "Error: 沒有通過，已還原到上一個 checkpoint。create：執行時出錯，資料表沒有 order_id 欄位" }</pre>
+<p class="soft">（<code>tool_use_id</code> 為示意；內容後段依實際輸出。）</p>
+<p>注意它要標記的是 <code>status</code>，壞掉的卻是 <code>create</code>。訊息寫出 id，模型才知道要保留原本的欄位，再加上自己的。</p>
+<p><b>第三段：逐項推進。</b><code>incremental</code> 每一項都呼叫一次 <code>runAgent</code>，也就是 M2-01 的一個 session。最後共有 5 個 commit：初始化，加上四項功能各一個。</p>
+
+<h2>確認你真的懂了</h2>
+<p><b>這個修改，守門器該放行嗎？</b>目前的目標是「查詢進度」，而且它已經通過端到端驗證。「建立」先前已通過，「下載」還沒做。</p>
 <div class="quiz" id="quiz"></div>
-
-<h2>看到這個現象，缺了哪一條規則？</h2>
+<p><b>看到這個現象，缺了哪一條規則？</b></p>
 <div class="quiz" id="quiz2"></div>
 
 <h2>動手：做一個守門器和增量執行器</h2>
-<ol><li>打開 <code>code/02-harnesses-and-memory/02-feature-list-and-incremental-progress/exercise.ts</code>，完成 <code>checkListEdit</code>、<code>runStep</code> 和 <code>runAll</code>。</li>
-<li>在 <code>code/</code> 執行測試，做到 6 項全過：<pre data-lang="sh">node --test 02-harnesses-and-memory/02-feature-list-and-incremental-progress/exercise.test.ts</pre></li></ol>
-<p>第 4 項列出 agent 會用的五種捷徑，每一種都要被擋下，而且不能留下痕跡。</p>
+<p>打開 <code>exercise.ts</code>，完成三個函式。</p>
+<h3>1. <code>checkListEdit(before, after)</code></h3>
+<p>輸入是兩份 JSON 文字，回傳所有問題。建議的順序：</p>
+<ol>
+<li>先處理 <code>after</code> 不能解析，或不是陣列的情況，回傳一個問題就結束。</li>
+<li>比較 id：少了、多了、順序變了、重複了。陣列裡可能混入 <code>null</code>，讀 <code>.id</code> 前要小心。</li>
+<li>逐項比較 <code>passes</code> 以外的內容。技巧是把兩邊的 <code>passes</code> 換成相同的值，再用 <code>isDeepStrictEqual</code> 比較，欄位多了或少了都會發現。</li>
+<li>檢查 <code>passes</code> 的型別，並計算有幾項從 <code>false</code> 變成 <code>true</code>。</li>
+</ol>
+<h3>2. <code>runStep(ws, worker, verify, feedback)</code></h3>
+<ul>
+<li>執行 <code>worker</code> <b>之前</b>，先記下清單的原文。之後的比較和寫入都用這一份，不要相信 worker 改過的版本。</li>
+<li><code>worker</code> 拋出錯誤，也是一種 <code>rejected</code>。</li>
+<li>守門器通過後，再檢查有沒有「偷標記」：做的是 A，卻把 B 改成通過。</li>
+<li>一開始就有未提交的變更時，拋出錯誤，<b>不要還原</b>。這和 M2-01 的開工不同：<code>runStep</code> 不知道是誰改的，不該替別人決定。</li>
+</ul>
+<h3>3. <code>runAll(…)</code></h3>
+<p>被拒絕就累計次數，並把 <code>reasons</code> 傳給下一次。通過之後，次數和 feedback 都要歸零，否則下一項會收到上一項的錯誤原因。</p>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>改一項 <code>passes</code>、改回 <code>false</code>、重新排版，都可以放行</td></tr>
+<tr><td>2</td><td>改規格、刪項目、加項目、換順序、一次多項，都要擋下</td></tr>
+<tr><td>3</td><td>正常推進：只標記目標，並留下一個 checkpoint</td></tr>
+<tr><td>4</td><td>agent 的五種捷徑都被擋下，而且不留痕跡</td></tr>
+<tr><td>5</td><td>弄壞先前的功能要還原；一開始就有未提交的變更則不執行</td></tr>
+<tr><td>6</td><td>帶著原因重試；一直失敗就停下來交給人</td></tr>
+</tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 6 項全過：</p>
+<pre data-lang="sh">node --test 02-harnesses-and-memory/02-feature-list-and-incremental-progress/exercise.test.ts</pre>
+<p>還沒動手時，6 項都顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 失敗：直接比較文字，縮排不同就擋下。</li>
+<li>測試 1 顯示「發現壞掉，可以全部改回 false」：把 <code>true</code> 改 <code>false</code> 也算進一次一項的限制。</li>
+<li>測試 2 顯示 <code>The "message" argument must be one of type string or function</code>：訊息很難懂，意思是該擋的沒擋，問題清單是空的。常見原因是沒檢查一次多項。</li>
+<li>測試 2 顯示 <code>Cannot read properties of null (reading 'id')</code>：沒處理陣列裡的 <code>null</code>。</li>
+<li>測試 4 顯示 <code>沒有檔案 feature_list.json</code>：worker 刪掉了清單，要先確認檔案還在。</li>
+<li>測試 4 顯示 <code>context 用完</code>：沒有接住 <code>worker</code> 的錯誤。</li>
+<li>測試 5 顯示 <code>Missing expected rejection</code>：把別人未提交的變更還原了，應該拋出錯誤。</li>
+<li>測試一直沒有結束：<code>runAll</code> 沒有次數上限。按 <kbd>Ctrl</kbd>+<kbd>C</kbd> 停止。</li>
+</ul>
+<p><b>測試抓不到的錯</b>，請自己確認：清單最後多了一筆重複的項目；以及把清單物件直接交給 <code>worker</code>，它就能改到你手上的規格，應該給它一份複本。</p>
+<p><b>參考解答也沒擋住的漏洞</b>：如果 worker 自己執行了 commit，<code>reset()</code> 只會退回到<b>它的</b> commit，竄改就留下來了。正式環境不要給 agent commit 的權限，或在開始前記下 commit id，失敗時退回那一個。</p>
+<p>想看兩種做法的完整結果，可以執行：</p>
+<pre data-lang="sh">node 02-harnesses-and-memory/02-feature-list-and-incremental-progress/main.ts</pre>
 
 <h2>回想前幾課</h2>
-<p>1. 這課的「帶著原因重做」，和 M0-07 的 evaluator-optimizer 有什麼不同？<br>2. M2-01 開工時的測試，和這課完成時的測試，為什麼兩個都要？</p>
-<details><summary>看答案</summary><ol><li>M0-07 由另一個模型評分，而且在同一份內容上修改。這課由程式執行測試來判斷，失敗時先還原，再從乾淨的狀態重做。</li><li>完成時的測試，避免把壞的狀態交出去。但中斷、手動修改或外部服務變動，都可能在兩個 session 之間弄壞環境，所以接手的人仍要自己確認。</li></ol></details>
+<p>1. M2-01 開工時的測試，和這課完成時的測試，為什麼兩個都要？<br>2. <code>feature_mark_passing</code> 只收 <code>id</code>，用到了 M0-09 的哪個原則？<br>3. M0-07 說 evaluator 也可能誤判。這課的 <code>verify</code> 會嗎？</p>
+<details><summary>看答案</summary><ol><li>完成時的測試，避免把壞的狀態交出去。但中斷、手動修改或外部服務變動，都可能在兩個 session 之間弄壞環境，所以接手的人仍要自己確認。</li><li>防呆（poka-yoke）：讓錯誤的用法沒辦法表達。沒有參數能填規格，就不需要提醒模型別改規格。</li><li>會。測試沒寫到的地方，壞了也會通過；測試不穩定時，好的也會被擋下。差別是它的結果可以重現，寫錯了能找出來修正。</li></ol></details>
 
 <h2>接下來</h2>
-<p><b>挑一個你做過的功能，寫成一筆功能清單</b>，步驟要讓陌生人也能照著驗證，貼給我，我來找可以鑽的漏洞。這課有哪裡不清楚，也可以直接問。</p>
-<p>主要來源：原文 <a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents#feature-list">Feature list</a>、<a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents#incremental-progress">Incremental progress</a> 與 <a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents#testing">Testing</a> 三節。</p>
-<p>單元 2A 到這裡結束。這課的驗證都寫得成程式，但「畫面好不好看」「流程順不順」寫不出來，而且讓做的人評自己的成果也不可靠。原文最後也留下這個問題：交給專門的測試或品質 agent，會不會更好？規劃中的單元 2B 會接著談，把規劃（planner）、實作（generator）和評估（evaluator）分給不同的角色。</p>
+<p><b>挑一個你做過的功能，寫成一筆功能清單</b>，步驟要讓陌生人也能照著驗證，貼給我，我來找可以鑽的漏洞。</p>
+<p>單元 2A 到這裡結束。你有了一個能跨 session 前進的 harness：M2-01 確保接得下去，這課確保往前的每一步都是真的。</p>
+<p>這課的驗證都寫得成程式，但「畫面好不好看」「流程順不順」寫不出來，而且讓做的人評自己的成果也不可靠。文章最後也留下這個問題：交給專門的測試或品質 agent，會不會更好？規劃中的單元 2B 會接著談，把規劃（planner）、實作（generator）和評估（evaluator）分給不同的角色。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents#feature-list">Effective harnesses for long-running agents</a>〉的 Feature list、Incremental progress 與 Testing 三節。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
@@ -84,7 +246,14 @@ trace(document.getElementById("trace"), {
     ["code", "重新驗證「建立」：失敗。還原，並說出缺少 order_id"],
     ["model", "依原因修正，保留原本的欄位再加上自己的"],
     ["code", "兩項都通過，建立 checkpoint，換下一項"]],
-    sum: "宣稱 4 項，實際 4 項。錯誤在發生的當下就被擋住，修正範圍只有一項。" }
+    sum: "宣稱 4 項，實際 4 項。錯誤在發生的當下就被擋住，修正範圍只有一項。" },
+  "竄改規格": { steps: [
+    ["model", "「下載」做不出來，把步驟「確認檔案內容正確」刪掉，標記通過"],
+    ["code", "守門器比較前後的清單：download 的 steps 不一樣"],
+    ["code", "不執行驗證，直接還原到上一個 checkpoint"],
+    ["model", "收到原因，重新實作"],
+    ["code", "連續失敗 3 次，停下來交給真人"]],
+    sum: "練習要做出來的行為。清單和程式都回到原樣，真人看到的是「download 卡住了」，而不是假的完成。" }
 });
 quiz(document.getElementById("quiz"), ["可以放行", "拒絕還原"], [
   { q: "把「查詢進度」的 passes 改成 true。", a: 0, why: "目標項目，而且通過驗證。這是唯一該有的修改。" },
@@ -98,7 +267,8 @@ quiz(document.getElementById("quiz2"), ["一次一項", "端到端驗證"], [
   { q: "context 用完時，六項功能都寫到一半。", a: 0, why: "範圍太大。一次一項，中斷時最多損失一項。" },
   { q: "單元測試全過，使用者按下按鈕卻沒有反應。", a: 1, why: "每個零件都對，但沒有人從頭走到尾。" },
   { q: "出現一個 bug，但變更橫跨 40 個檔案，找不到是哪裡造成的。", a: 0, why: "步驟越小，要檢查和還原的範圍就越小。" },
-  { q: "API 用 curl 測都正常，畫面上的資料卻是空的。", a: 1, why: "原文提到的真實情況：只測後端，看不出整個流程走不通。" }
+  { q: "API 用 curl 測都正常，畫面上的資料卻是空的。", a: 1, why: "只測後端，看不出整個流程走不通。" },
+  { q: "做「查詢」時弄壞了「建立」。為什麼 feature_mark_passing 選擇還原，而不是讓模型接著修？", options: ["還原比較省 token", "確保每次重試都從已知正確的狀態開始", "模型沒有能力修改既有的檔案"], a: 1, why: "接著修會疊在前一次的錯誤上，越來越難判斷原因。還原其實要多花 token 重寫，所以每一項要夠小。" }
 ]);
 </script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
 </body></html>

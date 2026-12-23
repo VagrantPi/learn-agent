@@ -306,7 +306,7 @@
 <dd><b>定義</b><span>資料依序通過多個處理階段的架構。</span></dd>
 <dd><b>後端類比</b><span>CI 或 ETL 的 pipeline，只是有些階段由模型完成。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/01-workflow-vs-agent.html">M0-01 workflow 還是 agent</a>，詳細說明在 <a href="../lessons/00-foundations/03-prompt-chaining.html">M0-03 Prompt chaining</a></span></dd>
-<dt id="g-intermediate-output">Intermediate output（中間輸出）</dt>
+<dt id="g-intermediate-output">Intermediate output（中間輸出，中間結果）</dt>
 <dd><b>定義</b><span>只給下一步使用、還不是最後結果的輸出，例如公告的大綱。</span></dd>
 <dd><b>後端類比</b><span>ETL 的暫存表。使用者看不到，但出錯時最值得查。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/03-prompt-chaining.html">M0-03 Prompt chaining</a></span></dd>
@@ -394,7 +394,7 @@
 <dd><b>定義</b><span>同一個案例跑很多次，通過的比例。</span></dd>
 <dd><b>後端類比</b><span>不穩定的測試（flaky test）重跑多次的成功比例。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
-<dt id="g-regression">Regression（退步）</dt>
+<dt id="g-regression">Regression（退步，回歸檢查）</dt>
 <dd><b>定義</b><span>改版之後，原本做得到的變得做不到，要逐題比較才看得出來。</span></dd>
 <dd><b>後端類比</b><span>軟體的 regression bug。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/10-support-agent.html">M0-10 客服 agent 作品</a></span></dd>
@@ -502,7 +502,7 @@
 <dd><b>定義</b><span>好幾個工具看起來都能用，模型分不出該選哪一個。</span></dd>
 <dd><b>後端類比</b><span>codebase 裡同時有 <code>getUser</code>、<code>fetchUser</code>、<code>loadUser</code>。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html">M1-01 工具的範圍與命名</a></span></dd>
-<dt id="g-schema-bloat">Schema bloat（規格膨脹）</dt>
+<dt id="g-schema-bloat">Schema bloat（規格膨脹，tool schema overhead）</dt>
 <dd><b>定義</b><span>工具太多或說明太長，光是規格就占掉大量 token，而且每次請求都要重送。</span></dd>
 <dd><b>後端類比</b><span>每個 request 都帶著一份很大的 header。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/01-tool-naming-and-scoping.html">M1-01 工具的範圍與命名</a></span></dd>
@@ -646,7 +646,11 @@
 <dd><b>定義</b><span>把 MCP 工具變成程式 API，由模型寫程式呼叫，中間結果留在執行環境。<br><small>避免說：讓模型直接執行工具</small></span></dd>
 <dd><b>後端類比</b><span>把運算推到資料旁邊：寫一段 SQL 在資料庫裡彙總，而不是把整張表拉回來算。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06 筆記與 sub-agent</a>，詳細說明在 <a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07 用程式呼叫工具</a></span></dd>
-<dt id="g-runtime">執行環境</dt>
+<dt id="g-mcp-server">MCP server 與 client</dt>
+<dd><b>定義</b><span>Server 提供工具清單並執行工具；client 在你的應用程式裡，負責連線、列出與呼叫工具。</span></dd>
+<dd><b>後端類比</b><span>資料庫伺服器與程式裡的 driver。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07 用程式呼叫工具</a></span></dd>
+<dt id="g-runtime">執行環境（execution environment）</dt>
 <dd><b>定義</b><span>執行模型所寫程式的地方，和模型的 context 分開。只有程式輸出的內容會回到模型。</span></dd>
 <dd><b>後端類比</b><span>執行 CI 工作的 runner：在裡面做什麼都行，外面只看得到輸出的 log。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07 用程式呼叫工具</a></span></dd>
@@ -654,10 +658,22 @@
 <dd><b>定義</b><span>先只給名稱或目錄，需要時才讀取完整的定義或內容。</span></dd>
 <dd><b>後端類比</b><span>先呼叫列表 API，再用 id 取得單筆的詳細資料。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07 用程式呼叫工具</a></span></dd>
+<dt id="g-node-vm">node:vm</dt>
+<dd><b>定義</b><span>Node.js 內建的模組，能在另一組全域變數裡執行程式。官方明言它不是安全機制，不能執行不可信的程式。</span></dd>
+<dd><b>後端類比</b><span>只換了變數範圍的 <code>eval</code>：看起來分開，其實在同一個 process 裡。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07 用程式呼叫工具</a></span></dd>
+<dt id="g-microvm">MicroVM</dt>
+<dd><b>定義</b><span>啟動很快的輕量虛擬機，有自己的作業系統核心，例如 Firecracker。</span></dd>
+<dd><b>後端類比</b><span>比容器多隔一層：容器共用主機的核心，microVM 不共用。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07 用程式呼叫工具</a></span></dd>
 <dt id="g-sandbox">Sandbox（沙盒）</dt>
 <dd><b>定義</b><span>限制檔案、網路與資源的隔離執行空間，出錯也不影響外面，用來執行不能完全信任的程式。</span></dd>
 <dd><b>後端類比</b><span>有權限與資源限制的容器，或金流服務的測試環境。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/00-foundations/00-llm-api-basics.html">M0-00 LLM API 與 tool_use</a>，詳細說明在 <a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07 用程式呼叫工具</a></span></dd>
+<dt id="g-pii">PII（個人識別資訊）</dt>
+<dd><b>定義</b><span>能辨識或聯絡到特定個人的資料，例如 Email、電話與地址。</span></dd>
+<dd><b>後端類比</b><span>要加密儲存、限制存取，而且不能寫進 log 的欄位。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07 用程式呼叫工具</a></span></dd>
 <dt id="g-pii-token">個資代號（PII tokenization）</dt>
 <dd><b>定義</b><span>送進模型前，把個資換成 <code>[EMAIL_1]</code> 這類代號，呼叫工具時再由程式換回真正的值。注意這裡的 token 是「代號」，不是計費用的 token。</span></dd>
 <dd><b>後端類比</b><span>金流服務用 token 代替信用卡號，你的系統從頭到尾看不到卡號。</span></dd>
@@ -666,7 +682,19 @@
 <dd><b>定義</b><span>把中間結果與進度寫成檔案，讓之後的程式接續，不必重做。</span></dd>
 <dd><b>後端類比</b><span>批次工作記錄處理到第幾筆，中斷後從那裡繼續。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/08-state-and-skills.html">M1-08 保存狀態與 skill</a></span></dd>
-<dt id="g-skill">Skill</dt>
+<dt id="g-intermediate-artifact">中間產物（intermediate artifact）</dt>
+<dd><b>定義</b><span>任務途中產生、後面步驟要用的檔案，例如下載好的名單。</span></dd>
+<dd><b>後端類比</b><span>Build 過程的 <code>.o</code> 檔：不是成品，但有它就不必重新編譯。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/08-state-and-skills.html">M1-08 保存狀態與 skill</a></span></dd>
+<dt id="g-helper-function">輔助函式（helper function）</dt>
+<dd><b>定義</b><span>做好一件小事、可以重複呼叫的函式，例如處理分頁與重試。驗證後可以存成 skill。</span></dd>
+<dd><b>後端類比</b><span>專案裡的 <code>utils</code>。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/08-state-and-skills.html">M1-08 保存狀態與 skill</a></span></dd>
+<dt id="g-sandbox-tradeoff">執行環境的取捨（execution sandbox trade-off）</dt>
+<dd><b>定義</b><span>能執行程式就能省 token、保存狀態與重用做法，代價是要維護隔離、資源上限與監控。</span></dd>
+<dd><b>後端類比</b><span>自己維護 CI runner：彈性高，但安全與維運也要自己負責。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/08-state-and-skills.html">M1-08 保存狀態與 skill</a></span></dd>
+<dt id="g-skill">Skill（可重用的技能）</dt>
 <dd><b>定義</b><span>附有說明、程式與相關檔案的資料夾，讓模型在特定工作上做得更好。核心是 <code>SKILL.md</code>。</span></dd>
 <dd><b>後端類比</b><span>團隊的 runbook 加上附帶的腳本，遇到對應的狀況才翻開來照做。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/08-state-and-skills.html">M1-08 保存狀態與 skill</a></span></dd>
@@ -690,13 +718,25 @@
 <dd><b>定義</b><span>第一個 session，負責建立功能清單、進度檔、啟動腳本與第一個 commit。和 coding agent 只有第一則 prompt 不同。</span></dd>
 <dd><b>後端類比</b><span>只在建立環境時執行一次的 init container 或 migration。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">M2-01 跨 session 交接</a></span></dd>
-<dt id="g-coding-agent">Coding agent</dt>
+<dt id="g-coding-agent">Coding agent（working agent）</dt>
 <dd><b>定義</b><span>之後的每個 session，一次推進一項，並留下交接。在其他課，這個詞泛指會寫程式的 agent。</span></dd>
 <dd><b>後端類比</b><span>從 queue 一次拿一件工作的 worker，做完就更新狀態。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">M2-01 跨 session 交接</a></span></dd>
 <dt id="g-handoff">跨 session 交接（cross-session handoff）</dt>
 <dd><b>定義</b><span>把專案狀態寫進工作區，讓下一個空白的 session 讀取、驗證後接著做。<br><small>避免說：讓模型記得上次的對話</small></span></dd>
 <dd><b>後端類比</b><span>值班交接：寫下現況與待辦，下一班先確認系統正常再動手。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">M2-01 跨 session 交接</a></span></dd>
+<dt id="g-progress-log">進度檔（progress log）</dt>
+<dd><b>定義</b><span>按順序記錄每個 session 做了什麼、下一步是什麼的檔案，例如 <code>claude-progress.txt</code>。</span></dd>
+<dd><b>後端類比</b><span>值班日誌。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">M2-01 跨 session 交接</a></span></dd>
+<dt id="g-startup-routine">開工檢查（startup routine）</dt>
+<dd><b>定義</b><span>每個 session 動手前的固定步驟：讀紀錄、確認環境正常，再選下一項。</span></dd>
+<dd><b>後端類比</b><span>容器通過 healthcheck 才開始接流量。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">M2-01 跨 session 交接</a></span></dd>
+<dt id="g-crash-recovery">當機復原（crash recovery）</dt>
+<dd><b>定義</b><span>不管上次怎麼中斷，啟動時都先回到已知的正確狀態。</span></dd>
+<dd><b>後端類比</b><span>資料庫重啟時，先處理沒有完成的交易。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">M2-01 跨 session 交接</a></span></dd>
 <dt id="g-clean-state">乾淨的狀態（clean state）</dt>
 <dd><b>定義</b><span>可以合併到 main branch 的程度：沒有重大 bug、有條理、有文件。</span></dd>
@@ -706,7 +746,7 @@
 <dd><b>定義</b><span>用 JSON 列出每項功能、驗證步驟與是否通過。執行的 agent 只能修改 <code>passes</code>。</span></dd>
 <dd><b>後端類比</b><span>鎖住內容的驗收清單：執行的人只能勾選，不能改題目。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">M2-01 跨 session 交接</a>，詳細說明在 <a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">M2-02 功能清單與逐項推進</a></span></dd>
-<dt id="g-incremental">逐項推進（incremental progress）</dt>
+<dt id="g-incremental">逐項推進（incremental progress，one feature at a time）</dt>
 <dd><b>定義</b><span>一次只做一項，通過驗證並存成 checkpoint，再做下一項。</span></dd>
 <dd><b>後端類比</b><span>小型 PR：每個都能獨立測試、獨立還原。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">M2-02 功能清單與逐項推進</a></span></dd>
@@ -714,9 +754,21 @@
 <dd><b>定義</b><span>可以退回或接續的已知良好狀態，例如一個通過測試的 git commit。</span></dd>
 <dd><b>後端類比</b><span>資料庫的 savepoint 或部署前的備份。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/01-tool-context-mcp/08-state-and-skills.html">M1-08 保存狀態與 skill</a>，詳細說明在 <a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">M2-02 功能清單與逐項推進</a></span></dd>
-<dt id="g-e2e">端到端驗證</dt>
+<dt id="g-e2e">端到端驗證（end-to-end verification，E2E）</dt>
 <dd><b>定義</b><span>從使用者的入口走完整個流程，確認最後的結果。</span></dd>
 <dd><b>後端類比</b><span>E2E 測試：從畫面按下按鈕，一路檢查到資料庫。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">M2-02 功能清單與逐項推進</a></span></dd>
+<dt id="g-rollback">還原（rollback）</dt>
+<dd><b>定義</b><span>捨棄沒通過驗證的修改，回到上一個 checkpoint。只還原檔案，不會收回已經寄出的信。</span></dd>
+<dd><b>後端類比</b><span>資料庫的 <code>ROLLBACK</code>。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">M2-02 功能清單與逐項推進</a></span></dd>
+<dt id="g-premature-completion">太早宣布完成（premature completion）</dt>
+<dd><b>定義</b><span>還沒做好，或還沒驗證，就說工作完成。</span></dd>
+<dd><b>後端類比</b><span>沒跑測試就關掉工單。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">M2-02 功能清單與逐項推進</a></span></dd>
+<dt id="g-spec-tampering">竄改規格（spec tampering）</dt>
+<dd><b>定義</b><span>不修程式，而是修改或刪除驗收條件，讓檢查通過。</span></dd>
+<dd><b>後端類比</b><span>把失敗的測試刪掉，讓 CI 變綠。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">M2-02 功能清單與逐項推進</a></span></dd>
 </dl>
 <h2 id="s-quick">快速判斷</h2>

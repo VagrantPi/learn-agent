@@ -3,87 +3,296 @@
 <title>M1-08：保存狀態與 skill</title><link rel="stylesheet" href="../../assets/style.css">
 <link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
-<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/code-execution-with-mcp#state-persistence-and-skills">原文</a></nav>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/code-execution-with-mcp#state-persistence-and-skills">原文（選讀）</a></nav>
 <main>
 <h1>這次寫好的程式，下次直接用</h1>
-<p class="lead">上一課的執行環境可以讀寫檔案，因此能多做兩件事：把做到一半的結果存起來，以及把寫好的程式留給以後用。學完後，你能做一個中斷後能接續的批次工作，並讓 agent 累積可靠的工具箱。</p>
+<p class="lead">上一課的程式用完就丟：做到一半中斷，要從頭來；下個月做同樣的事，要重寫一次。這課把兩樣東西留在檔案裡，一是<b>做到一半的結果</b>，二是<b>驗證過的程式</b>。學完後，你能做一個中斷後能接續的批次工作，並替 agent 建立可靠的工具箱，也知道這兩者什麼時候會反過來害你。</p>
+<p>先備知識：<a href="07-code-execution-with-mcp.html">M1-07</a> 的執行環境、<a href="06-structured-notes-and-subagents.html">M1-06</a> 的外部筆記，以及 <a href="../00-foundations/08-agent-loop.html">M0-08</a> 的冪等性。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>State persistence（保存狀態）</dt><dd>把中間結果與進度寫到檔案或資料庫，讓之後的程式接續。像批次工作記下處理到第幾筆。</dd>
+<dt>Checkpoint（存檔點）</dt><dd>可以回來接續的已知狀態。像遊戲存檔，或資料庫的 savepoint。</dd>
+<dt>Intermediate artifact（中間產物）</dt><dd>任務途中產生、後面步驟要用的檔案，例如下載好的名單。像 build 過程的 <code>.o</code> 檔：不是成品，但有它就不必重新編譯。</dd>
+<dt>Helper function（輔助函式）</dt><dd>做好一件小事、可以重複呼叫的函式，例如「處理分頁與重試」。</dd>
+<dt>Skill（可重用的技能）</dt><dd>一個資料夾，裡面有說明、程式與相關檔案，教模型怎麼做好一種工作。像團隊的 runbook 附上腳本：遇到對應的狀況才翻開來照做。</dd>
+<dt>Execution sandbox trade-off（執行環境的取捨）</dt><dd>能執行程式，就能省 token、能重複使用；代價是要維護一個安全的隔離環境。</dd>
+</dl>
+
+<h2>問題：兩種「從頭再來」</h2>
+<p><b>第一種：做到一半斷掉。</b>要把 1,000 筆潛在客戶匯入 CRM。下載名單花了 10 分鐘，送到第 600 筆時 CRM 逾時，程式結束。再執行一次，名單要重新下載，前 600 筆又送了一次，CRM 裡多了 600 筆重複的客戶。</p>
+<p><b>第二種：每個月重寫。</b>12 月，agent 寫了一段程式，替待付款的客戶加標籤，一切正常。1 月，同樣的工作，新的 session 什麼都不記得，又從讀規格開始寫。這次它把「待付款」寫成「未付款」，結果標記了 0 位，還回報完成。</p>
+<p>直覺的做法是把這些都留在 context 裡。但它有三個問題：</p>
+<ul>
+<li><b>貴。</b>1,000 筆名單放進 <code>messages</code>，之後每次請求都要重送（M1-05）。</li>
+<li><b>脆弱。</b>壓縮時可能漏掉幾筆，模型抄寫時也可能抄錯。</li>
+<li><b>會消失。</b>Session 結束或程式當掉，context 就沒了。</li>
+</ul>
+<p>執行環境可以讀寫檔案，所以有更好的地方可以放。</p>
 <figure><img src="../../assets/img/skill-reuse.svg" width="1000" height="330" alt="第一個 session 寫程式並存成 skill；檔案系統保存 SKILL.md、script.js 與中間結果；之後的 session 先看索引，要用時才讀內容">
 <figcaption>兩個 session 之間，只有中間的檔案系統會留下來。</figcaption></figure>
 
-<h2>第二個月，同樣的工作</h2>
-<p>每個月都要替待付款的客戶加標籤。切換看看 12 月和 1 月的差別。</p>
-<div class="trace" id="trace"></div>
-<table><thead><tr><th>近似 token</th><th>請求次數</th><th>全部請求合計</th></tr></thead><tbody>
-<tr><td>第一次，自己寫程式</td><td>5</td><td>3,568</td></tr>
-<tr><td>第二次，使用 skill</td><td>3</td><td>1,780</td></tr></tbody></table>
-<p class="soft">資料來自 <code>node 01-tool-context-mcp/08-state-and-skills/main.ts</code>，由假模型照劇本執行，token 是估算值。</p>
-<p>省 token 只是其中一點。更重要的是，第二次執行的是<b>已經證明可以用的程式</b>，不是重新寫一份可能不一樣的。</p>
-
-<h2>保存狀態：中斷後從哪裡繼續？</h2>
-<p>程式可以把中間結果寫成檔案，下一段程式再讀回來，內容不必經過模型：</p>
-<pre data-lang="ts">// 第一段程式：下載一次，存起來
+<h2>做法一：保存狀態，中斷後接著做</h2>
+<p>第一段程式把結果寫成檔案，之後的程式再讀回來：</p>
+<pre data-lang="ts">// 模型送出的第一段程式：下載一次，存起來
+const leads = await servers.crm.listLeads({ limit: "1000" });
 await files.write("workspace/leads.json", JSON.stringify(leads));
+console.log("已存 " + leads.length + " 筆");
 
-// 之後的程式：接著做
+// 之後送出的另一段程式：接著做
 const leads = JSON.parse(await files.read("workspace/leads.json"));</pre>
-<p>這就是後端常見的 <b>checkpoint</b>（可以回來接續的存檔點）。設計時要回答三個問題：</p>
-<ul><li><b>存什麼？</b>重做很貴的結果，例如下載的資料；還有做到哪裡，例如已送出的 id。</li>
-<li><b>什麼時候存？</b>每完成一筆就存。最後才存，中斷時就全部要重來。</li>
-<li><b>重做安全嗎？</b>送出成功、但還沒存檔就中斷，這一筆下次會再送一次。所以接收端最好也能辨識重複（M0-08 的 idempotency）。</li></ul>
+<p>模型在 <code>tool_result</code> 只看到「已存 1000 筆」。1,000 筆資料從一段程式傳到另一段程式，<b>完全沒有經過 context</b>。（<code>listLeads</code> 是為了說明而虛構的工具。）</p>
+<h3>設計時要回答三個問題</h3>
+<p><b>1. 存什麼？</b>兩種東西：重做很貴的結果（下載的名單），以及做到哪裡（已送出的 id）。</p>
+<pre data-lang="json">// workspace/leads.json    下載一次就不再改變
+[{ "id": "a", "email": "a@example.com" }, { "id": "b", "email": "b@example.com" }, …]
 
-<h2>Skill：附說明的可重用程式</h2>
-<p><b>Skill</b> 是一個資料夾，裡面有說明、程式和相關檔案，讓模型在特定工作上做得更好。核心是一份 <code>SKILL.md</code>：</p>
-<pre data-lang="ts">---
+// workspace/sent.json     每送出一筆就更新
+["a", "b"]</pre>
+<p><b>2. 什麼時候存？</b>每完成一筆就存。全部做完才存，第 600 筆中斷時就等於沒存。</p>
+<p><b>3. 重做安全嗎？</b>這是最容易漏掉的一題。看看這兩行之間：</p>
+<pre data-lang="ts">await send(lead);                    // CRM 已經收到了
+                                     // ← 如果程式剛好在這裡當掉？
+ws.write("workspace/sent.json", …);  // 還沒記下來</pre>
+<p>下次執行時，這一筆會再送一次。反過來先記錄再送也不行：在中間當掉，這一筆就<b>永遠不會送出</b>，而且紀錄說已經送了。</p>
+<table><thead><tr><th>順序</th><th>在中間當掉的結果</th><th>容易發現嗎？</th></tr></thead><tbody>
+<tr><td>先送，再記錄</td><td>最多重複一筆</td><td>接收端看得到重複</td></tr>
+<tr><td>先記錄，再送</td><td>漏掉一筆</td><td>很難，紀錄看起來是完整的</td></tr></tbody></table>
+<p>你在訊息佇列可能看過同樣的問題：這是「至少一次」與「至多一次」的差別。通常選<b>先送再記錄</b>，再請接收端辨識重複，例如用 lead 的 id 當 idempotency key（M0-08）。兩邊合起來，才接近「剛好一次」的效果。</p>
+
+<h2>做法二：Skill，把驗證過的程式留下來</h2>
+<p>切換看看 12 月和 1 月的差別：</p>
+<div class="trace" id="trace"></div>
+<table><thead><tr><th>近似 token（估算）</th><th>請求次數</th><th>全部請求合計</th></tr></thead><tbody>
+<tr><td>第一次，自己寫程式並存檔</td><td>5</td><td>3,568</td></tr>
+<tr><td>第二次，使用 skill</td><td>3</td><td>1,780</td></tr></tbody></table>
+<p>省下的 token 其實不多。第一次若不存檔，只要約 2,546；存檔多花約 1,022，之後每次省約 766，所以這個 skill <b>要被用到第二次才回本</b>。更重要的理由是：第二次執行的是<b>已經成功過的程式</b>，不會把「待付款」寫成「未付款」。</p>
+<h3>Skill 長什麼樣子？</h3>
+<p>一個資料夾，核心是 <code>SKILL.md</code>。開頭兩條 <code>---</code> 之間是固定的欄位，叫做 frontmatter，下面是使用說明：</p>
+<pre data-lang="text">skills/tag_pending_customers/
+├── SKILL.md      說明：什麼時候用、怎麼用
+└── script.js     程式</pre>
+<pre data-lang="text">---
 name: tag_pending_customers
 description: 把試算表中待付款的客戶，在 CRM 加上標籤。每月催款時使用。
 ---
-console.log(await skills.tag_pending_customers({
-  sheet_id: "orders-2026-12", tag: "需追蹤" }))</pre>
-<p>載入的方式和文件索引一樣，分成三層（依<a href="https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview">官方文件</a>）：</p>
-<table><thead><tr><th>層</th><th>內容</th><th>什麼時候載入</th></tr></thead><tbody>
-<tr><td>1</td><td>名稱與說明，約 100 tokens</td><td>一開始就放</td></tr>
-<tr><td>2</td><td><code>SKILL.md</code> 的內文</td><td>要用這個 skill 時</td></tr>
-<tr><td>3</td><td>程式與其他檔案</td><td>需要時；執行程式時，只有輸出進入 context</td></tr></tbody></table>
-<p>模型只看第一層決定要不要用，所以 <code>description</code> 要寫出<b>做什麼，以及什麼時候用</b>，和工具說明是同樣的道理（M0-09）。</p>
-<div class="note"><p><b>補充：skill 會放大對錯</b></p>
-<ul><li><b>驗證過才存。</b>有錯的程式存成 skill，之後每次都會錯。存入前用範例測試，更新時也要通過舊的範例。</li>
-<li><b>把會變的值改成參數。</b>寫死「orders-2026-12」的程式，下個月就會處理錯的資料。</li>
-<li><b>只用可信的來源。</b>官方文件提醒，惡意的 skill 可能讓 Claude 執行和說明不符的動作。把別人的 skill 當成要審查的程式碼。</li></ul></div>
+console.log(await skills.tag_pending_customers({ sheet_id: "orders-2026-12", tag: "需追蹤" }))</pre>
+<p>和 M1-01 的工作流導向工具很像，都是把固定的步驟包起來。差別是：工具由你寫好、部署，規格每次請求都要附上；skill 可以由 agent 累積，平常只占一行說明，還能附上文件與範例。</p>
+<h3>1 月的 session 怎麼知道有這個 skill？</h3>
+<p>你的程式在組 system prompt 時，把所有 skill 的名稱與說明列進去。這是 1 月第一次請求的 <code>system</code>：</p>
+<pre data-lang="text">你是業務助理。工具檔案在 servers/ 底下。
 
-<h2>該存成哪一種？</h2>
-<p>中間結果只屬於這次任務，skill 則給以後的任務用。</p>
+&lt;skills&gt;
+<b>- tag_pending_customers：把試算表中待付款的客戶，在 CRM 加上標籤。每月催款時使用。</b>
+&lt;/skills&gt;</pre>
+<p>模型看到任務是「標記 1 月待付款的客戶」，和說明相符，就要求讀取它：</p>
+<pre data-lang="json">{ "type": "tool_use", "id": "call_1", "name": "skill_read", "input": { "name": "tag_pending_customers" } }</pre>
+<p>你的程式回傳 <code>SKILL.md</code> 的內容，模型照著範例，換上 1 月的代號：</p>
+<pre data-lang="json">{ "type": "tool_use", "id": "call_2", "name": "run_code",
+  "input": { "code": "console.log(await skills.tag_pending_customers({ sheet_id: \"orders-2027-01\", tag: \"需追蹤\" }))" } }</pre>
+<p>模型不記得 12 月的事，是<b>檔案留著，而且你的程式把索引放回了 context</b>。這和 M1-07 的<b>漸進揭露</b>相同，官方文件把它分成三層：</p>
+<table><thead><tr><th>層</th><th>內容</th><th>什麼時候載入</th></tr></thead><tbody>
+<tr><td>1</td><td>名稱與說明，每個約 100 tokens</td><td>一開始就放進 system</td></tr>
+<tr><td>2</td><td><code>SKILL.md</code> 的內文，建議 5,000 tokens 以內</td><td>判斷要用這個 skill 時</td></tr>
+<tr><td>3</td><td>程式與其他檔案</td><td>需要時。執行程式時，只有輸出進入 context</td></tr></tbody></table>
+<p>模型只憑第一層決定要不要用，所以 <code>description</code> 要寫出<b>做什麼，以及什麼時候用</b>。這和 M0-09 的工具說明是同一件事：</p>
+<table><thead><tr><th>不好</th><th>好</th></tr></thead><tbody>
+<tr><td>處理客戶資料</td><td>把試算表中待付款的客戶，在 CRM 加上標籤。每月催款時使用。</td></tr></tbody></table>
+
+<h3>Skill 會放大對錯</h3>
+<p>一段有錯的程式用完就丟，只錯一次。存成 skill，<b>就把同一個 bug 複製到未來每一次任務</b>，而且模型會因為「這是驗證過的」而不再懷疑。以下大部分是我們的補充，把 skill 當成正式的程式碼來管理：</p>
+<table><thead><tr><th>階段</th><th>要做的事</th><th>不做會怎樣</th></tr></thead><tbody>
+<tr><td>寫入前</td><td>用範例測試；會變的值改成參數</td><td>寫死 <code>orders-2026-12</code>，1 月處理到 12 月的資料</td></tr>
+<tr><td>寫入時</td><td>人工審查，或至少留下版本紀錄</td><td>出錯時不知道是誰、什麼時候改的</td></tr>
+<tr><td>使用時</td><td>檢查輸出是否合理；失敗就停下來回報</td><td>「標記 0 位」被當成正常完成</td></tr>
+<tr><td>更新時</td><td>新版要通過<b>舊版所有的範例</b></td><td>修好一個情況，弄壞另一個（M0-10 的 regression）</td></tr>
+<tr><td>過期時</td><td>定期重跑範例；壞掉就從索引移除</td><td>CRM 改了欄位，每個月都安靜地失敗</td></tr>
+</tbody></table>
+<div class="note"><p><b>別人的 skill 是程式碼，不是文件</b></p>
+<p>官方文件提醒，只使用可信來源的 skill：惡意的 skill 可能要求 Claude 執行和說明不符的動作，造成資料外洩。安裝前要像審查第三方套件一樣，把說明和程式都讀過。</p>
+<p>由 agent 自己存的 skill 也一樣。如果它剛讀過的網頁裡藏了惡意指示，存下來就等於讓那段指示永久生效。</p></div>
+
+<h2>什麼時候不要用？</h2>
+<ul>
+<li><b>任務很短，重做很便宜。</b>10 秒跑完、又沒有副作用的查詢，重跑一次就好，不需要存檔點。</li>
+<li><b>中間結果很快就過期。</b>庫存、匯率存了一天再用，等於用錯的資料。要存就附上時間，讀取時檢查。</li>
+<li><b>只會做一次的工作。</b>存成 skill 只會讓索引變長，之後還可能在錯的時機被選中。</li>
+<li><b>說明重疊的 skill。</b>「標記待付款客戶」和「追蹤未付款客戶」並存，會發生 M1-01 的選擇混淆。合併成一個。</li>
+<li><b>每天都在跑的固定流程。</b>別再經過模型，寫成排程工作就好。</li>
+</ul>
+
+<h2>直接呼叫，還是寫程式？完整的決策表</h2>
+<p>把 M1-07 和這課合起來看：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="直接呼叫與寫程式呼叫的決策表"><table style="min-width:600px"><thead><tr><th></th><th>直接呼叫工具</th><th>寫程式呼叫（code execution with MCP）</th></tr></thead><tbody>
+<tr><td>工程複雜度</td><td>低，一個迴圈就能跑</td><td>高，要有執行環境、檔案與工具轉接</td></tr>
+<tr><td>延遲</td><td>每個呼叫都要等模型一次</td><td>前置步驟較多，之後一段程式做完很多事</td></tr>
+<tr><td>Token</td><td>隨工具數與資料量增加</td><td>大致固定，但小任務反而較多</td></tr>
+<tr><td>隱私</td><td>工具回傳的內容，模型都看得到</td><td>模型預設只看到輸出，還能加上個資代號</td></tr>
+<tr><td>狀態與重用</td><td>只能靠 context 或另外做的工具</td><td>寫檔案、存 skill</td></tr>
+<tr><td>安全維運</td><td>檢查參數、逐次核准</td><td>再加上沙盒、資源上限、網路限制與監控</td></tr>
+<tr><td>適合</td><td>工具少、結果短、每一步都要判斷，或高風險動作</td><td>工具多、資料大、篩選搬移、批次、會重複的工作</td></tr>
+<tr><td>不適合</td><td>要搬大量資料</td><td>團隊沒辦法維護隔離環境</td></tr>
+</tbody></table></div>
+<p><b>不確定就先用直接呼叫。</b>只有幾支工具、資料量也小時，它更簡單、更安全。等到量測出 token 或延遲真的是問題，再換。兩者也能並存：查詢與彙總用程式，退款仍然直接呼叫並逐次核准。</p>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/01-tool-context-mcp/08-state-and-skills/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>檔案 API、skill 的存取，以及 12 月與 1 月兩個 session。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>4 項測試：檔案跨程式共用、索引只有說明、可以帶不同參數、第二次比較省</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：可接續的匯入，以及有門檻的 skill 庫</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 5 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
+<tr><td><code>../../shared/workspace.ts</code></td><td>記憶體裡的檔案系統，Module 2 也會用到</td></tr>
+</tbody></table>
+
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>main.ts</th><th>練習</th></tr></thead><tbody>
+<tr><td>模型</td><td>兩個 <code>fakeLlm</code>，每個 session 一個，照劇本執行</td><td>沒有模型</td></tr>
+<tr><td>執行程式</td><td>沿用 M1-07 的 <code>runCode</code>（<code>node:vm</code>）</td><td>一般函式</td></tr>
+<tr><td>檔案</td><td><code>Workspace</code>，存在記憶體的 <code>Map</code></td><td>同左</td></tr>
+<tr><td>CRM</td><td>M1-07 的假工具</td><td>測試裡的假物件，可以指定在哪一筆失敗</td></tr>
+</tbody></table>
+<p><b>再提醒一次：<code>node:vm</code> 不是安全沙盒</b>，不能執行真的模型寫的程式（原因見 M1-07）。存成 skill 之後風險更高，因為同一段程式會被反覆執行。</p>
+<p>另外這些限制，讀程式時要知道：</p>
+<ul>
+<li><b>模型會選對 skill</b>，是劇本寫的。真的模型可能沒注意到，或在不該用的時候用。</li>
+<li><b>1 月的資料其實和 12 月一樣。</b>假試算表不看 <code>sheet_id</code>，所以這裡證明的是參數傳得進去，不是處理了不同的資料。</li>
+<li><b><code>skill_save</code> 沒有任何檢查。</b>連只會拋出錯誤的程式也存得進去。這正是練習要補的門檻。</li>
+<li><b>剛存的 skill，要到下一個 session 才能呼叫。</b>可用的清單在 session 開始時就決定了。</li>
+<li><b>記憶體的寫入不會失敗。</b>真的磁碟會滿，寫到一半當掉會留下壞掉的 JSON，兩個程式也可能同時寫。正式環境常見的做法是先寫暫存檔再改名，或直接用資料庫。</li>
+</ul>
+<p>課文的 token 都來自 <code>approxTokens</code>，是<b>估算值，不是真的 tokenizer 結果，也不是計費依據</b>。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：讓程式讀寫檔案。</b></p>
+<pre data-lang="ts">export const filesApi = (ws: Workspace) =&gt; ({
+  read:   async (path: string) =&gt; ws.read(path),
+  write:  async (path: string, text: string) =&gt; ws.write(path, text),
+  exists: async (path: string) =&gt; ws.exists(path),
+});</pre>
+<p>這個物件放進 M1-07 <code>runCode</code> 的 <code>globals</code>，模型的程式就能寫 <code>await files.read(…)</code>。注意它是給<b>程式</b>用的，不是給模型的工具：讀到的內容留在執行環境，不會自動進入 context。</p>
+<p><b>第二段：存 skill 與列索引。</b></p>
+<pre data-lang="ts">export function saveSkill(ws, { name, description, usage, code }) {
+  ws.write(`skills/${name}/SKILL.md`, `---\nname: ${name}\ndescription: ${description}\n---\n${usage}`);
+  ws.write(`skills/${name}/script.js`, code);
+}
+
+export function skillIndex(ws) {
+  return ws.list("skills/").filter((p) =&gt; p.endsWith("/SKILL.md"))
+    .map((p) =&gt; …)          // 用正規表達式取出 name 與 description 那兩行
+    .join("\n") || "（還沒有 skill）";
+}</pre>
+<p>索引是一行一個。如果 <code>description</code> 裡有換行，就會多出一行假的 skill，例如「加總\n- fake：假的 skill」。所以練習要求擋下換行。</p>
+<p><b>第三段：讓程式呼叫 skill。</b></p>
+<pre data-lang="ts">export function skillsApi(ws, globals) {
+  const names = …;                                                    // 1
+  return Object.fromEntries(names.map((name) =&gt; [name,
+    (input) =&gt; runCode(ws.read(`skills/${name}/script.js`), { ...globals, input })]));  // 2
+}</pre>
+<ol>
+<li>列出所有 <code>script.js</code>。只在 session 開始時做一次，這就是新 skill 要下次才能用的原因。</li>
+<li>每個 skill 變成一個函式。參數放進名為 <code>input</code> 的變數，所以程式裡寫 <code>input.sheet_id</code>，不寫死月份。</li>
+</ol>
+<p><b>第四段：兩個 session，一個工作區。</b></p>
+<pre data-lang="ts">const ws = new Workspace();                                   // 兩個 session 之間，只有它會留下來
+await runAgent(first,  { system: system(ws), … }, "標記 12 月待付款的客戶。");
+await runAgent(second, { system: system(ws), … }, "標記 1 月待付款的客戶。");</pre>
+<p><code>runAgent</code> 每次都從新的歷史開始。<code>system(ws)</code> 每次重新產生索引，第一次是「還沒有 skill」，第二次就有一行。</p>
+
+<h2>確認你真的懂了</h2>
+<p>前六題判斷：該存成哪一種？中間結果只屬於這次任務，skill 給以後的任務用。</p>
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：可以接續的匯入，和有門檻的 skill 庫</h2>
-<ol><li>打開 <code>code/01-tool-context-mcp/08-state-and-skills/exercise.ts</code>，完成 <code>resumableImport</code> 和 <code>createSkillLibrary</code>。</li>
-<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre data-lang="sh">node --test 01-tool-context-mcp/08-state-and-skills/exercise.test.ts</pre></li></ol>
-<p>第 5 項是 skill 版的回歸測試：新版要通過舊版所有的範例，沒通過時舊版要繼續可用。</p>
+<p>打開 <code>exercise.ts</code>，完成兩個函式。</p>
+<h3>1. <code>resumableImport({ ws, fetchLeads, send })</code></h3>
+<ol>
+<li>沒有 <code>leads.json</code> 才下載並存檔。之後<b>一律從檔案讀</b>，第一次和接續就會走同一條路。</li>
+<li>讀出已送出的 id，沒有檔案時當成空的。用 <code>Set</code> 查詢比較方便，但 <code>JSON.stringify</code> 不能直接轉換 <code>Set</code>，要先展開成陣列。</li>
+<li>依序一筆一筆處理：已送過就跳過，否則送出、記錄、寫檔。</li>
+<li><code>send</code> 失敗時<b>不要接住</b>，讓它往外拋。因為還沒記錄，下次自然會重做這一筆。</li>
+</ol>
+<p>回傳的 <code>sent</code> 是<b>這次</b>送出的筆數，不是累計。</p>
+<h3>2. <code>createSkillLibrary()</code></h3>
+<p>這裡的 skill 是函式加上範例，不是檔案。重點在 <code>save</code> 的順序：<b>全部檢查完才存入</b>。</p>
+<ol>
+<li>檢查名稱、說明與範例數量。</li>
+<li>把舊版的範例和新版的範例合在一起，全部用新版執行一次，任何一個不符就拋出錯誤。</li>
+<li>都通過才取代舊版，並保留<b>合併後</b>的範例。</li>
+</ol>
+<p>輸出可能是物件，<code>===</code> 比較的是「是不是同一個物件」，所以要用 <code>node:util</code> 的 <code>isDeepStrictEqual</code> 比較內容。型別 <code>SkillDraft&lt;I, O&gt;</code> 的 <code>I</code>、<code>O</code> 是泛型，代表輸入與輸出可以是任何型別；放進同一個 <code>Map</code> 時，可以轉成 <code>SkillDraft&lt;unknown, unknown&gt;</code>。</p>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>每筆送一次；再執行一次送 0 筆，也不重新下載</td></tr>
+<tr><td>2</td><td>第 3 筆失敗後接續，只送剩下的 2 筆，不重複也不遺漏</td></tr>
+<tr><td>3</td><td>通過範例才能存入；索引有排序，而且不含範例內容；找不到時列出可用名稱</td></tr>
+<tr><td>4</td><td>名稱、說明、範例不合格，一律不存</td></tr>
+<tr><td>5</td><td>新版沒通過舊範例就拒絕，舊版繼續可用；第二版的範例也要保留</td></tr>
+</tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 5 項全過：</p>
+<pre data-lang="sh">node --test 01-tool-context-mcp/08-state-and-skills/exercise.test.ts</pre>
+<p>還沒動手時，5 項都顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 顯示 <code>2 !== 1</code>：每次都重新下載。</li>
+<li>測試 2 應該送 2 筆，實際 <code>sent: 4</code>：全部做完才存進度，中斷時什麼都沒留下。</li>
+<li>測試 2 實際 <code>sent: 1</code>：先記錄再送，失敗的那筆被當成已送出。這就是前面說的「漏掉一筆」。</li>
+<li>測試 2 顯示 <code>Missing expected rejection</code>：接住了 <code>send</code> 的錯誤。</li>
+<li>測試 2 收到的名單多了 <code>'d'</code>：用 <code>Promise.all</code> 同時送出。</li>
+<li>測試 3 顯示「應該得到 {"count":1}，實際是 {"count":1}」：看起來一樣卻不通過，因為用了 <code>===</code> 比較物件。（文字是你自己寫的，可能不同。）</li>
+<li>測試 5 顯示「更新失敗時，舊版要繼續可用」：先存入才檢查。</li>
+</ul>
+<p><b>測試抓不到的一種錯</b>：更新後只留下新版自己的範例，沒有合併。5 項仍會通過，但到了第三版，第一版的範例就不再檢查了。請自己存三個版本試試。</p>
+<p>想看兩個 session 的 token 與留下的檔案，可以執行：</p>
+<pre data-lang="sh">node 01-tool-context-mcp/08-state-and-skills/main.ts</pre>
 
 <h2>回想前幾課</h2>
-<p>1. M1-06 的外部筆記，和這課的中間結果檔，都存在 context 外面。各給誰讀？<br>2. M1-01 到 M1-08，每一課都在避免同一件事，是什麼？</p>
-<details><summary>看答案</summary><ol><li>筆記主要給模型讀，寫的是結論和下一步。中間結果給程式讀，可能有上千筆資料，模型只需要知道檔案在哪裡。</li><li>讓不影響下一步的內容占用 context。工具定義、工具回傳、文件、歷史、搜尋過程、中間結果，都是同一個問題的不同來源。</li></ol></details>
+<p>1. M1-06 的外部筆記，和這課的中間結果檔，都存在 context 外面。各給誰讀？<br>2. 匯入程式在送出後、記錄前當掉。CRM 端要做什麼，才不會多出一筆？<br>3. M0-09 說能用程式限制的，就不要只靠說明。Skill 庫的哪個設計用了這個原則？</p>
+<details><summary>看答案</summary><ol><li>筆記主要給模型讀，寫的是結論和下一步。中間結果給程式讀，可能有上千筆資料，模型只需要知道檔案在哪裡。</li><li>用 lead 的 id 辨識重複：已經有這個 id 就回傳原本的結果，不要新增。這就是 M0-08 的冪等性。</li><li>沒通過範例就存不進去。不是在說明裡請 agent「先測試再存」，而是沒測過的程式根本沒有入口。</li></ol></details>
 
-<h2>接下來</h2>
-<p><b>想一件你每週都會做的例行工作，替它寫一行 <code>description</code></b>，貼給我，我來挑戰它會不會在錯的時機被用到。這課有哪裡不清楚，也可以直接問。</p>
-<p>主要來源：原文 <a href="https://www.anthropic.com/research/code-execution-with-mcp#state-persistence-and-skills">State persistence and skills</a> 一節，再讀官方的 <a href="https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview">Agent Skills</a>。</p>
-<p>Module 1 到這裡結束。檔案讓<b>資料和程式</b>留了下來，但下一個 session 還是不知道整個專案做到哪裡、接下來該做什麼。Module 2 就從這個問題開始。</p>
+<h2>Module 1 總結</h2>
+<p>這八課都在處理同一件事：<b>讓不影響下一步的內容，不要占用 context</b>。差別在雜訊從哪裡來：</p>
+<table><thead><tr><th>來源</th><th>你的做法</th><th>課程</th></tr></thead><tbody>
+<tr><td>工具太多、太瑣碎</td><td>合併、命名空間、清楚的契約</td><td>M1-01</td></tr>
+<tr><td>工具回傳太長</td><td>語意化識別符、分頁、可行動的錯誤</td><td>M1-02</td></tr>
+<tr><td>不知道改了有沒有用</td><td>用 eval 量測再修改</td><td>M1-03</td></tr>
+<tr><td>一開始放太多</td><td>適當高度的 prompt、按需載入</td><td>M1-04</td></tr>
+<tr><td>歷史越來越長</td><td>清除舊結果、壓縮</td><td>M1-05</td></tr>
+<tr><td>搜尋過程與進度</td><td>Sub-agent、外部筆記</td><td>M1-06</td></tr>
+<tr><td>規格與中間資料</td><td>寫程式呼叫、漸進揭露、個資代號</td><td>M1-07</td></tr>
+<tr><td>每次從頭來過</td><td>存檔點、skill</td><td>M1-08</td></tr>
+</tbody></table>
+<p>現在<b>資料</b>和<b>做法</b>都留得下來了。但假設任務是「做一個完整的網站」，要跑幾十個 session。新的 session 看到一堆檔案和 skill，仍然不知道：整個專案做到哪裡？現在的程式是好的還是壞的？接下來該做哪一件？</p>
+<p>Module 2 從這個問題開始。<a href="../02-harnesses-and-memory/01-cross-session-handoff.html">M2-01</a> 會把這課的存檔點，擴大成整個專案的交接。</p>
+<p><b>想一件你每週都會做的例行工作，替它寫一行 <code>description</code></b>，貼給我，我來挑戰它會不會在錯的時機被用到。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/code-execution-with-mcp#state-persistence-and-skills">Code execution with MCP</a>〉的 State persistence and skills 部分；官方文件 <a href="https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview">Agent Skills</a>（三層載入與安全提醒的出處）。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
 <script>
 trace(document.getElementById("trace"), {
   "12 月：第一次": { steps: [
-    ["model", "讀取兩個工具檔案，了解怎麼呼叫"],
+    ["model", "要求讀取兩個工具檔案，了解怎麼呼叫"],
     ["model", "寫程式：讀取、篩選、加標籤"],
-    ["code", "執行成功，標記 5 位"],
-    ["model", "把日期改成參數，存成 skill：tag_pending_customers"],
+    ["code", "執行成功，回傳「已標記 5 位」"],
+    ["model", "把月份改成參數，要求存成 skill：tag_pending_customers"],
     ["code", "寫入 SKILL.md 與 script.js"]],
-    sum: "5 次請求，合計約 3,568 tokens。多花一步存檔，留給以後用。" },
+    sum: "5 次請求，合計約 3,568 tokens（估算）。多花一步存檔，留給以後用。" },
   "1 月：全新的 session": { steps: [
     ["code", "system 只放 skill 的名稱與說明（約 34 tokens）"],
-    ["model", "看出說明符合這次的工作，讀取 SKILL.md"],
+    ["model", "看出說明符合這次的工作，要求讀取 SKILL.md"],
     ["model", "換上 1 月的試算表代號，呼叫 skill"],
-    ["code", "執行同一份程式，標記 5 位"]],
-    sum: "3 次請求，合計約 1,780 tokens。模型不記得 12 月的事，是檔案記得。" }
+    ["code", "執行同一份程式，回傳「已標記 5 位」"]],
+    sum: "3 次請求，合計約 1,780 tokens（估算）。模型不記得 12 月的事，是檔案留著。" },
+  "壞掉的 skill": { steps: [
+    ["model", "12 月寫的程式把 orders-2026-12 寫死，直接存成 skill"],
+    ["code", "沒有範例、沒有檢查，存入成功"],
+    ["model", "1 月呼叫 skill，以為處理的是 1 月"],
+    ["code", "再次處理 12 月的資料，回傳「已標記 5 位」"],
+    ["model", "回報 1 月的工作已完成"]],
+    sum: "示意過程，不是程式輸出。沒有任何錯誤訊息，輸出看起來也正常，所以之後每個月都會錯。用不同參數的範例測試，存入前就會發現。" }
 });
 quiz(document.getElementById("quiz"), ["中間結果", "Skill"], [
   { q: "剛下載的一萬筆客戶名單，接下來要逐筆處理。", a: 0, why: "只有這次會用，而且重新下載很慢。" },
@@ -91,7 +300,9 @@ quiz(document.getElementById("quiz"), ["中間結果", "Skill"], [
   { q: "已經寄出通知的客戶 id。", a: 0, why: "這次任務的進度，用來避免中斷後重複寄送。" },
   { q: "公司的退款審查步驟，附上檢查用的程式。", a: 1, why: "Skill 可以同時包含說明與程式，適合固定的工作方法。" },
   { q: "第一階段分析的輸出，第二階段要讀取。", a: 0, why: "兩段程式之間交換資料，不必經過模型。" },
-  { q: "呼叫某個 API 時，處理分頁與重試的函式。", a: 1, why: "寫好並驗證一次，之後的任務都能用。" }
+  { q: "呼叫某個 API 時，處理分頁與重試的函式。", a: 1, why: "寫好並驗證一次，之後的任務都能用。" },
+  { q: "寄送通知信的批次工作，每寄一封要更新進度檔。哪一種順序比較好？", options: ["先更新進度檔，再寄信", "先寄信，再更新進度檔，並讓寄信端辨識重複", "全部寄完，最後更新一次"], a: 1, why: "在中間當掉，最多重複一封，辨識重複就能擋下。先記錄的話，會漏寄而且紀錄看起來正常；最後才記錄，中斷後會全部重寄。" },
+  { q: "要更新一個大家都在用的 skill，修正負數的處理。存入前要確認什麼？", options: ["新的負數範例通過就可以", "新範例和舊版所有的範例都通過", "請模型讀一遍程式，確認沒有問題"], a: 1, why: "修好一個情況時，很容易弄壞原本正常的。舊範例就是回歸測試，只看新範例或讓模型用眼睛檢查，都發現不了退步。" }
 ]);
 </script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
 </body></html>

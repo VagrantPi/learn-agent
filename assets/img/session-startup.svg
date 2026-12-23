@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1l8 4-8 4" fill="none" stroke="#5b5d54" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="400" fill="#fff"/>
+<rect x="30" y="70" width="220" height="90" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="140.0" y="121" fill="#5a4fae" font-size="17" font-weight="700">已經初始化？</text>
+<rect x="270" y="70" width="220" height="90" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="380.0" y="121" fill="#5a4fae" font-size="17" font-weight="700">有未提交的變更？</text>
+<rect x="510" y="70" width="220" height="90" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="620.0" y="108" fill="#5a4fae" font-size="17" font-weight="700">已通過的功能</text><text x="620.0" y="134" fill="#5a4fae" font-size="17" font-weight="700">實測仍正常？</text>
+<rect x="750" y="70" width="220" height="90" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="860.0" y="108" fill="#3f7a1d" font-size="17" font-weight="700">選出下一項</text><text x="860.0" y="134" fill="#3f7a1d" font-size="17" font-weight="700">開始做</text>
+<path d="M252 115H268" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M492 115H508" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M732 115H748" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="260" y="52" fill="#5b5d54" font-size="15" font-weight="400">是</text><text x="500" y="52" fill="#5b5d54" font-size="15" font-weight="400">乾淨</text><text x="740" y="52" fill="#5b5d54" font-size="15" font-weight="400">都正常</text><path d="M140 166V244" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="170" y="210" fill="#b8431f" font-size="15" font-weight="400">否</text><rect x="30" y="250" width="220" height="90" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="140.0" y="288" fill="#b8431f" font-size="17" font-weight="700">停下來</text><text x="140.0" y="314" fill="#b8431f" font-size="17" font-weight="700">先執行 initializer</text>
+<path d="M380 166V244" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="410" y="210" fill="#b8431f" font-size="15" font-weight="400">有</text><rect x="270" y="250" width="220" height="90" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="380.0" y="288" fill="#5a4fae" font-size="17" font-weight="700">還原到上一個</text><text x="380.0" y="314" fill="#5a4fae" font-size="17" font-weight="700">checkpoint</text>
+<path d="M620 166V244" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="650" y="210" fill="#b8431f" font-size="15" font-weight="400">壞了</text><rect x="510" y="250" width="220" height="90" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="620.0" y="288" fill="#b8431f" font-size="17" font-weight="700">改回未通過並 commit</text><text x="620.0" y="314" fill="#b8431f" font-size="17" font-weight="700">這次先修它</text>
+<path d="M492 295H501V205H560V166" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M860 166V244" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="910" y="210" fill="#5b5d54" font-size="15" font-weight="400">全部通過</text><rect x="750" y="250" width="220" height="90" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="860.0" y="301" fill="#33342f" font-size="17" font-weight="700">完成，結束接力</text>
+<text x="500" y="378" fill="#5b5d54" font-size="15" font-weight="400">每一關都由程式判斷，不靠模型回憶</text>
+</svg>

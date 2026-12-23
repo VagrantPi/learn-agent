@@ -83,10 +83,15 @@
 </dl>
 <h2>工具設計</h2>
 <p>不論選哪個 pattern，只要用到工具就適用。</p>
-<dl>
-<dt><a href="../lessons/00-foundations/09-tool-design.html">防呆（poka-yoke）</a></dt><dd>用在：模型常填錯同一個參數。<br>小心：能拿掉參數或用 enum 限制，就不要只靠說明提醒。</dd>
-</dl>
 <dl class="glossary">
+<dt id="p-poka-yoke">防呆（poka-yoke）</dt>
+<dd><b>定義</b><span>改變工具的參數，讓錯誤的呼叫填不出來。</span></dd>
+<dd><b>後端類比</b><span>資料庫的 <code>NOT NULL</code> 與外鍵限制：錯的資料根本寫不進去。</span></dd>
+<dd><b>適合</b><span>模型常填錯同一個參數，或填錯的後果很嚴重。</span></dd>
+<dd><b>不要用</b><span>規則需要依情況判斷。硬寫成限制，會擋下合理的呼叫。</span></dd>
+<dd><b>失敗時</b><span>擋下時說明哪個值不對、可以填什麼。能拿掉參數或用 enum 限制，就不要只靠說明提醒。</span></dd>
+<dd><b>成本</b><span>多寫一些規格與檢查，省下重試的呼叫。限制太緊時，要回頭修改工具。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/00-foundations/09-tool-design.html">M0-09</a></span></dd>
 <dt id="p-consolidation">合併工具</dt>
 <dd><b>定義</b><span>讓一個工具在內部完成固定的多個步驟。</span></dd>
 <dd><b>後端類比</b><span>把三支 API 組好再回傳的 BFF。</span></dd>
@@ -195,21 +200,82 @@
 <dd><b>失敗時</b><span>問題要寫完整，它看不到主對話。要求附上依據；摘要太長或沒做完就報錯，不要截斷。</span></dd>
 <dd><b>成本</b><span>主 context 變小，但總 token 通常變多，也要等它跑完。</span></dd>
 <dd><b>課程</b><span><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06</a></span></dd>
-</dl>
-<dl>
-<dt><a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">用程式呼叫工具</a></dt><dd>用在：工具很多，或大量資料只需要篩選、彙總與搬移。<br>小心：需要 sandbox、資源上限與監控；高風險動作仍要在工具端核准。</dd>
-<dt><a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">個資代號</a></dt><dd>用在：工具要用到個資，但模型不需要知道內容。<br>小心：錯誤訊息和 log 也要遮蔽。</dd>
-<dt><a href="../lessons/01-tool-context-mcp/08-state-and-skills.html">保存中間結果</a></dt><dd>用在：批次工作很長，中斷後不想全部重來。<br>小心：每完成一筆就存；重做同一筆也要安全。</dd>
-<dt><a href="../lessons/01-tool-context-mcp/08-state-and-skills.html">Skill</a></dt><dd>用在：同樣的工作會反覆出現。<br>小心：驗證過才存，會變的值改成參數，只用可信的來源。</dd>
+<dt id="p-code-execution">用程式呼叫工具</dt>
+<dd><b>定義</b><span>把工具變成程式 API，模型寫一段程式呼叫，中間資料留在執行環境。</span></dd>
+<dd><b>後端類比</b><span>寫一段 SQL 在資料庫裡彙總，不把整張表拉回來算。</span></dd>
+<dd><b>適合</b><span>工具很多，或大量資料只需要篩選、彙總與搬移。</span></dd>
+<dd><b>不要用</b><span>工具少、結果短，或每一步都要模型判斷。退款這類高風險動作，仍要直接呼叫並逐次核准。</span></dd>
+<dd><b>失敗時</b><span>設定時間、記憶體與輸出上限，錯誤只回傳摘要。沒有隔離環境就不要用，<code>node:vm</code> 不是安全沙盒。</span></dd>
+<dd><b>成本</b><span>大任務省 token 與來回次數，小任務反而較多。要維護隔離環境與監控。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07</a></span></dd>
+<dt id="p-pii-token">個資代號</dt>
+<dd><b>定義</b><span>送進模型前把個資換成代號，呼叫工具時再由程式換回。</span></dd>
+<dd><b>後端類比</b><span>金流服務用代號代替信用卡號。</span></dd>
+<dd><b>適合</b><span>工具要用到個資，但模型不需要知道內容。</span></dd>
+<dd><b>不要用</b><span>模型必須讀懂內容才能工作，例如判斷姓名的稱謂。能不讀取這個欄位，就直接不讀。</span></dd>
+<dd><b>失敗時</b><span>格式比對會漏掉姓名與變形的寫法，已知的敏感欄位要依欄位名稱處理。限制哪些工具能收到真值，錯誤訊息與 log 也要遮蔽。</span></dd>
+<dd><b>成本</b><span>Token 幾乎不變。要維護對照表與偵測規則，對照表本身也是敏感資料。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07</a></span></dd>
+<dt id="p-saved-state">保存中間結果</dt>
+<dd><b>定義</b><span>把下載的資料與處理進度寫成檔案，中斷後接著做。</span></dd>
+<dd><b>後端類比</b><span>批次工作記錄處理到第幾筆。</span></dd>
+<dd><b>適合</b><span>工作很長，重做很貴或有副作用。</span></dd>
+<dd><b>不要用</b><span>幾秒就能重跑，或資料很快就過期。</span></dd>
+<dd><b>失敗時</b><span>每完成一筆就存。送出後、記錄前可能中斷，所以接收端要能辨識重複。</span></dd>
+<dd><b>成本</b><span>多一些寫檔。換來中斷時只損失一筆。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/01-tool-context-mcp/08-state-and-skills.html">M1-08</a></span></dd>
+<dt id="p-skill">Skill</dt>
+<dd><b>定義</b><span>把驗證過的做法存成說明加程式，之後的 session 先看說明，要用才讀取。</span></dd>
+<dd><b>後端類比</b><span>團隊的 runbook 附上腳本。</span></dd>
+<dd><b>適合</b><span>同樣的工作會反覆出現。</span></dd>
+<dd><b>不要用</b><span>只做一次，或每天固定執行。後者直接寫成排程工作。</span></dd>
+<dd><b>失敗時</b><span>通過範例才能存入，更新時也要通過舊範例。壞掉就從索引移除。只用可信的來源。</span></dd>
+<dd><b>成本</b><span>第一次多花一些 token 存檔，重複使用才回本。要像程式碼一樣審查與版控。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/01-tool-context-mcp/08-state-and-skills.html">M1-08</a></span></dd>
 </dl>
 <h2>長任務 harness</h2>
 <p>一個 context 做不完時才需要。做得完，用上面的方法就夠了。</p>
-<dl>
-<dt><a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">Initializer 與 coding agent</a></dt><dd>用在：專案要跨很多個 session 才做得完。<br>小心：兩者只差第一則 prompt，不必維護兩套系統。</dd>
-<dt><a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">跨 session 交接</a></dt><dd>用在：每個 session 都從空白 context 開始。<br>小心：紀錄可能和現況不符，開工先測試，壞了先修再做新功能。</dd>
-<dt><a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">功能清單</a></dt><dd>用在：項目很多，agent 可能漏做或太早宣布完成。<br>小心：只能改 passes，由程式擋下對規格的修改。</dd>
-<dt><a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">逐項推進與 checkpoint</a></dt><dd>用在：後面的修改可能弄壞前面的成果。<br>小心：驗證要包含已完成的項目；設定重試上限，超過就找真人。</dd>
-<dt><a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">端到端驗證</a></dt><dd>用在：單元測試通過，不代表使用者用得起來。<br>小心：測試工具有看不到的地方，例如瀏覽器原生的 alert。</dd>
+<dl class="glossary">
+<dt id="p-two-phase-harness">Initializer 與 coding agent</dt>
+<dd><b>定義</b><span>第一個 session 建立環境與交接檔案，之後每個 session 推進一小步。</span></dd>
+<dd><b>後端類比</b><span>先執行一次的 init container，加上之後的 worker。</span></dd>
+<dd><b>適合</b><span>專案要跨很多個 session 才做得完。</span></dd>
+<dd><b>不要用</b><span>一個 context 做得完，或需求還在大幅變動。</span></dd>
+<dd><b>失敗時</b><span>初始規劃錯了，後面都會跟著錯，所以清單先讓真人看過。兩者只差第一則 prompt，不必維護兩套系統。</span></dd>
+<dd><b>成本</b><span>多一個只做準備的 session，換來之後不必重新摸索。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">M2-01</a></span></dd>
+<dt id="p-handoff">跨 session 交接</dt>
+<dd><b>定義</b><span>把進度與下一步寫進工作區，下一個 session 讀取並驗證後接著做。</span></dd>
+<dd><b>後端類比</b><span>值班交接：下一班先確認系統正常再動手。</span></dd>
+<dd><b>適合</b><span>每個 session 都從空白 context 開始。</span></dd>
+<dd><b>不要用</b><span>各項工作互不相關，用一般的批次進度就好。</span></dd>
+<dd><b>失敗時</b><span>紀錄可能和現況不符，開工先實際測試，壞了先修。半成品還原到上一個 checkpoint；有真人共用目錄時，先問再還原。</span></dd>
+<dd><b>成本</b><span>每個 session 開頭都要讀檔與測試。基本測試要短，進度檔要定期整理。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">M2-01</a></span></dd>
+<dt id="p-feature-list">功能清單</dt>
+<dd><b>定義</b><span>用 JSON 列出每項功能、驗證步驟與是否通過，agent 只能改 <code>passes</code>。</span></dd>
+<dd><b>後端類比</b><span>鎖住內容的驗收清單。</span></dd>
+<dd><b>適合</b><span>項目很多，agent 可能漏做或太早宣布完成。</span></dd>
+<dd><b>不要用</b><span>工作很小，或「好」寫不成可以驗證的步驟。</span></dd>
+<dd><b>失敗時</b><span>由程式比較修改前後的清單，規格有變就還原。清單本身寫錯，停下來問真人，不讓 agent 自己改。</span></dd>
+<dd><b>成本</b><span>開始前要花時間展開與審查。沒列到的項目不會有人做。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">M2-02</a></span></dd>
+<dt id="p-incremental">逐項推進與 checkpoint</dt>
+<dd><b>定義</b><span>一次只做一項，通過驗證就 commit，失敗就還原重做。</span></dd>
+<dd><b>後端類比</b><span>小型 PR，加上資料庫的交易與 rollback。</span></dd>
+<dd><b>適合</b><span>後面的修改可能弄壞前面的成果。</span></dd>
+<dd><b>不要用</b><span>真的拆不開的修改，中途一定會壞。先讓新舊並存，或由真人監督。</span></dd>
+<dd><b>失敗時</b><span>帶著原因重做，並設定重試上限，超過就找真人。別讓 agent 自己 commit，否則還原會退到錯的地方。</span></dd>
+<dd><b>成本</b><span>還原後要重寫，所以每一項要小。整體較慢，但錯誤範圍只有一項。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">M2-02</a></span></dd>
+<dt id="p-e2e">端到端驗證</dt>
+<dd><b>定義</b><span>從使用者的入口走完整個流程，確認最後的結果。</span></dd>
+<dd><b>後端類比</b><span>E2E 測試：從畫面一路檢查到資料庫。</span></dd>
+<dd><b>適合</b><span>單元測試通過，不代表使用者用得起來。</span></dd>
+<dd><b>不要用</b><span>畫面質感這類主觀品質，要由真人或另外的評估判斷。</span></dd>
+<dd><b>失敗時</b><span>也要重測已完成的功能，才會發現互相影響。測試不穩定就先修測試。工具看不到的地方，例如瀏覽器原生的 alert，改由真人確認。</span></dd>
+<dd><b>成本</b><span>比單元測試慢，而且項目越多越久。平常跑相關項目，定期跑全部。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">M2-02</a></span></dd>
 </dl>
 <h2>上線前檢查</h2>
 <ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>

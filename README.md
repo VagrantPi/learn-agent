@@ -9,7 +9,7 @@
 - 沒串過 LLM API，從 [M0-00 LLM API 與 tool_use](lessons/00-foundations/00-llm-api-basics.html) 開始，後面每一課都建立在它上面
 - 遇到不認識的詞，查[術語表](reference/glossary.html)，每個詞都有白話定義、後端類比與出處
 
-Module 0（M0-00 到 M0-10）、[Pattern 速查表](reference/patterns.html)與[術語表](reference/glossary.html)已全部符合這個標準，Module 1 的 1A 與 1B（M1-01 到 M1-06）也已補完。M1-07 之後的課文寫得比較精簡，正在依序補充。
+目前所有已上線的課程（M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-02），以及 [Pattern 速查表](reference/patterns.html)與[術語表](reference/glossary.html)，都已符合這個標準。
 
 ## 怎麼上課
 

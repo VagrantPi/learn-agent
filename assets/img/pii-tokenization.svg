@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 380" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1l8 4-8 4" fill="none" stroke="#5b5d54" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="380" fill="#fff"/>
+<rect x="30" y="40" width="200" height="100" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="130.0" y="84" fill="#33342f" font-size="17" font-weight="700">試算表</text><text x="130.0" y="108" fill="#33342f" font-size="17" font-weight="700">amy@example.com</text>
+<path d="M236 90H314" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="275" y="76" fill="#5b5d54" font-size="15" font-weight="400">讀取</text><rect x="320" y="40" width="360" height="100" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="500.0" y="84" fill="#5a4fae" font-size="17" font-weight="700">執行環境：換成代號</text><text x="500.0" y="108" fill="#5a4fae" font-size="17" font-weight="700">對照表 EMAIL_2 → amy@example.com</text>
+<path d="M686 90H764" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="725" y="76" fill="#5b5d54" font-size="15" font-weight="400">輸出</text><rect x="770" y="40" width="200" height="100" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="870.0" y="84" fill="#3f7a1d" font-size="17" font-weight="700">模型看到</text><text x="870.0" y="108" fill="#3f7a1d" font-size="17" font-weight="700">[EMAIL_2]</text>
+<path d="M870 146V234" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="925" y="195" fill="#5b5d54" font-size="15" font-weight="400">呼叫工具</text><rect x="770" y="240" width="200" height="100" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="870.0" y="284" fill="#3f7a1d" font-size="17" font-weight="700">模型送出</text><text x="870.0" y="308" fill="#3f7a1d" font-size="17" font-weight="700">to: [EMAIL_2]</text>
+<path d="M764 290H686" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="320" y="240" width="360" height="100" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="500.0" y="284" fill="#5a4fae" font-size="17" font-weight="700">執行環境：查對照表換回</text><text x="500.0" y="308" fill="#5a4fae" font-size="17" font-weight="700">[EMAIL_2] → amy@example.com</text>
+<path d="M314 290H236" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="275" y="276" fill="#5b5d54" font-size="15" font-weight="400">寫入</text><rect x="30" y="240" width="200" height="100" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="130.0" y="284" fill="#33342f" font-size="17" font-weight="700">CRM 收到</text><text x="130.0" y="308" fill="#33342f" font-size="17" font-weight="700">amy@example.com</text>
+<path d="M500 146V234" fill="none" stroke="#5b5d54" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="590" y="195" fill="#5b5d54" font-size="15" font-weight="400">對照表只留在這裡</text><text x="500" y="368" fill="#5b5d54" font-size="15" font-weight="400">模型從頭到尾只看過代號</text>
+</svg>
