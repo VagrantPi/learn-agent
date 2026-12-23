@@ -4,7 +4,7 @@
 <nav class="top"><a href="0002-augmented-llm.html">上一課</a><span>第 3 課</span><a href="../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining">原文</a></nav>
 <main>
 <h1>把一件難事拆成幾件簡單的事</h1>
-<p class="lead">Prompt chaining 讓每次呼叫只做一小步，並在步驟之間用程式把關。學完後，你能替一條 chain 寫出 gate，不讓錯誤流到下一步。</p>
+<p class="lead">Prompt chaining 讓每次呼叫只做一小步，並在步驟之間用程式把關。這道關卡叫 <b>gate</b>：檢查上一步的輸出，通過才往下走，沒通過就重試或停止。學完後，你能替一條 chain 寫出 gate，不讓錯誤流到下一步。</p>
 <figure><img src="../assets/img/prompt-chaining.png" width="2401" height="1000" alt="Prompt chaining：輸入經過第一個 LLM 呼叫，通過 gate 後依序進入第二、第三個呼叫；沒通過就離開">
 <figcaption>中間的 Gate 是程式檢查，沒過就離開。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining">Building effective agents</a></figcaption></figure>
 <blockquote><p>原文：適合能<b>輕易且乾淨地拆成固定子任務</b>的工作。主要目的是<b>用延遲換取準確度</b>，讓每次呼叫都是更簡單的任務。</p></blockquote>
@@ -15,9 +15,20 @@
 
 <h2>Gate 就是普通的程式</h2>
 <p>它不用聰明，但要便宜、結果固定，而且說得出哪裡不對。完整程式在 <code>code/03-prompt-chaining/main.ts</code>。</p>
+<p>這個函式就是公告流程的 gate。它檢查大綱有沒有漏掉必要內容、點數對不對，並回傳所有問題：</p>
+<pre>function outlineProblems(outline: string): string[] {
+  const points = outline.split("\n").filter((line) =&gt; line.startsWith("- "));
+  const problems = ["原因", "到貨", "補償"]
+    .filter((word) =&gt; !outline.includes(word))
+    .map((word) =&gt; `缺少「${word}」`);
+  if (points.length &lt; 3 || points.length &gt; 5)
+    problems.push(`需要 3 到 5 點，目前 ${points.length} 點`);
+  return problems;  // 空陣列代表通過
+}</pre>
+<p>外層的迴圈依結果決定下一步：通過就交出大綱，沒通過就附上問題重試，次數用完就停止。</p>
 <pre>for (let i = 0; i &lt; maxAttempts; i++) {
   const outline = await ask(llm, OUTLINE, input);
-  problems = outlineProblems(outline);          // 純程式檢查
+  problems = outlineProblems(outline);          // gate
   if (problems.length === 0) return outline;
   input = `${facts}\n\n上一版大綱：\n${outline}\n\n請修正：${problems.join("；")}`;
 }
