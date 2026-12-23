@@ -1,6 +1,6 @@
-# 從零學會 Building Effective Agents
+# 從零學會 AI Agent 工程
 
-以 Anthropic 的〈[Building effective agents](https://www.anthropic.com/research/building-effective-agents)〉為主線的繁體中文互動課程。每課有觀念、練習，從 M0-02 起有可執行的 TypeScript。Module 1 接續 M0-09、M0-10，以〈[Writing effective tools for agents — with agents](https://www.anthropic.com/research/writing-tools-for-agents)〉深入工具設計。
+把 Anthropic 的工程文章變成動手做的繁體中文互動課程，依模組分組，每個單元對應一篇原文。從判斷何時不需要 agent 開始，做出能上線的客服 agent，再逐一深入工具設計等主題。每課有觀念與練習，從 M0-02 起有可執行的 TypeScript。
 
 ## 怎麼上課
 
@@ -16,6 +16,8 @@
 
 ### Module 0：Agent 基礎與工作流
 
+來源是〈[Building effective agents](https://www.anthropic.com/research/building-effective-agents)〉（Anthropic，2024/12）。
+
 - M0-01 [workflow 還是 agent](lessons/00-foundations/01-workflow-vs-agent.html)
 - M0-02 [augmented LLM](lessons/00-foundations/02-augmented-llm.html)
 - M0-03 [Prompt chaining](lessons/00-foundations/03-prompt-chaining.html)
@@ -29,7 +31,7 @@
 
 ### Module 1：Tool 設計、Context 與 MCP
 
-單元 1A 的來源是〈Writing effective tools for agents — with agents〉（Anthropic，2025-09-11）。
+單元 1A 的來源是〈[Writing effective tools for agents — with agents](https://www.anthropic.com/research/writing-tools-for-agents)〉（Anthropic，2025-09-11）。
 
 | 課 | 程式 | 對應原文 |
 |---|---|---|
