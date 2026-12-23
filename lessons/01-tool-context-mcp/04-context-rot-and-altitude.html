@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M1-04：該放什麼進 context</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#why-context-engineering-is-important-to-building-capable-agents">原文</a></nav>
+<main>
+<h1>放得下，不代表該放進去</h1>
+<p class="lead">Context 是模型這一次請求讀到的全部內容：system prompt、工具規格、文件與對話歷史。這課把它當成有限的預算來管理。學完後，你能決定哪些內容一開始就放，哪些等需要時再載入。</p>
+<blockquote><p>原文的原則：找出<b>最少的一組高訊號 token</b>，讓得到理想結果的機會最大。</p></blockquote>
+
+<h2>同一個問題，兩種準備方式</h2>
+<p>客人問：「耳機拆封後才發現左耳沒聲音，可以退款嗎？」切換看看模型各讀了什麼。</p>
+<div class="trace" id="trace"></div>
+<p>兩種做法在這個問題上總共送出的長度（近似 token）：</p>
+<div class="bars"><div><span>預載</span><span><i style="display:block;width:100%"></i></span><b>4,079</b></div><div><span>按需</span><span><i style="display:block;width:32%"></i></span><b>1,320</b></div></div>
+<p class="soft">資料來自 <code>node 01-tool-context-mcp/04-context-rot-and-altitude/main.ts</code>。這是課程用字數估算的值，回答由假模型提供，所以只能比較長短，不能證明哪一種答得比較好。</p>
+
+<h2>從寫 prompt，到管理 context</h2>
+<p><b>Prompt engineering</b> 關心指示怎麼寫。<b>Context engineering</b> 關心每一次請求該放哪些內容，指示只是其中一部分。</p>
+<p>差別在於次數。Prompt 寫好可以一直用；agent 每跑一輪就多出新的資料，所以<b>每次呼叫模型之前，都要重新決定一次</b>。</p>
+
+<h2>Context rot：越長，越容易漏看</h2>
+<p><b>Context rot</b> 是指 context 的 token 越多，模型從中正確取出資訊的能力就越差。原文說每個模型都有這個現象，只是程度不同。Chroma 在 2025 年測試了 18 個模型，即使是簡單的任務，<a href="https://www.trychroma.com/research/context-rot">表現也隨輸入變長而下降</a>。</p>
+<p>原因可以想成<b>注意力預算（attention budget）</b>：模型要處理每個 token 和其他所有 token 的關係，每多一個 token，就多用掉一點預算。而且訓練資料裡短的內容比長的多，模型比較不熟悉很長的 context。</p>
+<p>這是<b>漸漸變差，不是超過某個長度就壞掉</b>。所以系統不會報錯，你只會看到答案偶爾漏掉一條規定。這也是「還沒到上限」不能當成標準的原因。</p>
+
+<h2>System prompt 要寫在適當的高度</h2>
+<p><b>適當的高度（right altitude）</b>，是具體到能引導行為，又保留彈性讓模型自己判斷。兩邊各有一種常見的錯誤：</p>
+<figure><img src="../../assets/img/right-altitude.svg" width="1000" height="360" alt="三種寫法：太低是寫死的 if-else，沒列到的情況就失靈；適當的高度給判斷依據並保留彈性；太高則空泛，模型不知道怎樣算好">
+<figcaption>同一件事的三種寫法：客人說包裹還沒到。</figcaption></figure>
+<p>原文建議先用手邊最好的模型測試<b>最精簡的 prompt</b>，再依實際失敗的情況補上指示與範例。精簡不等於短：該給的資訊還是要給足。</p>
+<h3>範例要有代表性，不要列清單</h3>
+<p>原文仍然強烈建議給範例，但不建議把所有邊緣情況塞進去。挑幾個<b>各不相同、有代表性（canonical）</b>的範例就好。三個都在示範「符合條件，可以退款」，不如換成符合、拒絕、轉交專人各一個。</p>
+
+<h2>Just-in-time：先給目錄，需要時再讀</h2>
+<p><b>Just-in-time</b> 的做法，是 context 裡只放<b>輕量的識別符</b>，例如檔案路徑、查詢語句或網址，模型需要時再用工具載入內容。就像你不會背下整個 wiki，只記得去哪裡找。</p>
+<pre>&lt;document_index&gt;
+- policy/refund：退款條件（約 462 tokens）
+- policy/refund-opened：已拆封商品的退款（約 505 tokens）
+…
+&lt;/document_index&gt;
+
+kb_read({ doc_id: "policy/refund-opened" })   // 需要時才載入全文</pre>
+<p>識別符本身就是線索。路徑、名稱、大小和更新時間，都能幫模型判斷要不要打開，所以命名要像 M1-01 說的一樣清楚。</p>
+<p>代價也很明確：</p>
+<table><thead><tr><th></th><th>預先載入</th><th>Just-in-time</th></tr></thead><tbody>
+<tr><td>延遲</td><td>一次請求</td><td>多幾次來回</td></tr>
+<tr><td>context</td><td>放了很多用不到的</td><td>只有讀過的</td></tr>
+<tr><td>資料新舊</td><td>可能已經過期</td><td>讀取當下的版本</td></tr>
+<tr><td>主要風險</td><td>重點被淹沒</td><td>找錯地方，或沒想到要找</td></tr></tbody></table>
+<p>所以常見的是<b>混合</b>。原文以 Claude Code 為例：<code>CLAUDE.md</code> 一開始就放進去，其他檔案用 <code>glob</code> 和 <code>grep</code> 按需尋找。原文也提到，內容較少變動的領域，例如法律或金融，可能更適合混合策略。</p>
+
+<h2>一開始就放，還是需要時再讀？</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：寫一個有預算的 Context Assembler</h2>
+<ol><li>打開 <code>code/01-tool-context-mcp/04-context-rot-and-altitude/exercise.ts</code>，完成 <code>assembleContext</code>。規格寫在註解裡。</li>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 01-tool-context-mcp/04-context-rot-and-altitude/exercise.test.ts</pre></li></ol>
+<p>重點在超出預算時的順序：範例先捨棄，文件退回索引，規則放不下就報錯。悄悄少一條規則，比直接失敗更難查。</p>
+
+<h2>回想前幾課</h2>
+<p>1. M0-02 是先檢索再呼叫模型，這課讓模型自己呼叫 <code>kb_read</code>。由誰決定要讀什麼？<br>2. M1-01 說工具太多會怎樣？用這課的說法再解釋一次。</p>
+<details><summary>看答案</summary><ol><li>M0-02 由你的程式決定，模型只看得到檢索的結果。這課由模型決定，所以它可以讀完一份再決定下一份，但也可能找錯。</li><li>規格每次請求都會送出，占用注意力預算，用途重疊的工具還會讓模型難以選擇。原文說，連工程師都說不準該用哪個工具時，不能期待 agent 做得更好。</li></ol></details>
+
+<h2>接下來</h2>
+<p><b>貼一段你的 system prompt 給我（先拿掉機密）</b>，我們一起標出哪些句子太死、哪些太空，哪些可以改成按需載入。這課有哪裡不清楚，也可以直接問。</p>
+<p>主要來源：原文 <a href="https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#the-anatomy-of-effective-context">The anatomy of effective context</a> 與 <a href="https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#context-retrieval-and-agentic-search">Context retrieval and agentic search</a> 兩節。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "全部預先載入": { steps: [
+    ["code", "放入 10 條寫死的 if-else 規則（約 293 tokens）"],
+    ["code", "放入全部 8 份文件（約 3,743 tokens）"],
+    ["model", "讀完配對教學、充電器、離島配送……，從中找出退款規定"],
+    ["model", "回答客人"]],
+    sum: "1 次請求，約 4,079 tokens。真正用到的只有一份文件，而且之後每一輪對話，這些內容都會再送一次。" },
+  "精簡規則 + 按需載入": { steps: [
+    ["code", "放入共用規則與退款規則，共 3 條（約 114 tokens）"],
+    ["code", "放入 8 份文件的索引，只有識別符與標題（約 131 tokens）"],
+    ["model", "看標題，選擇讀取 policy/refund-opened"],
+    ["code", "載入那一份文件（約 505 tokens）"],
+    ["model", "回答客人"]],
+    sum: "2 次請求，約 380 與 940 tokens，合計 1,320。代價是多一次來回，而且標題要寫得夠清楚，模型才選得對。" }
+});
+quiz(document.getElementById("quiz"), ["一開始就放", "需要時再讀"], [
+  { q: "「超出權限就轉交專人，不要猜。」", a: 0, why: "每次都適用的規則要一直在。等模型想到要查，通常已經猜了。" },
+  { q: "500 頁的產品手冊。", a: 1, why: "一次只用得到幾頁。先放目錄，再讓模型查。" },
+  { q: "這個 repo 的架構說明，半頁長，每個任務都會用到。", a: 0, why: "短、穩定、每次都用。這就是 Claude Code 直接放入 CLAUDE.md 的理由。" },
+  { q: "客人的歷史訂單，可能有上百筆。", a: 1, why: "多數問題只和一兩筆有關，而且訂單狀態會變，讀取當下的才準。" },
+  { q: "目前庫存，每分鐘都在變。", a: 1, why: "預先載入的數字很快就過期。" },
+  { q: "三個有代表性的回覆範例。", a: 0, why: "範例用來示範預期的行為，模型不會知道自己需要去查。" }
+]);
+</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</body></html>

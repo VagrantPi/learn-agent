@@ -47,6 +47,20 @@
 <dt>用 eval 改進工具（eval-driven tool iteration）</dt><dd>用固定的任務評估工具，從 transcript 找出原因，修改後再重跑的開發迴圈。</dd>
 <dt>保留任務（held-out）</dt><dd>不用來調整工具，只在最後確認效果的評估任務。</dd>
 <dt>Overfit</dt><dd>只在調整時看過的任務上變好，換成其他任務就沒有改善。</dd>
+<dt>Context</dt><dd>模型一次請求讀到的全部內容，包含 system prompt、工具規格、文件與對話歷史。</dd>
+<dt>Context engineering</dt><dd>每次呼叫模型前，挑選並管理要放進 context 的內容。<br><small>避免說：進階的 prompt engineering</small></dd>
+<dt>Context rot</dt><dd>context 的 token 越多，模型正確取出其中資訊的能力越差。是逐漸下降，沒有明確的界線。</dd>
+<dt>注意力預算（attention budget）</dt><dd>模型處理 context 的有限能力，每個 token 都會用掉一點。</dd>
+<dt>適當的高度（right altitude）</dt><dd>指示具體到能引導行為，又保留彈性讓模型判斷。介於寫死的 if-else 與空泛的原則之間。</dd>
+<dt>代表性範例（canonical examples）</dt><dd>少量、彼此不同，能示範預期行為的範例。</dd>
+<dt>Just-in-time 載入</dt><dd>context 只放識別符，模型需要時再用工具讀取內容。</dd>
+<dt>輕量識別符</dt><dd>指向內容的短參照，例如檔案路徑、查詢語句或網址。</dd>
+<dt>清除工具結果（tool result clearing）</dt><dd>把歷史中較早的工具結果換成佔位文字，保留呼叫紀錄與模型的文字。</dd>
+<dt>壓縮（compaction）</dt><dd>把接近上限的歷史整理成摘要，再用摘要開始新的 context。</dd>
+<dt>Recall／precision（摘要）</dt><dd>recall 是該保留的留下多少，precision 是留下的有多少真的有用。</dd>
+<dt>外部筆記（structured note-taking、agentic memory）</dt><dd>agent 定期寫到 context 外面，之後再讀回來的進度與結論。</dd>
+<dt>Sub-agent</dt><dd>由主 agent 派出，在自己的 context 裡完成一項工作的 agent。</dd>
+<dt>Context 隔離</dt><dd>讓 sub-agent 的中間過程留在它自己的 context，只把摘要交回主 agent。</dd>
 </dl>
 <h2>快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>

@@ -24,6 +24,16 @@
 <dt><a href="../lessons/01-tool-context-mcp/02-tool-response-design.html">分頁與截斷</a></dt><dd>用在：回傳可能很長。<br>小心：要說明還有多少、怎麼繼續；依 token 截斷時用 offset，不用頁碼。</dd>
 <dt><a href="../lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html">用 eval 改進工具</a></dt><dd>用在：要改工具，或要證明改了有用。<br>小心：除了通過率，也要看呼叫次數、錯誤與 token；留一組任務不看。</dd>
 </dl>
+<h2>Context 管理</h2>
+<p>目標是用最少的高訊號 token 得到想要的結果。由上往下，先用簡單的。</p>
+<dl>
+<dt><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">適當高度的 system prompt</a></dt><dd>用在：規則越加越多，或模型不知道怎樣算好。<br>小心：先測最精簡的版本，再依實際的失敗補上。</dd>
+<dt><a href="../lessons/01-tool-context-mcp/04-context-rot-and-altitude.html">Just-in-time 載入</a></dt><dd>用在：資料很多、常變動，每次只用到一小部分。<br>小心：會多幾次來回；每次都適用的規則仍要一開始就放。</dd>
+<dt><a href="../lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html">清除舊的工具結果</a></dt><dd>用在：歷史裡大多是用過的工具輸出。<br>小心：重要的結論要先寫進模型的文字；一次清夠多，避免一直讓 prompt cache 失效。</dd>
+<dt><a href="../lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html">壓縮</a></dt><dd>用在：需要大量來回，歷史接近上限。<br>小心：先求不漏，再求精簡；摘要要讀還沒清理過的歷史。</dd>
+<dt><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">外部筆記</a></dt><dd>用在：有明確里程碑，或 context 可能中途清空。<br>小心：一有結論就寫，附上依據；同一件事用固定的 id 覆蓋。</dd>
+<dt><a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">Sub-agent 隔離</a></dt><dd>用在：搜尋過程很長，但只需要結論。<br>小心：總 token 會變多；它看不到主對話，問題要寫完整。</dd>
+</dl>
 <h2>上線前檢查</h2>
 <ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>
 </main><script src="../assets/curriculum.js"></script><script src="../assets/progress.js"></script><script src="../assets/nav.js"></script>

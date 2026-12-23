@@ -25,12 +25,27 @@
 - [Pricing（Claude Platform Docs）](https://platform.claude.com/docs/en/about-claude/pricing)
   現行價格與快取費率。用於：估算每件案子的成本，每次估算前都重新查。
 
+- [Effective context engineering for AI agents（Anthropic，2025-09-29）](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)
+  如何挑選與管理放進 context 的內容。單元 1B 的主線。用於：M1-04 到 M1-06。
+- [Context Rot（Chroma，2025-07-14）](https://www.trychroma.com/research/context-rot)
+  上文引用的研究，測試 18 個模型在輸入變長時的表現。用於：M1-04，查證 context rot。
+- [Context editing（Claude Platform Docs）](https://platform.claude.com/docs/en/build-with-claude/context-editing)
+  API 內建的工具結果清除，以及對 prompt cache 的影響。用於：M1-05。
+- [Compaction（Claude Platform Docs）](https://platform.claude.com/docs/en/build-with-claude/compaction)
+  API 內建的壓縮，以及幾種做法的比較。用於：M1-05，正式上線前先看這份。
+- [Memory tool（Claude Platform Docs）](https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool)
+  由模型操作、由你的程式儲存的檔案式記憶。用於：M1-06。
+- [How we built our multi-agent research system（Anthropic）](https://www.anthropic.com/research/multi-agent-research-system)
+  多 agent 系統的實作經驗與 token 成本。用於：M1-06，判斷值不值得用 sub-agent。
+- [Cookbook: Memory and context management（Anthropic）](https://platform.claude.com/cookbook/tool-use-memory-cookbook)
+  原文結尾推薦的範例實作。用於：單元 1B 之後，用真的 API 試一次。
+
 ## Roadmap
 
 還沒整合進課程的來源：
 
-- 單元 1B：[Effective context engineering for AI agents（Anthropic，2025-09-29）](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)
-  如何挑選與管理放進 context 的內容。
+- 單元 1C：[Code execution with MCP: Building more efficient agents（Anthropic，2025-11-04）](https://www.anthropic.com/research/code-execution-with-mcp)
+  讓 agent 寫程式呼叫 MCP 工具，中間結果留在執行環境裡。
 
 ## Wisdom (Communities)
 
@@ -41,5 +56,5 @@
 
 ## Gaps
 
-- 單元 1C（MCP）還沒選定主要來源
+- Module 2（長任務 Harness 與記憶層）還沒選定主要來源
 - 還沒找台灣本地的 AI Product Backend 社群與實際職缺要求

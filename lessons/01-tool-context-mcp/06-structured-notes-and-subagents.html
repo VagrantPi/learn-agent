@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M1-06：筆記與 sub-agent</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#context-engineering-for-long-horizon-tasks">原文</a></nav>
+<main>
+<h1>別讓搜尋過程占滿主視窗</h1>
+<p class="lead">上一課是等 context 變長再清理。這課從一開始就不讓它進來：進度寫到外部筆記，大量搜尋交給 sub-agent。學完後，你能設計一個中途清空 context，也接得下去的長任務。</p>
+<figure><img src="../../assets/img/context-isolation.svg" width="1000" height="430" alt="主 agent 把一個問題交給 sub-agent；sub-agent 在自己的 context 讀三份紀錄原文，只交回幾句話的摘要；主 agent 把結論寫入外部筆記，重新開始時再讀回">
+<figcaption>原始紀錄只存在右邊的虛線框裡。</figcaption></figure>
+
+<h2>找出服務逾時的原因</h2>
+<p>任務：checkout 服務在 12/20 開始逾時，要翻三份紀錄檔才找得到原因。</p>
+<div class="trace" id="trace"></div>
+<table><thead><tr><th>近似 token</th><th>最大的一次請求</th><th>全部請求合計</th></tr></thead><tbody>
+<tr><td>單一視窗</td><td>3,686</td><td>7,663</td></tr>
+<tr><td>主 agent</td><td>592</td><td>1,883</td></tr>
+<tr><td>sub-agent</td><td>3,698</td><td>7,709</td></tr></tbody></table>
+<p>主 agent 的 context 小了很多，但<b>總量沒有變少，反而更多</b>：1,883 + 7,709 大於 7,663。Sub-agent 換到的是主 agent 的專注，不是省錢。</p>
+<p class="soft">資料來自 <code>node 01-tool-context-mcp/06-structured-notes-and-subagents/main.ts</code>，由假模型照劇本執行，token 是估算值。</p>
+
+<h2>Sub-agent：隔離搜尋的雜訊</h2>
+<p><b>Sub-agent</b> 是主 agent 派出去的另一個 agent，有自己全新的 context。對主 agent 來說，它就是一個工具：輸入是問題，輸出是摘要。</p>
+<pre>run: async (input) =&gt; {
+  // runAgent 每次都從新的歷史開始，這就是隔離
+  const result = await runAgent(llm, { system, tools, approve }, input.question);
+  if (result.status !== "done") throw new Error("調查超過步數上限……");
+  return result.text;   // 只有摘要回到主 agent
+}</pre>
+<p>原文說，sub-agent 可能用掉<b>數萬個 token</b> 深入探索，但只回傳濃縮過的摘要，通常是 <b>1,000 到 2,000 tokens</b>。</p>
+<p>隔離是雙向的：主 agent 看不到搜尋過程，sub-agent 也<b>看不到主 agent 的對話</b>。所以問題要寫完整，包含背景、範圍和想知道的事。只寫「查一下那個錯誤」，它不會知道是哪個。</p>
+<h3>和 M0-06 有什麼不同？</h3>
+<table><thead><tr><th></th><th>M0-06 Orchestrator-workers</th><th>這課的 sub-agent</th></tr></thead><tbody>
+<tr><td>要解決的問題</td><td>事先不知道有哪些子任務</td><td>搜尋過程會塞滿主 context</td></tr>
+<tr><td>執行的一方</td><td>通常呼叫一次模型</td><td>自己跑迴圈、用工具</td></tr>
+<tr><td>交回的內容</td><td>成品，例如改好的文章</td><td>濃縮過的結論與依據</td></tr></tbody></table>
+<p>兩者可以一起用。看的角度不同：M0-06 問的是<b>怎麼分工</b>，這課問的是<b>誰需要看到什麼</b>。</p>
+
+<h2>外部筆記：清空之後還接得上</h2>
+<p><b>Structured note-taking</b>，也叫 <b>agentic memory</b>，是讓 agent 定期把進度寫到 context 外面，之後再讀回來。可以是一份 <code>NOTES.md</code>、一張待辦清單，或資料庫的一筆紀錄。</p>
+<pre>- [完成] 原因是連線池太小：worker 從 4 增加到 16，連線仍只有 20（deploy.log、db.log）
+- [待辦] 提出修正方案</pre>
+<p>原文的例子是玩寶可夢的 Claude：它記下訓練了幾步、升了幾級、探索過哪些地方。Context 重置後先讀自己的筆記，再接著玩好幾個小時。</p>
+<p>好的筆記，要讓<b>完全沒看過對話的人</b>接得下去：哪些做完了、結論是什麼、依據在哪裡、下一步做什麼。而且要<b>一有結論就寫</b>，等到 context 快滿才寫就太晚了。</p>
+<div class="note"><p><b>補充：筆記是系統的狀態，照狀態來設計</b></p>
+<ul><li><b>寫入要能重複。</b>用固定的 id 覆蓋，不要一直往後加，否則同一件事會有兩種說法（M0-08 的 idempotency）。</li>
+<li><b>失敗也要記。</b>只記成功的，下次不知道哪些試過、為什麼沒成功。</li>
+<li><b>不要存機密，也不要全信。</b>筆記會跨 session 保留。外部內容寫進筆記後，下次讀回來就像是自己的結論，所以要附上出處。</li></ul>
+<p>Claude API 有現成的 <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool">memory tool</a>：模型提出檔案操作，由你的程式執行，所以存在哪裡由你決定。</p></div>
+
+<h2>三種做法，怎麼選？</h2>
+<table><thead><tr><th>任務的樣子</th><th>原文建議</th></tr></thead><tbody>
+<tr><td>需要大量來回對話</td><td>壓縮（M1-05）</td></tr>
+<tr><td>反覆開發，有明確的里程碑</td><td>外部筆記</td></tr>
+<tr><td>複雜的研究分析，可以同時探索</td><td>Sub-agent</td></tr></tbody></table>
+<p>可以混用。先從最簡單的開始，因為多 agent 很花 token：Anthropic 的<a href="https://www.anthropic.com/research/multi-agent-research-system">另一篇文章</a>提到，他們的多 agent 系統用掉的 token 約是一般聊天的 15 倍，而且不適合需要共享同一份 context 的工作。</p>
+
+<h2>這個情況，先用哪一種？</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：做一個可以中斷的調查</h2>
+<ol><li>打開 <code>code/01-tool-context-mcp/06-structured-notes-and-subagents/exercise.ts</code>，完成 <code>openNotes</code>、<code>runSubagent</code> 和 <code>runProject</code>。</li>
+<li>在 <code>code/</code> 執行測試，做到 5 項全過：<pre>node --test 01-tool-context-mcp/06-structured-notes-and-subagents/exercise.test.ts</pre></li></ol>
+<p>第 4 項模擬 context 清空：記憶體裡的東西都沒了，只剩 <code>disk</code>。做完的調查如果重做，測試就會失敗。</p>
+
+<h2>回想前幾課</h2>
+<p>1. Sub-agent 的摘要太長，為什麼練習要求報錯，而不是直接截斷？<br>2. M1-05 的摘要和這課的筆記，都能讓 agent 接著做。差在哪裡？</p>
+<details><summary>看答案</summary><ol><li>被切掉的可能正是結論，而且主 agent 不會知道內容不完整。M1-02 的截斷可行，是因為它說明了還有多少、怎麼繼續讀；sub-agent 結束後就沒有下一頁了。</li><li>摘要在 context 快滿時一次產生，留在 context 裡。筆記在過程中陸續寫下，存在外面，所以 context 整個消失也還在，其他 agent 也讀得到。</li></ol></details>
+
+<h2>接下來</h2>
+<p><b>描述一個你想交給 agent、需要跑一小時以上的任務</b>，我們一起決定哪些寫進筆記、哪些派給 sub-agent。這課有哪裡不清楚，也可以直接問。</p>
+<p>主要來源：原文 <a href="https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#context-engineering-for-long-horizon-tasks">Context engineering for long-horizon tasks</a> 的 Structured note-taking 與 Sub-agent architectures 部分。</p>
+<p>單元 1B 到這裡結束。這課把中間結果留在 sub-agent 裡，規劃中的單元 1C（Code execution with MCP）會改成留在<b>程式的執行環境</b>裡。之後的 Module 2 則會處理長任務的 harness 與記憶層。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "單一視窗": { steps: [
+    ["model", "讀取 checkout.log"],
+    ["code", "81 行紀錄進入 context，只有 1 行有用"],
+    ["model", "再讀 db.log 與 deploy.log"],
+    ["code", "又多了 162 行，之前的內容每次都重送"],
+    ["model", "在 243 行紀錄裡拼出原因，提出修正"]],
+    sum: "最後一次請求約 3,686 tokens。任務還沒結束，之後的每一步都要帶著這些紀錄。" },
+  "Sub-agent + 筆記": { steps: [
+    ["model", "主 agent 呼叫 research，寫明問題與紀錄的位置"],
+    ["model", "sub-agent 在自己的 context 讀完三份紀錄，交回一句結論"],
+    ["code", "sub-agent 的 context 整個丟掉"],
+    ["model", "主 agent 把結論與待辦寫入筆記"],
+    ["code", "context 清空，用新的歷史重新開始，並讀回筆記"],
+    ["model", "看到原因已確認，直接提出修正，沒有重新調查"]],
+    sum: "主 agent 最大的一次請求約 592 tokens，重新開始後約 365。原始紀錄從來沒有進入主 agent 的 context。" }
+});
+quiz(document.getElementById("quiz"), ["外部筆記", "Sub-agent"], [
+  { q: "讀 40 篇競品文件，只需要一張比較表。", a: 1, why: "原文很長，但主 agent 只需要結論，而且可以同時進行。" },
+  { q: "遷移 60 個檔案，預計分好幾天完成。", a: 0, why: "有明確的里程碑。記下完成了哪些，隔天才接得上。" },
+  { q: "在整個 repo 找出哪些地方呼叫了舊的 API。", a: 1, why: "搜尋過程很吵，主 agent 只需要檔案清單。" },
+  { q: "使用者中途說的偏好，下週的 session 也要遵守。", a: 0, why: "要跨 session 保留，必須存在 context 外面。" },
+  { q: "同時確認三個互不相關的故障假設。", a: 1, why: "彼此獨立，各自用乾淨的 context 調查，不會互相干擾。" },
+  { q: "程式可能隨時重啟，不能重做已完成的步驟。", a: 0, why: "進度要存在外面。Sub-agent 的 context 也會跟著程式一起消失。" }
+]);
+</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</body></html>

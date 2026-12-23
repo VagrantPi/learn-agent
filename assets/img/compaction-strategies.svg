@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 510" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="510" fill="#fff"/>
+<text x="170" y="40" fill="#33342f" font-weight="700">無清理</text>
+<rect x="30" y="62" width="280" height="28" fill="#f4f4ef" stroke="#a3a294" stroke-width="2"/><text x="170" y="82" fill="#33342f" font-size="17">任務</text>
+<rect x="30" y="96" width="280" height="26" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="170" y="115" fill="#3f7a1d" font-size="17">模型：第 1 輪</text>
+<rect x="30" y="128" width="280" height="84" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="170" y="176" fill="#5a4fae" font-size="17">工具結果原文</text>
+<rect x="30" y="218" width="280" height="26" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="170" y="237" fill="#3f7a1d" font-size="17">模型：第 2 輪</text>
+<rect x="30" y="250" width="280" height="84" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="170" y="298" fill="#5a4fae" font-size="17">工具結果原文</text>
+<rect x="30" y="340" width="280" height="26" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="170" y="359" fill="#3f7a1d" font-size="17">模型：第 3 輪</text>
+<rect x="30" y="372" width="280" height="84" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="170" y="420" fill="#5a4fae" font-size="17">工具結果原文</text>
+<text x="170" y="488" fill="#5b5d54" font-size="19">越來越長</text>
+<text x="500" y="40" fill="#33342f" font-weight="700">清除舊的工具結果</text>
+<rect x="360" y="62" width="280" height="28" fill="#f4f4ef" stroke="#a3a294" stroke-width="2"/><text x="500" y="82" fill="#33342f" font-size="17">任務</text>
+<rect x="360" y="96" width="280" height="26" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="500" y="115" fill="#3f7a1d" font-size="17">模型：第 1 輪</text>
+<rect x="360" y="128" width="280" height="26" fill="#fff" stroke="#bab2f7" stroke-width="2" stroke-dasharray="6 5"/><text x="500" y="147" fill="#5b5d54" font-size="17">已清除</text>
+<rect x="360" y="160" width="280" height="26" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="500" y="179" fill="#3f7a1d" font-size="17">模型：第 2 輪</text>
+<rect x="360" y="192" width="280" height="26" fill="#fff" stroke="#bab2f7" stroke-width="2" stroke-dasharray="6 5"/><text x="500" y="211" fill="#5b5d54" font-size="17">已清除</text>
+<rect x="360" y="224" width="280" height="26" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="500" y="243" fill="#3f7a1d" font-size="17">模型：第 3 輪</text>
+<rect x="360" y="256" width="280" height="84" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="500" y="304" fill="#5a4fae" font-size="17">工具結果原文</text>
+<text x="500" y="372" fill="#5b5d54" font-size="19">推理都在，原文只留最近的</text>
+<text x="830" y="40" fill="#33342f" font-weight="700">壓縮</text>
+<rect x="690" y="62" width="280" height="28" fill="#f4f4ef" stroke="#a3a294" stroke-width="2"/><text x="830" y="82" fill="#33342f" font-size="17">任務</text>
+<rect x="690" y="96" width="280" height="70" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="830" y="137" fill="#b8431f" font-size="17">摘要：決定、待解、細節</text>
+<rect x="690" y="172" width="280" height="26" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="830" y="191" fill="#3f7a1d" font-size="17">模型：第 3 輪</text>
+<rect x="690" y="204" width="280" height="84" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="830" y="252" fill="#5a4fae" font-size="17">工具結果原文</text>
+<text x="830" y="320" fill="#5b5d54" font-size="19">舊的輪次換成一份摘要</text>
+</svg>

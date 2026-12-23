@@ -33,7 +33,7 @@ const CURRICULUM = {
       id: "m1",
       label: "Module 1",
       title: "Tool 設計、Context 與 MCP",
-      summary: "決定該給 agent 哪些工具、回傳什麼內容，並用 eval 證明改動有效。",
+      summary: "決定該給 agent 哪些工具與內容，讓長任務不失焦，並用 eval 證明改動有效。",
       status: "in-progress",
       units: [
         {
@@ -46,10 +46,20 @@ const CURRICULUM = {
             { code: "M1-03", title: "先量再改，改完再量", short: "用 eval 改進工具", summary: "用 eval 與 transcript 找出工具的問題，決定能不能上線", path: "lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html", codePath: "code/01-tool-context-mcp/03-eval-driven-tool-iteration" },
           ],
         },
-        { code: "1B", title: "Effective context engineering for AI agents（2025/09）", sourceUrl: "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents", lessons: [] },
-        { code: "1C", title: "MCP（來源文章待定）", lessons: [] },
+        {
+          code: "1B",
+          title: "Effective context engineering for AI agents（2025/09）",
+          sourceUrl: "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents",
+          lessons: [
+            { code: "M1-04", title: "放得下，不代表該放進去", short: "該放什麼進 context", summary: "context rot、適當高度的 prompt，以及按需載入", path: "lessons/01-tool-context-mcp/04-context-rot-and-altitude.html", codePath: "code/01-tool-context-mcp/04-context-rot-and-altitude" },
+            { code: "M1-05", title: "對話越來越長，該丟掉什麼？", short: "清理與壓縮歷史", summary: "清除舊的工具結果、壓縮，以及怎麼確認沒有遺漏", path: "lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html", codePath: "code/01-tool-context-mcp/05-compaction-and-tool-clearing" },
+            { code: "M1-06", title: "別讓搜尋過程占滿主視窗", short: "筆記與 sub-agent", summary: "外部筆記、context 隔離，以及中斷後怎麼接續", path: "lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html", codePath: "code/01-tool-context-mcp/06-structured-notes-and-subagents" },
+          ],
+        },
+        { code: "1C", title: "Code execution with MCP: Building more efficient agents（2025/11）", sourceUrl: "https://www.anthropic.com/research/code-execution-with-mcp", lessons: [] },
       ],
     },
+    { id: "m2", label: "Module 2", title: "長任務 Harness 與記憶層", summary: "", status: "planned", units: [] },
   ],
   reference: [
     { title: "Pattern 速查表", summary: "要選架構或設計工具時看這張", path: "reference/patterns.html" },

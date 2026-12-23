@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 360" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="360" fill="#fff"/>
+<path d="M40 60H960" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"/>
+<g fill="#5b5d54" font-size="19"><text x="110" y="42">寫得很死</text><text x="890" y="42">寫得很空</text></g>
+<g stroke-width="2"><rect x="30" y="90" width="290" height="230" fill="#fbefec" stroke="#eea48d"/><rect x="355" y="90" width="290" height="230" fill="#eef4ea" stroke="#a9d394"/><rect x="680" y="90" width="290" height="230" fill="#fbefec" stroke="#eea48d"/></g>
+<g font-weight="700"><text x="175" y="132" fill="#b8431f">太低：if-else</text><text x="500" y="132" fill="#3f7a1d">適當的高度</text><text x="825" y="132" fill="#b8431f">太高：空泛</text></g>
+<g fill="#33342f" font-size="20"><text x="175" y="182">「超過 3 天、未滿 7 天，</text><text x="175" y="212">就回覆正在查詢」</text><text x="500" y="182">「先給目前位置與日期，</text><text x="500" y="212">再說超過會怎麼處理」</text><text x="825" y="182">「請提供</text><text x="825" y="212">良好的服務」</text></g>
+<g fill="#5b5d54" font-size="18"><text x="175" y="282">沒列到的情況就失靈</text><text x="500" y="282">有判斷依據，也有彈性</text><text x="825" y="282">模型不知道怎樣算好</text></g>
+</svg>

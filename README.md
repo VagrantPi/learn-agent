@@ -1,6 +1,6 @@
 # 從零學會 AI Agent 工程
 
-把 Anthropic 的工程文章變成動手做的繁體中文互動課程，依模組分組，每個單元對應一篇原文。從判斷何時不需要 agent 開始，做出能上線的客服 agent，再逐一深入工具設計等主題。每課有觀念與練習，從 M0-02 起有可執行的 TypeScript。
+把 Anthropic 的工程文章變成動手做的繁體中文互動課程，依模組分組，每個單元對應一篇原文。從判斷何時不需要 agent 開始，做出能上線的客服 agent，再逐一深入工具設計與 context 管理。每課有觀念與練習，從 M0-02 起有可執行的 TypeScript。
 
 ## 怎麼上課
 
@@ -39,10 +39,20 @@
 | M1-02 [工具回傳設計](lessons/01-tool-context-mcp/02-tool-response-design.html) | `code/01-tool-context-mcp/02-tool-response-design/` | Returning meaningful context、Token efficiency |
 | M1-03 [用 eval 改進工具](lessons/01-tool-context-mcp/03-eval-driven-tool-iteration.html) | `code/01-tool-context-mcp/03-eval-driven-tool-iteration/` | Running an evaluation、Collaborating with agents |
 
+單元 1B 的來源是〈[Effective context engineering for AI agents](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)〉（Anthropic，2025-09-29）。
+
+| 課 | 程式 | 對應原文 |
+|---|---|---|
+| M1-04 [該放什麼進 context](lessons/01-tool-context-mcp/04-context-rot-and-altitude.html) | `code/01-tool-context-mcp/04-context-rot-and-altitude/` | Why context engineering is important、The anatomy of effective context、Context retrieval |
+| M1-05 [清理與壓縮歷史](lessons/01-tool-context-mcp/05-compaction-and-tool-clearing.html) | `code/01-tool-context-mcp/05-compaction-and-tool-clearing/` | Long-horizon tasks：Compaction |
+| M1-06 [筆記與 sub-agent](lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html) | `code/01-tool-context-mcp/06-structured-notes-and-subagents/` | Long-horizon tasks：Structured note-taking、Sub-agent architectures |
+
 ### Roadmap
 
-- 單元 1B（尚未開始）：[Effective context engineering for AI agents](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)（Anthropic，2025-09-29）
-- 單元 1C：MCP（尚未開始，來源待定）
+以下尚未開始：
+
+- 單元 1C：[Code execution with MCP: Building more efficient agents](https://www.anthropic.com/research/code-execution-with-mcp)（Anthropic，2025-11-04）
+- Module 2：長任務 Harness 與記憶層（來源待定）
 
 複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)
 
@@ -72,6 +82,8 @@ reference/                    術語表與速查表
 自動測試全部使用假模型，只證明程式邏輯正確，尚未對真的 Claude API 執行過。要評估真的模型，在 `code/` 執行 `node 00-foundations/10-support-agent/eval.ts`，會產生費用。
 
 M1-01、M1-03 用規則模型（`code/shared/rule-model.ts`）比較工具改版前後的差別。它會讀工具規格與回傳內容，結果固定，用來驗證評估流程。課文裡的通過率與 token 都是它的結果，token 是近似值，不代表 Claude 的實際表現。
+
+M1-04 到 M1-06 的 token 也是近似值，模型的回答與摘要由假模型照劇本提供。它們只能比較 context 的長短，不能證明回答品質變好。
 
 在 `code/` 執行全部測試：`npm run typecheck && npm test && npm run test:solutions`
 
