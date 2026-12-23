@@ -1,6 +1,6 @@
 # 從零學會 AI Agent 工程
 
-把 Anthropic 的工程文章變成動手做的繁體中文互動課程，依模組分組，每個單元對應一篇原文。從判斷何時不需要 agent 開始，做出能上線的客服 agent，再逐一深入工具設計與 context 管理。每課有觀念與練習，從 M0-02 起有可執行的 TypeScript。
+把 Anthropic 的工程文章變成動手做的繁體中文互動課程，依模組分組，每個單元對應一篇原文。從判斷何時不需要 agent 開始，做出能上線的客服 agent，再逐一深入工具設計、context 管理與長任務。每課有觀念與練習，從 M0-02 起有可執行的 TypeScript。
 
 ## 怎麼上課
 
@@ -54,11 +54,21 @@
 | M1-07 [用程式呼叫工具](lessons/01-tool-context-mcp/07-code-execution-with-mcp.html) | `code/01-tool-context-mcp/07-code-execution-with-mcp/` | Code execution with MCP improves context efficiency、Benefits of code execution with MCP |
 | M1-08 [保存狀態與 skill](lessons/01-tool-context-mcp/08-state-and-skills.html) | `code/01-tool-context-mcp/08-state-and-skills/` | State persistence and skills |
 
+### Module 2：長任務 Harness 與記憶層
+
+單元 2A 的來源是〈[Effective harnesses for long-running agents](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents)〉（Anthropic，2025-11-26）。
+
+| 課 | 程式 | 對應原文 |
+|---|---|---|
+| M2-01 [跨 session 交接](lessons/02-harnesses-and-memory/01-cross-session-handoff.html) | `code/02-harnesses-and-memory/01-cross-session-handoff/` | The long-running agent problem、Environment management、Getting up to speed |
+| M2-02 [功能清單與逐項推進](lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html) | `code/02-harnesses-and-memory/02-feature-list-and-incremental-progress/` | Feature list、Incremental progress、Testing |
+
 ### Roadmap
 
 以下尚未開始：
 
-- Module 2：長任務 Harness 與記憶層（來源待定）
+- 單元 2B（下一個）：[Harness design for long-running application development](https://www.anthropic.com/research/harness-design-long-running-apps)（Anthropic，2026-03-24）
+- 單元 2C：[The components of agent memory](https://www.anthropic.com/research/components-of-agent-memory)（Anthropic，2026-11-06）
 
 複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)
 
@@ -92,6 +102,8 @@ M1-01、M1-03 用規則模型（`code/shared/rule-model.ts`）比較工具改版
 M1-04 到 M1-08 的 token 也是近似值，模型的回答與摘要由假模型照劇本提供。它們只能比較 context 的長短，不能證明回答品質變好。
 
 M1-07、M1-08 用 `node:vm` 執行程式，只供離線示範，不是安全邊界。不要用它執行真的模型寫的程式。
+
+M2-01、M2-02 的檔案與 git 都在記憶體裡模擬（`code/shared/workspace.ts`），不會執行真的 `git`，也不會寫入磁碟。失敗情境由劇本重現，不是 Claude 的實際成功率。
 
 在 `code/` 執行全部測試：`npm run typecheck && npm test && npm run test:solutions`
 

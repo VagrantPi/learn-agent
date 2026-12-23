@@ -46,12 +46,20 @@
   檔案與網路隔離的實作經驗。用於：M1-07，評估自建 sandbox 的成本。
 - [Agent Skills（Claude Platform Docs）](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview)
   Skill 的格式、三層載入與安全提醒。用於：M1-08。
+- [Effective harnesses for long-running agents（Anthropic，2025-11-26）](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents)
+  讓 agent 跨越多個 context 持續工作的做法。單元 2A 的主線。用於：M2-01、M2-02。
+- [Quickstart: autonomous-coding（Anthropic）](https://github.com/anthropics/claude-quickstarts/tree/main/autonomous-coding)
+  上文附的範例，包含 initializer 與 coding agent 的完整 prompt。用於：單元 2A 之後，用真的模型試一次。
+- [Prompting best practices（Claude Platform Docs）](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)
+  包含跨多個 context 工作的現行官方建議。用於：M2-01，撰寫開工 prompt 前查證。
 
 ## Roadmap
 
 還沒整合進課程的來源：
 
-- Module 2：長任務 Harness 與記憶層
+- 單元 2B（下一個）：[Harness design for long-running application development（Anthropic，2026-03-24）](https://www.anthropic.com/research/harness-design-long-running-apps)
+  把規劃、實作與評估分給不同角色的長任務 harness。
+- 單元 2C：[The components of agent memory（Anthropic，2026-11-06）](https://www.anthropic.com/research/components-of-agent-memory)
 
 ## Wisdom (Communities)
 
@@ -62,5 +70,4 @@
 
 ## Gaps
 
-- Module 2（長任務 Harness 與記憶層）還沒選定主要來源
 - 還沒找台灣本地的 AI Product Backend 社群與實際職缺要求

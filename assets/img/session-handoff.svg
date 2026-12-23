@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 430" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="430" fill="#fff"/>
+<g fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"><rect x="30" y="60" width="210" height="120"/></g>
+<g fill="#eef4ea" stroke="#a9d394" stroke-width="2"><rect x="300" y="60" width="200" height="120"/><rect x="540" y="60" width="200" height="120"/><rect x="780" y="60" width="190" height="120"/></g>
+<rect x="30" y="290" width="940" height="100" fill="#f4f4ef" stroke="#a3a294" stroke-width="2"/>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M135 184V284"/><path d="M360 286V186"/><path d="M440 184V284"/><path d="M600 286V186"/><path d="M680 184V284"/><path d="M835 286V186"/><path d="M915 184V284"/></g>
+<g font-weight="700"><text x="135" y="106" fill="#5a4fae">Initializer</text><g fill="#3f7a1d"><text x="400" y="106">Coding</text><text x="640" y="106">Coding</text><text x="875" y="106">Coding</text></g><text x="500" y="330" fill="#33342f">工作區：session 之間唯一的連結</text></g>
+<g fill="#5b5d54" font-size="18"><text x="135" y="142">第 1 個 session</text><text x="400" y="142">第 2 個，做一項</text><text x="640" y="142">第 3 個，做一項</text><text x="875" y="142">第 4 個，做一項</text><text x="500" y="366">功能清單　·　進度檔　·　init.sh　·　git 紀錄</text></g>
+<g fill="#33342f" font-size="18"><text x="190" y="242">建立</text><text x="332" y="242">讀取</text><text x="478" y="242">交接</text><text x="572" y="242">讀取</text><text x="718" y="242">交接</text></g>
+</svg>

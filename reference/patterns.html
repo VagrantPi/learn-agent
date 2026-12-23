@@ -38,6 +38,15 @@
 <dt><a href="../lessons/01-tool-context-mcp/08-state-and-skills.html">保存中間結果</a></dt><dd>用在：批次工作很長，中斷後不想全部重來。<br>小心：每完成一筆就存；重做同一筆也要安全。</dd>
 <dt><a href="../lessons/01-tool-context-mcp/08-state-and-skills.html">Skill</a></dt><dd>用在：同樣的工作會反覆出現。<br>小心：驗證過才存，會變的值改成參數，只用可信的來源。</dd>
 </dl>
+<h2>長任務 harness</h2>
+<p>一個 context 做不完時才需要。做得完，用上面的方法就夠了。</p>
+<dl>
+<dt><a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">Initializer 與 coding agent</a></dt><dd>用在：專案要跨很多個 session 才做得完。<br>小心：兩者只差第一則 prompt，不必維護兩套系統。</dd>
+<dt><a href="../lessons/02-harnesses-and-memory/01-cross-session-handoff.html">跨 session 交接</a></dt><dd>用在：每個 session 都從空白 context 開始。<br>小心：紀錄可能和現況不符，開工先測試，壞了先修再做新功能。</dd>
+<dt><a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">功能清單</a></dt><dd>用在：項目很多，agent 可能漏做或太早宣布完成。<br>小心：只能改 passes，由程式擋下對規格的修改。</dd>
+<dt><a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">逐項推進與 checkpoint</a></dt><dd>用在：後面的修改可能弄壞前面的成果。<br>小心：驗證要包含已完成的項目；設定重試上限，超過就找真人。</dd>
+<dt><a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">端到端驗證</a></dt><dd>用在：單元測試通過，不代表使用者用得起來。<br>小心：測試工具有看不到的地方，例如瀏覽器原生的 alert。</dd>
+</dl>
 <h2>上線前檢查</h2>
 <ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>
 </main><script src="../assets/curriculum.js"></script><script src="../assets/progress.js"></script><script src="../assets/nav.js"></script>

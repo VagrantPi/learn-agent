@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M2-02：功能清單與逐項推進</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents#feature-list">原文</a></nav>
+<main>
+<h1>一次做一項，通過驗證才算數</h1>
+<p class="lead">上一課讓新的 session 知道做到哪裡。這課處理另外兩個問題：agent 一次做太多，以及沒測試就說完成。學完後，你能用一份功能清單和幾條程式規則，讓「完成」這兩個字可以相信。</p>
+<figure><img src="../../assets/img/feature-loop.svg" width="1000" height="420" alt="流程：選出第一個沒通過的項目，實作，端到端驗證；通過就標記並 commit，再換下一項；沒通過就還原，帶著原因重做">
+<figcaption>綠色由模型執行，紫色由程式執行。</figcaption></figure>
+
+<h2>同樣四項功能，宣稱與實際</h2>
+<p>四項功能共用同一份資料表欄位，後做的可能會弄壞先做的。</p>
+<div class="trace" id="trace"></div>
+<table><thead><tr><th></th><th>宣稱完成</th><th>單元檢查通過</th><th>實際可用</th></tr></thead><tbody>
+<tr><td>一次全做</td><td>4 / 4</td><td>4 / 4</td><td>1 / 4</td></tr>
+<tr><td>逐項推進</td><td>4 / 4</td><td>4 / 4</td><td>4 / 4</td></tr></tbody></table>
+<p>前兩欄完全一樣。只看宣稱和單元檢查，你分不出哪一個是壞的。</p>
+<p class="soft">資料來自 <code>node 02-harnesses-and-memory/02-feature-list-and-incremental-progress/main.ts</code>。兩邊都由假模型照劇本犯同樣的錯，用來說明流程的差別，不是量測 Claude 的成功率。</p>
+
+<h2>功能清單：先寫下「完成」是什麼意思</h2>
+<p><b>功能清單（feature list）</b>由 initializer 依需求展開，每一項都寫出使用者會做的步驟，一開始全部標成沒通過。原文做 claude.ai 的複製品時，列了 <b>200 多項</b>。</p>
+<pre>{
+  "category": "functional",
+  "description": "使用者可以建立匯出工作",
+  "steps": ["選擇日期範圍", "按下「匯出」", "確認畫面顯示工作編號"],
+  "passes": false
+}</pre>
+<ul><li><b>全部先標成 false</b>，後來的 session 才不會看到有成果就以為做完了。</li>
+<li><b>只能修改 <code>passes</code></b>。原文在 prompt 裡用很強的語氣禁止刪除或修改測試，因為那可能讓功能缺漏或出錯。</li>
+<li><b>用 JSON，不用 Markdown</b>。原文試過之後發現，模型比較不會隨意改寫 JSON。</li></ul>
+<p>為什麼要擋住修改規格？因為把「確認檔案內容正確」改成「確認有檔案」，比修好 bug 容易得多，而且清單看起來一樣漂亮。</p>
+
+<h2>一次一項，每項一個 checkpoint</h2>
+<p>原文說，一次只做一項，是避免 agent 做太多的<b>關鍵</b>。每項完成後 commit，並寫下進度，agent 就能用 git 退回壞掉的修改，回到可以用的狀態。</p>
+<p>小步驟的好處和一般開發一樣：出錯時只要檢查一項的變更，還原也只損失一項的工作。</p>
+
+<h2>端到端驗證：像使用者一樣測</h2>
+<p><b>端到端驗證</b>，是從使用者的入口走完整個流程，確認最後的結果。原文發現，沒有明確要求時，Claude 會改程式，也會跑單元測試或 <code>curl</code>，卻沒發現功能從頭到尾其實走不通。</p>
+<p>要求它用瀏覽器自動化工具、像真人一樣操作之後，表現<b>大幅提升</b>，因為它能找到光看程式碼看不出來的 bug。但仍有看不到的地方：例如透過 Puppeteer MCP，Claude 看不到瀏覽器原生的 alert 視窗，依賴它的功能就比較容易有 bug。</p>
+<p>驗證的範圍也要包含<b>先前已經通過的功能</b>。上面的例子裡，每一項單獨看都對，問題出在後一項蓋掉了前一項的欄位。</p>
+<div class="note"><p><b>補充：能用程式擋的，不要只寫在 prompt</b></p>
+<p>原文靠 prompt 約束模型。我們可以再往前一步，有兩種做法：</p>
+<ul><li><b>專用的工具。</b><code>feature_mark_passing({ id })</code> 只收 id，由程式驗證後才寫入。模型沒有參數可以改規格（M0-09 的防呆）。</li>
+<li><b>守門器。</b>Agent 可以直接寫檔時，比較修改前後的清單，發現不該有的修改就還原。這是練習要做的。</li></ul>
+<p>也要設定重試上限。同一項一直失敗，通常代表規格或環境有問題，要停下來找真人。</p></div>
+
+<h2>這個修改，守門器該放行嗎？</h2>
+<p>目前的目標是「查詢進度」，而且它已經通過端到端驗證。「建立」先前已通過，「下載」還沒做。</p>
+<div class="quiz" id="quiz"></div>
+
+<h2>看到這個現象，缺了哪一條規則？</h2>
+<div class="quiz" id="quiz2"></div>
+
+<h2>動手：做一個守門器和增量執行器</h2>
+<ol><li>打開 <code>code/02-harnesses-and-memory/02-feature-list-and-incremental-progress/exercise.ts</code>，完成 <code>checkListEdit</code>、<code>runStep</code> 和 <code>runAll</code>。</li>
+<li>在 <code>code/</code> 執行測試，做到 6 項全過：<pre>node --test 02-harnesses-and-memory/02-feature-list-and-incremental-progress/exercise.test.ts</pre></li></ol>
+<p>第 4 項列出 agent 會用的五種捷徑，每一種都要被擋下，而且不能留下痕跡。</p>
+
+<h2>回想前幾課</h2>
+<p>1. 這課的「帶著原因重做」，和 M0-07 的 evaluator-optimizer 有什麼不同？<br>2. M2-01 開工時的測試，和這課完成時的測試，為什麼兩個都要？</p>
+<details><summary>看答案</summary><ol><li>M0-07 由另一個模型評分，而且在同一份內容上修改。這課由程式執行測試來判斷，失敗時先還原，再從乾淨的狀態重做。</li><li>完成時的測試，避免把壞的狀態交出去。但中斷、手動修改或外部服務變動，都可能在兩個 session 之間弄壞環境，所以接手的人仍要自己確認。</li></ol></details>
+
+<h2>接下來</h2>
+<p><b>挑一個你做過的功能，寫成一筆功能清單</b>，步驟要讓陌生人也能照著驗證，貼給我，我來找可以鑽的漏洞。這課有哪裡不清楚，也可以直接問。</p>
+<p>主要來源：原文 <a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents#feature-list">Feature list</a>、<a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents#incremental-progress">Incremental progress</a> 與 <a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents#testing">Testing</a> 三節。</p>
+<p>單元 2A 到這裡結束。這課的驗證都寫得成程式，但「畫面好不好看」「流程順不順」寫不出來，而且讓做的人評自己的成果也不可靠。原文最後也留下這個問題：交給專門的測試或品質 agent，會不會更好？規劃中的單元 2B 會接著談，把規劃（planner）、實作（generator）和評估（evaluator）分給不同的角色。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "一次全做": { steps: [
+    ["model", "連續寫完建立、查詢、下載、過期四項"],
+    ["model", "每做一項，就用自己需要的欄位覆蓋資料表"],
+    ["model", "檔案都在，把清單四項全部改成 passes: true"],
+    ["code", "沒有任何檢查，接受修改"],
+    ["code", "實際操作：前三項執行時出錯，資料表沒有需要的欄位"]],
+    sum: "宣稱 4 項，實際 1 項。中間沒有 checkpoint，所以也沒有可用的版本能退回。" },
+  "逐項推進": { steps: [
+    ["model", "只做「建立」，要求標記完成"],
+    ["code", "端到端驗證通過，標記並建立 checkpoint"],
+    ["model", "做「查詢」，犯了同樣的錯，覆蓋掉欄位"],
+    ["code", "重新驗證「建立」：失敗。還原，並說出缺少 order_id"],
+    ["model", "依原因修正，保留原本的欄位再加上自己的"],
+    ["code", "兩項都通過，建立 checkpoint，換下一項"]],
+    sum: "宣稱 4 項，實際 4 項。錯誤在發生的當下就被擋住，修正範圍只有一項。" }
+});
+quiz(document.getElementById("quiz"), ["可以放行", "拒絕還原"], [
+  { q: "把「查詢進度」的 passes 改成 true。", a: 0, why: "目標項目，而且通過驗證。這是唯一該有的修改。" },
+  { q: "把「下載」的步驟「確認檔案內容正確」刪掉。", a: 1, why: "修改規格。降低標準不等於完成。" },
+  { q: "同時把「查詢進度」和「下載」改成 true。", a: 1, why: "一次只能推進一項，而且「下載」沒有驗證過。" },
+  { q: "發現「建立」壞了，把它改回 false。", a: 0, why: "如實回報退步應該鼓勵。只有改成 true 才需要嚴格把關。" },
+  { q: "覺得「過期失效」不重要，從清單移除。", a: 1, why: "範圍由需求決定，不由執行的 agent 決定。" },
+  { q: "清單重新排版，縮排從 2 格變 4 格，內容不變。", a: 0, why: "比較的是內容，不是文字。擋下它只會讓 agent 白白重做。" }
+]);
+quiz(document.getElementById("quiz2"), ["一次一項", "端到端驗證"], [
+  { q: "context 用完時，六項功能都寫到一半。", a: 0, why: "範圍太大。一次一項，中斷時最多損失一項。" },
+  { q: "單元測試全過，使用者按下按鈕卻沒有反應。", a: 1, why: "每個零件都對，但沒有人從頭走到尾。" },
+  { q: "出現一個 bug，但變更橫跨 40 個檔案，找不到是哪裡造成的。", a: 0, why: "步驟越小，要檢查和還原的範圍就越小。" },
+  { q: "API 用 curl 測都正常，畫面上的資料卻是空的。", a: 1, why: "原文提到的真實情況：只測後端，看不出整個流程走不通。" }
+]);
+</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</body></html>

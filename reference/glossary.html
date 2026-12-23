@@ -68,6 +68,17 @@
 <dt>個資代號（PII tokenization）</dt><dd>送進模型前，把個資換成 <code>[EMAIL_1]</code> 這類代號，呼叫工具時再由程式換回真正的值。</dd>
 <dt>保存狀態（state persistence）</dt><dd>把中間結果與進度寫成檔案，讓之後的程式接續，不必重做。</dd>
 <dt>Skill</dt><dd>附有說明、程式與相關檔案的資料夾，讓模型在特定工作上做得更好。核心是 <code>SKILL.md</code>。</dd>
+<dt>Harness</dt><dd>包在模型外面的程式與規則，包含迴圈、工具、context 管理與流程。</dd>
+<dt>長任務 harness（long-running harness）</dt><dd>讓 agent 跨越多個 context，持續推進同一個專案的 harness。</dd>
+<dt>Session</dt><dd>從空白 context 開始，到結束或中斷為止的一段執行。</dd>
+<dt>Initializer agent</dt><dd>第一個 session，負責建立功能清單、進度檔、啟動腳本與第一個 commit。和 coding agent 只有第一則 prompt 不同。</dd>
+<dt>Coding agent</dt><dd>之後的每個 session，一次推進一項，並留下交接。</dd>
+<dt>跨 session 交接（cross-session handoff）</dt><dd>把專案狀態寫進工作區，讓下一個空白的 session 讀取、驗證後接著做。<br><small>避免說：讓模型記得上次的對話</small></dd>
+<dt>乾淨的狀態（clean state）</dt><dd>可以合併到 main branch 的程度：沒有重大 bug、有條理、有文件。</dd>
+<dt>功能清單（structured feature list）</dt><dd>用 JSON 列出每項功能、驗證步驟與是否通過。執行的 agent 只能修改 <code>passes</code>。</dd>
+<dt>逐項推進（incremental progress）</dt><dd>一次只做一項，通過驗證並存成 checkpoint，再做下一項。</dd>
+<dt>Checkpoint（incremental checkpoint）</dt><dd>可以退回或接續的已知良好狀態，例如一個通過測試的 git commit。</dd>
+<dt>端到端驗證</dt><dd>從使用者的入口走完整個流程，確認最後的結果。</dd>
 </dl>
 <h2>快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>

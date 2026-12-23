@@ -67,7 +67,26 @@ const CURRICULUM = {
         },
       ],
     },
-    { id: "m2", label: "Module 2", title: "長任務 Harness 與記憶層", summary: "", status: "planned", units: [] },
+    {
+      id: "m2",
+      label: "Module 2",
+      title: "長任務 Harness 與記憶層",
+      summary: "讓 agent 跨越多個 context 接力工作，每一步都能驗證、能退回，也接得下去。",
+      status: "in-progress",
+      units: [
+        {
+          code: "2A",
+          title: "Effective harnesses for long-running agents（2025/11）",
+          sourceUrl: "https://www.anthropic.com/research/effective-harnesses-for-long-running-agents",
+          lessons: [
+            { code: "M2-01", title: "下一個接手的，什麼都不記得", short: "跨 session 交接", summary: "initializer 與 coding agent、交接檔案，以及開工到收工的固定流程", path: "lessons/02-harnesses-and-memory/01-cross-session-handoff.html", codePath: "code/02-harnesses-and-memory/01-cross-session-handoff" },
+            { code: "M2-02", title: "一次做一項，通過驗證才算數", short: "功能清單與逐項推進", summary: "功能清單、checkpoint 與還原、端到端驗證，以及守門器", path: "lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html", codePath: "code/02-harnesses-and-memory/02-feature-list-and-incremental-progress" },
+          ],
+        },
+        { code: "2B", title: "Harness design for long-running application development（2026/03）", sourceUrl: "https://www.anthropic.com/research/harness-design-long-running-apps", lessons: [] },
+        { code: "2C", title: "The components of agent memory（2026/11）", sourceUrl: "https://www.anthropic.com/research/components-of-agent-memory", lessons: [] },
+      ],
+    },
   ],
   reference: [
     { title: "Pattern 速查表", summary: "要選架構或設計工具時看這張", path: "reference/patterns.html" },

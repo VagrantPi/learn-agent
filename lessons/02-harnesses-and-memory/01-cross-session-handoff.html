@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M2-01：跨 session 交接</title><link rel="stylesheet" href="../../assets/style.css"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents#the-long-running-agent-problem">原文</a></nav>
+<main>
+<h1>下一個接手的，什麼都不記得</h1>
+<p class="lead">一個 context 做不完的工作，要分成很多個 session。每個 session 都從空白開始，就像輪班的工程師，對上一班發生的事毫無記憶。這課建立一套交接方式，讓新的 session 不用猜，就知道做到哪裡、環境是否正常、接下來做什麼。</p>
+<figure><img src="../../assets/img/session-handoff.svg" width="1000" height="430" alt="第一個 session 是 initializer，在工作區建立功能清單、進度檔、init.sh 與 git 紀錄；之後每個 coding session 先讀取，完成一項，再寫回交接">
+<figcaption>Session 之間不共用對話，只共用下方的工作區。</figcaption></figure>
+<p><b>Harness</b> 是包在模型外面的程式與規則：迴圈、工具、context 管理與流程。這個模組談的是<b>長任務的 harness</b>。</p>
+
+<h2>三個 session 接力，有沒有交接差在哪</h2>
+<p>任務：做一個訂單匯出服務，有建立、查詢、下載三項功能。</p>
+<div class="trace" id="trace"></div>
+<p class="soft">過程來自 <code>node 02-harnesses-and-memory/01-cross-session-handoff/main.ts</code>，由假模型照劇本重現原文描述的失敗，不代表 Claude 每次都會這樣。工作區與 git 都在記憶體裡模擬。</p>
+
+<h2>為什麼壓縮還不夠？</h2>
+<p>M1-05 的壓縮（compaction）可以讓 agent 一直跑下去。但原文說，只給一句「做一個 claude.ai 的複製品」，即使有壓縮，結果仍達不到可以上線的品質。失敗有兩種：</p>
+<ul><li><b>一次想做完。</b>做到一半 context 就用完，留下沒有紀錄的半成品。下一個 session 只能猜發生了什麼，花很多時間讓程式恢復正常。</li>
+<li><b>太早宣布完成。</b>後來的 session 看到已經有不少成果，就認為工作結束了。</li></ul>
+<p>壓縮保留的是<b>對話的摘要</b>，不一定能把工作狀態說清楚，也不會讓壞掉的環境恢復正常。</p>
+
+<h2>兩階段：先初始化，再一項一項做</h2>
+<table><thead><tr><th></th><th>Initializer agent</th><th>Coding agent</th></tr></thead><tbody>
+<tr><td>什麼時候</td><td>只有第一個 session</td><td>之後的每一個 session</td></tr>
+<tr><td>工作</td><td>建立環境與交接檔案</td><td>推進一小步，再留下交接</td></tr></tbody></table>
+<p>名稱雖然像兩個 agent，但原文註明，它們的 system prompt、工具和 harness 都相同，<b>只有第一則 prompt 不同</b>。</p>
+<p>Initializer 留下四樣東西，每一樣都回答新 session 的一個問題：</p>
+<table><thead><tr><th>產物</th><th>回答的問題</th></tr></thead><tbody>
+<tr><td><code>feature_list.json</code></td><td>全部要做什麼？還剩哪些？（M2-02 細談）</td></tr>
+<tr><td><code>claude-progress.txt</code></td><td>之前的 session 做了什麼？</td></tr>
+<tr><td><code>init.sh</code></td><td>怎麼把服務跑起來？</td></tr>
+<tr><td>git 紀錄</td><td>實際改了什麼？壞掉時退回哪裡？</td></tr></tbody></table>
+
+<h2>每個 session 的固定流程</h2>
+<pre>開工  1. 讀進度檔與 git log
+      2. 讀功能清單，選出最優先、還沒通過的一項
+      3. 執行 init.sh，跑一次基本的端到端測試
+         └ 壞掉了？先修好，不要開始新功能
+執行  4. 只做這一項，並完整測試
+收工  5. commit，寫清楚的訊息
+      6. 更新進度檔：做了什麼、下一步是什麼</pre>
+<p>第 3 步最容易被省略。原文說，如果在壞掉的環境上直接做新功能，<b>很可能讓問題更嚴重</b>。它也省 token，因為 agent 不必每次重新摸索怎麼測試。</p>
+<p>收工的標準是<b>乾淨的狀態</b>：原文的定義是可以合併到 main branch 的程度，沒有重大 bug、程式有條理、有文件，下一個人不必先收拾殘局。</p>
+<div class="note"><p><b>補充：用後端的角度看</b></p>
+<ul><li><b>Session 是隨時可能中斷的 worker。</b>所以開工流程就是 crash recovery：不管上次怎麼結束，都先回到已知的狀態。</li>
+<li><b>紀錄可能和現況不符。</b>進度檔寫「完成」，不代表現在還能用。先測試，再相信。</li>
+<li><b>寫在 prompt 裡的流程，可能被忘記。</b>原文主要靠 prompt 引導。這課的練習改由程式執行開工與收工，agent 跳不過去。</li></ul></div>
+
+<h2>和前面兩課有什麼不同？</h2>
+<table><thead><tr><th></th><th>留下什麼</th><th>回答的問題</th></tr></thead><tbody>
+<tr><td>M1-06 外部筆記</td><td>一個任務的結論與待辦</td><td>我查到了什麼？</td></tr>
+<tr><td>M1-08 狀態與 skill</td><td>資料，以及可以重用的程式</td><td>這件事怎麼做？</td></tr>
+<tr><td>這課 交接</td><td>整個專案的狀態，加上驗證過的環境</td><td>現在可以安全地接著做什麼？</td></tr></tbody></table>
+
+<h2>新的 session 看到這個，該怎麼做？</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：把交接流程寫成程式</h2>
+<ol><li>打開 <code>code/02-harnesses-and-memory/01-cross-session-handoff/exercise.ts</code>，完成 <code>openSession</code>、<code>closeSession</code> 和 <code>runRelay</code>。</li>
+<li>在 <code>code/</code> 執行測試，做到 6 項全過：<pre>node --test 02-harnesses-and-memory/01-cross-session-handoff/exercise.test.ts</pre></li></ol>
+<p>第 5 項把所有狀況放在一起：有的 session 中途斷掉，有的什麼都沒做就說完成，最後三項功能仍要全部完成。</p>
+
+<h2>回想前幾課</h2>
+<p>1. M0-03 的 gate，在這課的哪裡出現？<br>2. 練習會直接還原沒有提交的變更。這樣做的代價是什麼？</p>
+<details><summary>看答案</summary><ol><li>兩個地方。開工時的測試，沒通過就先修；收工時的測試，沒通過就不能提交。</li><li>上一個 session 可能已經做了 90%，還原後要重做。換來的是狀態一定正確，不必猜那 90% 能不能用。所以每一步要夠小，還原的損失才小，這就是下一課的主題。</li></ol></details>
+
+<h2>接下來</h2>
+<p><b>想像你明天請假，由完全沒看過專案的人接手</b>，寫下他開工前要知道的 5 件事，貼給我，我們對照哪些該由程式檢查。這課有哪裡不清楚，也可以直接問。</p>
+<p>主要來源：原文 <a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents#the-long-running-agent-problem">The long-running agent problem</a> 與 <a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents#getting-up-to-speed">Getting up to speed</a> 兩節。想看完整的 prompt，可以讀原文附的 <a href="https://github.com/anthropics/claude-quickstarts/tree/main/autonomous-coding">autonomous-coding 範例</a>。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "沒有交接": { steps: [
+    ["model", "session 1：想一次做完，查詢功能寫到一半，context 用完"],
+    ["model", "session 2：看到一堆檔案，不知道「建立」已經完成，整個重寫，又中斷"],
+    ["model", "session 3：看到檔案都在，宣布「服務完成了」"],
+    ["code", "實際啟動：create.ts 與 status.ts 都有語法錯誤"]],
+    sum: "三個 session 之後，可用的功能是 0 項。原本做好的「建立」也被蓋掉，而且沒有 checkpoint 可以退回。" },
+  "有交接": { steps: [
+    ["code", "session 1：建立功能清單、進度檔、init.sh 與第一個 commit"],
+    ["model", "session 2：讀進度檔、git log 與清單，選出「建立」"],
+    ["code", "執行 init.sh，確認環境正常"],
+    ["model", "完成「建立」並測試，寫下「下一步：status」，commit"],
+    ["model", "session 3：讀到下一步，確認環境正常，完成「查詢」並 commit"]],
+    sum: "三個 session 之後，2 項功能可用，沒有未提交的變更。還剩一項，而且清單上看得出來是哪一項。" }
+});
+quiz(document.getElementById("quiz"), ["先恢復環境", "開始新功能"], [
+  { q: "init.sh 執行後，首頁打不開。", a: 0, why: "在壞掉的環境上加功能，之後分不清是誰造成的問題。" },
+  { q: "基本測試通過，沒有未提交的變更，清單還有 40 項。", a: 1, why: "狀態乾淨，選出最優先的一項開始做。" },
+  { q: "有 3 個檔案沒有提交，進度檔也沒提到。", a: 0, why: "上一個 session 中途斷了。先確認或還原，不要在半成品上繼續。" },
+  { q: "清單說「登入」已通過，但實際測試登入失敗。", a: 0, why: "以實際結果為準。改回未通過，修好再往下做。" },
+  { q: "進度檔寫「下一步：下載功能」，測試全部正常。", a: 1, why: "交接清楚，而且已經驗證過，可以直接接著做。" },
+  { q: "已完成的功能都正常，只是上次的 commit 訊息寫得很短。", a: 1, why: "訊息不理想，但不影響狀態。這次寫清楚就好。" }
+]);
+</script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script>
+</body></html>
