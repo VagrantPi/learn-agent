@@ -84,7 +84,15 @@ const CURRICULUM = {
             { code: "M2-02", title: "一次做一項，通過驗證才算數", short: "功能清單與逐項推進", summary: "功能清單、checkpoint 與還原、端到端驗證，以及守門器", path: "lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html", codePath: "code/02-harnesses-and-memory/02-feature-list-and-incremental-progress" },
           ],
         },
-        { code: "2B", title: "Harness design for long-running application development（2026/03）", sourceUrl: "https://www.anthropic.com/research/harness-design-long-running-apps", lessons: [] },
+        {
+          code: "2B",
+          title: "Harness design for long-running application development（2026/03）",
+          sourceUrl: "https://www.anthropic.com/research/harness-design-long-running-apps",
+          lessons: [
+            { code: "M2-03", title: "寫的人，不替自己打分數", short: "規劃、實作與驗收分開", summary: "planner、generator、evaluator 的分工、權限與檔案交接，以及值不值得", path: "lessons/02-harnesses-and-memory/03-planner-generator-evaluator.html", codePath: "code/02-harnesses-and-memory/03-planner-generator-evaluator" },
+            { code: "M2-04", title: "動手前，先說好怎樣算完成", short: "Sprint contract 與校準", summary: "可驗證的契約、硬性門檻、誤放行與誤攔截，以及拿掉多餘的零件", path: "lessons/02-harnesses-and-memory/04-sprint-contract-and-calibration.html", codePath: "code/02-harnesses-and-memory/04-sprint-contract-and-calibration" },
+          ],
+        },
         { code: "2C", title: "The components of agent memory（2026/11）", sourceUrl: "https://www.anthropic.com/research/components-of-agent-memory", lessons: [] },
       ],
     },

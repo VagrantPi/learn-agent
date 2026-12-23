@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M2-04：Sprint contract 與 evaluator 校準</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/harness-design-long-running-apps#iterating-on-the-harness">原文（選讀）</a></nav>
+<main>
+<h1>動手前，先說好怎樣算完成</h1>
+<p class="lead">上一課把做的人和驗收的人分開了。但兩邊對「完成」的想像不同，就會一直退回；驗收的人太寬或太嚴，結果也不能相信。這課處理標準本身：開工前先談好，再檢查用標準的人準不準。學完後，你能寫出無法含糊過關的驗收契約、算出 evaluator 錯在哪個方向，並判斷 harness 裡哪些零件可以拿掉。</p>
+<p>先備知識：<a href="03-planner-generator-evaluator.html">M2-03</a> 的三個角色、<a href="../00-foundations/07-evaluator-optimizer.html">M0-07</a> 的評估標準，以及 <a href="../01-tool-context-mcp/03-eval-driven-tool-iteration.html">M1-03</a> 的保留任務。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Sprint contract（衝刺契約）</dt><dd>動手前，generator 和 evaluator 談好的檔案：這次交付什麼、做什麼操作、應該看到什麼。像前後端開工前先定好的 API 契約。</dd>
+<dt>Definition of Done（完成的定義）</dt><dd>符合哪些條件才算做完。像團隊約定「有測試、有文件、已部署到 staging」才能關工單。</dd>
+<dt>Grading criteria／Rubric（評分標準）</dt><dd>把「好不好」拆成幾個可以分別判斷的面向。像 code review checklist。</dd>
+<dt>Hard threshold（硬性門檻）</dt><dd>每個面向的最低分，任何一項沒到就不通過。像 SLA：可用性沒達標，延遲再低也不能互相抵銷。</dd>
+<dt>Evaluator calibration（校準）</dt><dd>拿真人已經判斷過的成果給 evaluator 評，比較兩邊的結論，再調整它。像用標準砝碼檢查磅秤。</dd>
+<dt>False accept（誤放行）</dt><dd>壞的成果被判定通過。像測試漏掉 bug。</dd>
+<dt>False reject（誤攔截）</dt><dd>好的成果被退回。像時好時壞的測試擋住正確的 PR。</dd>
+<dt>Scaffolding（鷹架）</dt><dd>為了彌補模型做不到的事，而加上的流程與檢查。像施工用的鷹架，不再需要時就該拆掉。</dd>
+<dt>Load-bearing（承重的）</dt><dd>拿掉之後結果真的會變差的零件。像承重牆，和只是隔間的牆不同。</dd>
+</dl>
+
+<h2>問題：標準各說各話，驗收也不一定準</h2>
+<p>規格寫著「使用者可以下載匯出的訂單檔案」。Generator 接上下載功能，交出去。Evaluator 選了一段沒有訂單的日期，頁面當掉，退回。Generator 覺得委屈：規格沒提到這件事。修好之後，evaluator 又說缺少下載進度。<b>標準在驗收時才一條一條出現</b>，每一條都要多花一輪。</p>
+<p>反過來也會出事。假設 evaluator 看到有按鈕就說通過，那麼不管跑幾輪，壞掉的功能都會上線。你看到「通過」，還以為很安全。</p>
+<div class="trace" id="trace"></div>
+<p class="soft">以上是依這課的範例整理的示意過程，不是量測真的模型。</p>
+<p>前一個問題，用<b>契約</b>解決；後一個問題，用<b>校準</b>解決。</p>
+<figure><img src="../../assets/img/sprint-contract.svg" width="1000" height="470" alt="上半部：generator 提出契約，evaluator 審查，有意見就退回修改，談定後凍結，再實作並逐條驗收。下半部：真人標註的樣本交給 evaluator 判斷，比較後算出誤放行與誤攔截，調整標準，再用保留的樣本確認">
+<figcaption>上半部每個 sprint 都做一次；下半部在正式使用前做，之後定期重做。</figcaption></figure>
+
+<h2>做法一：Sprint contract</h2>
+<p>規格刻意寫得高階（M2-03），所以中間需要一步，把「使用者能做什麼」變成「可以測試什麼」。順序是：</p>
+<ol>
+<li>Generator 提出：這次要做什麼，以及怎麼驗證。</li>
+<li>Evaluator 審查：做的是不是對的東西？每一條能不能實際操作並判斷？</li>
+<li>有意見就修改，直到雙方同意。<b>這時一行程式都還沒寫。</b></li>
+<li>Generator 依契約實作，evaluator 依契約逐條驗收。</li>
+</ol>
+<p>第一版契約常常長這樣：</p>
+<pre data-lang="json">{
+  "sprint": "download",
+  "deliverables": ["下載按鈕", "空資料的提示"],
+  "criteria": [
+    { "id": "c1", "covers": "下載按鈕", "action": "使用下載功能", "expected": <b>"運作正常"</b> }
+  ]
+}</pre>
+<p>Evaluator 回傳它的意見：</p>
+<pre data-lang="json">{
+  "objections": [
+    "c1 的「運作正常」無法判斷，請寫出操作與看得到的結果",
+    "「空資料的提示」沒有任何標準"
+  ]
+}</pre>
+<p>你的程式把<b>上一版契約和意見</b>一起送回 generator（模型不記得自己寫過什麼），得到第二版：</p>
+<pre data-lang="json">"criteria": [
+  { "id": "c1", "covers": "下載按鈕",
+    "action": "選 12/1 到 12/7，按「下載」", "expected": "取得 orders.csv，共 5 列" },
+  { "id": "c2", "covers": "空資料的提示",
+    "action": "選沒有訂單的日期，按「下載」", "expected": "畫面顯示「這段期間沒有訂單」，不產生檔案" }
+]</pre>
+<p>空日期的問題在<b>寫程式之前</b>就浮現了，只花一次文字來回，不必等做完再重做。</p>
+<h3>好的契約有三個條件</h3>
+<table><thead><tr><th>條件</th><th>不合格</th><th>為什麼</th></tr></thead><tbody>
+<tr><td>看得到結果</td><td>「運作正常」「操作順暢」</td><td>兩個人會有不同的答案，evaluator 想放行就能放行</td></tr>
+<tr><td>兩邊對得上</td><td>列了交付項目，卻沒有標準</td><td>沒有標準就沒有人檢查，做不做都會通過</td></tr>
+<tr><td>談定後不能改</td><td>實作到一半，改成比較容易的標準</td><td>這是 M2-02 的竄改規格，換了一個檔案而已</td></tr></tbody></table>
+<p>Anthropic 團隊的契約寫得很細：光是「關卡編輯器」這個 sprint 就有 27 條標準。其中一條是「矩形填滿工具可以拖曳，用選取的磚塊填滿一個矩形區域」。Evaluator 照著操作，發現只有起點和終點有磚塊，直接判定失敗，沒有討論的空間。</p>
+<p>談不攏怎麼辦？同樣要有輪數上限。到了上限就請真人決定，<b>不能在沒有共識時開工</b>，否則後面每一輪都在爭論標準。</p>
+
+<h2>做法二：把「好不好」變成可以評分</h2>
+<p>契約適合有明確結果的行為。那「設計好不好看」呢？直接問「這個設計漂亮嗎」，每次答案都不同。改問「有沒有符合我們的設計原則」，模型就有具體的東西可以對照。</p>
+<p>團隊做前端設計時，把主觀的判斷拆成四個面向，而且同時寫進 generator 和 evaluator 的 prompt：</p>
+<table><thead><tr><th>面向</th><th>要回答的問題</th></tr></thead><tbody>
+<tr><td>設計品質</td><td>顏色、字體、版面合起來像一個整體，還是零件拼湊？</td></tr>
+<tr><td>原創性</td><td>看得出刻意的選擇，還是樣板與套件的預設值？</td></tr>
+<tr><td>工藝</td><td>字級層次、間距、對比等基本功有沒有做好？</td></tr>
+<tr><td>功能性</td><td>使用者能不能看懂並完成任務，不必猜？</td></tr></tbody></table>
+<p>前兩項加重計分，因為模型在工藝與功能上本來就不錯，設計卻容易平淡。<b>標準要強調模型不擅長的地方</b>，不是每一項都一樣重。</p>
+<p>用在完整的應用程式時，四個面向改成：產品深度、功能、視覺設計、程式品質。每一項都有<b>硬性門檻</b>，任何一項沒到，整個 sprint 就不通過。為什麼不看平均？</p>
+<pre data-lang="text">產品深度 5　功能 <b>2</b>　視覺設計 5　程式品質 4      平均 4.0
+門檻     3　　   <b>4</b>　　　　 3　　　　 3      功能沒到門檻 → 不通過</pre>
+<p class="soft">分數與門檻是範例設定的示範值，不是文章公布的數字。</p>
+<p>平均會讓漂亮的畫面抵銷不能用的功能。可是功能不能用，畫面再好也沒有意義。</p>
+<div class="note"><p><b>標準的用字，會影響做出來的東西</b></p>
+<p>團隊在標準裡寫了「最好的設計有博物館等級」，結果各次的設計都往同一種風格靠攏。Generator 也讀得到標準，會朝那些字的方向走。所以寫標準時，也要檢查它有沒有把所有成果推向同一個樣子。這和 M0-07 的 Goodhart 定律是同一類問題。</p></div>
+
+<h2>做法三：校準 evaluator</h2>
+<p>標準寫好了，用標準的人準不準？團隊的經驗很直接：<b>一開始，Claude 是很差的 QA</b>。它會找到真正的問題，又說服自己不嚴重，照樣通過；也常只測表面，不試邊界情況。</p>
+<p>調整的方法不神祕，就是重複這幾步：</p>
+<ol>
+<li>讀 evaluator 的紀錄，看它操作了什麼、為什麼這樣判斷。</li>
+<li>找出和你的判斷不同的案例。</li>
+<li>針對那個原因修改 prompt，例如「每個輸入都要試一次空值」，或附上評分範例（few-shot，M1-04）。</li>
+<li>再跑一次，直到判斷合理。他們來回了好幾輪。</li>
+</ol>
+<p>要知道有沒有進步，就需要數字。準備一批<b>真人已經判斷過</b>的成果，好的、壞的都要有，讓 evaluator 評一次，再比較。這是範例的三個 evaluator，樣本是 3 個好成果和 3 個壞成果：</p>
+<table><thead><tr><th>Evaluator</th><th>一致</th><th>誤放行</th><th>誤攔截</th></tr></thead><tbody>
+<tr><td>過寬：看到按鈕就好</td><td>4 / 6</td><td>2</td><td>0</td></tr>
+<tr><td>過嚴：還要有動畫</td><td>4 / 6</td><td>0</td><td>2</td></tr>
+<tr><td>校準後：實際操作，並測邊界</td><td>6 / 6</td><td>0</td><td>0</td></tr></tbody></table>
+<p>前兩個的一致率<b>完全相同</b>，問題卻相反。只看一致率，你不知道該調嚴還是調鬆。兩種錯誤的代價也不同：</p>
+<ul>
+<li><b>誤放行</b>：壞的功能上線，而且沒有人知道。通常比較嚴重。</li>
+<li><b>誤攔截</b>：多跑幾輪，浪費錢。更糟的是 generator 會為了迎合而加上沒人要的動畫。</li>
+</ul>
+<p>所以兩種錯誤要<b>分別設定上限</b>，不能加起來算。</p>
+<h3>留一批樣本不看</h3>
+<p>照著 6 個樣本一直改 prompt，很容易剛好只對這 6 個有效（M1-03 的過擬合）。所以另外留一批，調整時不看，最後才用來確認。範例的保留樣本有 3 個，校準後的版本也是 3 / 3。</p>
+<p>樣本這麼少，只能示範算法，不足以證明可靠。M0-07 提過的 30 到 50 個是起步的經驗值。模型、prompt 或產品改變之後，也要重新校準。怎麼蒐集案例、處理每次不同的結果，是規劃中的 Module 3（Evals）的內容。</p>
+<p>還有一點要誠實：校準過的 evaluator 仍會漏掉問題。團隊調整之後，成果裡還是有小的版面問題、不直覺的操作，以及深層功能裡沒被發現的 bug。</p>
+
+<h2>拿掉不再需要的零件</h2>
+<p>三個角色、契約、評分、校準，加起來很有效，但也又大、又慢、又貴。團隊的下一步不是再加東西，而是拿掉。</p>
+<p>背後的原則值得記住：<b>harness 的每個零件，都假設了一件「模型自己做不到」的事。</b>這個假設可能一開始就錯，也可能隨著模型進步而過期。</p>
+<table><thead><tr><th>零件</th><th>假設</th><th>模型變強之後，團隊的做法</th></tr></thead><tbody>
+<tr><td>重置 context</td><td>Context 快滿時，模型會草草收尾</td><td>拿掉，改用自動壓縮</td></tr>
+<tr><td>拆成 sprint</td><td>模型沒辦法連貫地做完整個應用程式</td><td>拿掉，一次連續做超過兩小時</td></tr>
+<tr><td>每個 sprint 都驗收</td><td>每一步都可能出錯</td><td>改成整個做完才驗收，再依意見修改</td></tr>
+<tr><td>Planner</td><td>只給一句話，模型會做得太少</td><td>保留，沒有它功能明顯變少</td></tr>
+<tr><td>Evaluator</td><td>模型會漏掉細節，或留下空殼</td><td>保留，仍然抓到沒做完的核心功能</td></tr></tbody></table>
+<p>簡化後，他們用一句話請它做瀏覽器裡的音樂製作工具，約 3 小時 50 分、124.70 美元。做完才驗收的第一輪，evaluator 就指出好幾個核心功能只有外觀、不能操作，例如時間軸上的片段不能拖曳。</p>
+<h3>怎麼拿掉才安全？</h3>
+<ul>
+<li><b>一次只拿掉一個，再比較結果。</b>他們第一次大幅刪減，效果變差，卻不知道是少了哪一個造成的。</li>
+<li><b>換新模型時，重新檢查一次。</b>拿掉不再承重的，也看看能不能加上以前做不到的。</li>
+<li><b>權限和安全檢查不在此列。</b>（補充）「退款要真人核准」不是因為模型不夠聰明，而是因為錯了賠不起。模型再強也不要拿掉。</li>
+</ul>
+<p>Sprint 拿掉之後，契約不就沒有了？以 sprint 為單位的協商確實跟著消失。但「動手前寫下可以驗證的標準」這個想法，仍然能用在整個任務上，例如 M2-02 的功能清單。</p>
+
+<h2>該用哪一種 harness？</h2>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="三種 harness 的決策表"><table style="min-width:680px"><thead><tr><th></th><th>單一 agent 迴圈（M0-08）</th><th>單 worker 加功能清單（M2-02）</th><th>三個角色加契約（M2-03、M2-04）</th></tr></thead><tbody>
+<tr><td>Token 成本</td><td>低</td><td>中，多了重做與回歸檢查</td><td>高，三個角色加上協商與多輪驗收</td></tr>
+<tr><td>延遲</td><td>數分鐘</td><td>可跨多個 session</td><td>可能數小時</td></tr>
+<tr><td>要維護什麼</td><td>工具與停止條件</td><td>清單、測試、守門器</td><td>再加上三份 prompt、契約格式、校準樣本</td></tr>
+<tr><td>誰判斷完成</td><td>模型自己</td><td>程式</td><td>獨立的 evaluator，加上程式的規則</td></tr>
+<tr><td>適合</td><td>範圍小，錯了容易發現</td><td>項目多，對錯能寫成測試</td><td>需求模糊、要操作與判斷，而且超出模型獨自的能力</td></tr>
+<tr><td>不適合</td><td>很長的任務</td><td>品質寫不成測試</td><td>小任務、要即時回應、沒有人能校準 evaluator</td></tr></tbody></table></div>
+<p class="soft">成本與延遲是定性的比較，實際數字依任務與模型而定。</p>
+<p><b>從左邊開始</b>，有證據證明不夠，才往右移一格。這就是 M0-01 說的：先用最簡單的做法。</p>
+<h3>契約和校準，什麼時候不要用？</h3>
+<ul>
+<li><b>還在探索方向。</b>先做原型，太早定契約只會綁住自己。</li>
+<li><b>一條測試就能說清楚。</b>直接寫測試，不必讓兩個模型協商。</li>
+<li><b>真人之間也沒有共識。</b>兩位主管對同一份成果判斷相反，就沒有標準答案可以校準。先統一人的標準。</li>
+<li><b>只跑一兩次。</b>準備樣本的時間，比自己看一遍還久。</li>
+</ul>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/02-harnesses-and-memory/04-sprint-contract-and-calibration/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>三段示範：協商契約、門檻評分、比較三個 evaluator。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試，確認三段示範的結果</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：檢查與凍結契約、逐條驗收、校準</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+
+<h3>哪些是真的，哪些是假的？</h3>
+<ul>
+<li><b>協商</b>用兩個 <code>fakeLlm</code>，連「哪裡太模糊」的意見都是劇本。真的 evaluator 可能沒發現，或挑剔不重要的地方。</li>
+<li><b>三個 evaluator 是一般函式</b>，不是模型。成果也只是四個 <code>true</code>／<code>false</code>，例如「按了有沒有反應」。這樣結果固定，才看得清楚校準在量什麼。真的模型，同一份成果評兩次可能不同，每個樣本要跑很多次。</li>
+<li><b>「校準後」的版本是我們直接寫對的</b>。沒有示範調整 prompt 的過程，也不能證明調得好。</li>
+<li><b>練習完全沒有模型</b>，只處理資料。</li>
+<li><b>沒有瀏覽器、檔案或 git。</b>契約是記憶體裡的物件，正式使用時要存成檔案，並放在 generator 不能寫入的地方。</li>
+</ul>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：協商。</b></p>
+<pre data-lang="ts">for (let round = 1; round &lt;= maxRounds; round++) {
+  const contract = await askJson(generator, PROPOSE, input, CONTRACT_SCHEMA);
+  const { objections } = await askJson(evaluator, OBJECT, …, OBJECTION_SCHEMA);
+  if (!Array.isArray(objections)) throw new Error("審查結果格式錯誤");         // 1
+  if (objections.length === 0) return { contract, rounds: round };
+  input = `目標：…\n上一版：\n…\n請處理以下意見：\n…`;                          // 2
+}
+throw new Error(`談了 ${maxRounds} 輪仍沒有共識，請真人決定`);                  // 3</pre>
+<ol>
+<li>沒有意見和格式壞掉是兩回事，不能都當成同意（M0-07）。</li>
+<li>目標、上一版、意見，三樣都要送。少了目標，改著改著就會偏掉。</li>
+<li>拋出錯誤，不回傳最後一版，呼叫的人就不會誤用沒談好的契約。</li>
+</ol>
+<p><b>第二段：門檻。</b></p>
+<pre data-lang="ts">const failed = names.filter((n) =&gt; !(scores[n] &gt;= THRESHOLDS[n]));</pre>
+<p>寫成「不是大於等於」，而不是「小於」，是有原因的。分數缺少或是 <code>NaN</code> 時，任何比較都是 <code>false</code>，所以 <code>NaN &lt; 4</code> 不成立，會被當成及格。反過來寫，才會算成不及格。</p>
+<p><b>第三段：比較。</b></p>
+<pre data-lang="ts">const wrong = samples.map((s) =&gt; ({ ...s, said: evaluate(s.output) })).filter((s) =&gt; s.said !== s.human);
+return {
+  falseAccepts: wrong.filter((s) =&gt; s.said === "pass").map((s) =&gt; s.id),
+  falseRejects: wrong.filter((s) =&gt; s.said === "fail").map((s) =&gt; s.id),
+  …
+};</pre>
+<p>回傳的是<b>哪幾個樣本</b>，不只是數量。知道是「空的日期範圍會當掉」被放行，你才知道 prompt 要補什麼。注意 <code>evaluate</code> 只收到 <code>s.output</code>，看不到真人的答案。</p>
+
+<h2>確認你真的懂了</h2>
+<p>前五題判斷：這條標準可以寫進契約嗎？</p>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：守住契約，並檢查 evaluator</h2>
+<p>打開 <code>exercise.ts</code>，完成四個函式。</p>
+<h3>1. <code>checkContract(contract)</code></h3>
+<p>一次收集<b>所有</b>問題，不要遇到第一個就回傳，否則每次只能修一個。模糊詞的規則有個例外：</p>
+<table><thead><tr><th><code>expected</code></th><th>結果</th></tr></thead><tbody>
+<tr><td>運作正常</td><td>退回</td></tr>
+<tr><td>顯示「狀態正常」</td><td>可以，「」裡是畫面上真的會出現的字</td></tr>
+<tr><td>顯示「完成」，操作順暢</td><td>退回，「」以外還有模糊詞</td></tr></tbody></table>
+<p>可以先把「」和裡面的文字移除，再檢查剩下的部分。用正規表達式時，<code>「.*」</code> 會從第一個「一路吃到最後一個」，中間的字也一起不見。改成「不是」的字元」，也就是 <code>「[^」]*」</code>。</p>
+<p>這種關鍵詞檢查很粗糙：「回應時間合理」會被擋下，「看起來很棒」卻會通過。它只能擋下最常見的偷懶，不能代替審查。</p>
+<h3>2. <code>sealContract(contract)</code></h3>
+<p>先檢查，再複製，最後凍結。<code>Object.freeze</code> 只凍結最外層，<code>sealed.criteria[0].expected</code> 仍然改得動，所以要一層一層往下凍結。也要記得凍結的是<b>複本</b>，不是傳進來的物件。</p>
+<h3>3. <code>gradeSprint(contract, results)</code></h3>
+<p>從<b>契約</b>出發逐條找結果，不是從結果出發。只看收到的結果，evaluator 漏測的標準就會無聲通過。同一條有兩筆結果時，不要猜哪一筆是對的，直接算不通過。</p>
+<h3>4. <code>calibrate(samples, evaluate, limits)</code></h3>
+<ul>
+<li>樣本只有好的，就測不出誤放行。所以好壞都要有，否則直接拒絕。</li>
+<li>只把 <code>output</code> 的複本交給 <code>evaluate</code>。不小心把整個樣本傳進去，它就看得到答案，校準結果會漂亮得不像真的。</li>
+<li>Evaluator 逾時，或回傳 <code>"PASS"</code> 這種規定以外的值，都放進 <code>errors</code>，不要猜它的意思。</li>
+</ul>
+<p>型別裡的 <code>&lt;T&gt;</code> 是泛型，代表成果可以是任何形狀，你不需要知道裡面有什麼。</p>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>具體的契約通過；空白與模糊的退回，「」的例外要正確</td></tr>
+<tr><td>2</td><td>交付項目和標準互相對得上，沒有重複，一次列出所有問題</td></tr>
+<tr><td>3</td><td>談定之後，從哪裡改都沒有用</td></tr>
+<tr><td>4</td><td>漏掉、重複、沒證據、契約外的結果，都不算通過</td></tr>
+<tr><td>5</td><td>兩種錯誤分開計算，也分開比較上限</td></tr>
+<tr><td>6</td><td>樣本不合格就拒絕；不洩漏答案；出錯不算判斷</td></tr></tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 6 項全過：</p>
+<pre data-lang="sh">node --test 02-harnesses-and-memory/04-sprint-contract-and-calibration/exercise.test.ts</pre>
+<p>還沒動手時，6 項都顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 顯示「兩組「」中間的文字也要檢查」：正規表達式吃掉了太多字。</li>
+<li>測試 2 顯示「一次列出所有問題」：遇到第一個問題就回傳。</li>
+<li>測試 3 顯示「裡面的每一層都要凍結」：只用了一次 <code>Object.freeze</code>。</li>
+<li>測試 3 顯示 <code>Cannot assign to read only property 'expected'</code>：凍結了傳進來的物件，沒有先複製。</li>
+<li>測試 4 顯示「不該通過：全部漏掉」：從結果出發檢查，沒有結果就沒有問題。</li>
+<li>測試 4 顯示「不該通過：先通過後失敗」：用 <code>find</code> 只拿到第一筆。</li>
+<li>測試 5 顯示「兩種錯誤各有上限，不能加起來比」：把兩個數字相加後才比較。</li>
+<li>測試 6 顯示「evaluator 只能看到 output」：把真人的答案也傳了過去。</li>
+</ul>
+<p>想看協商的內容與三個 evaluator 的比較，可以執行：</p>
+<pre data-lang="sh">node 02-harnesses-and-memory/04-sprint-contract-and-calibration/main.ts</pre>
+
+<h2>回想前幾課</h2>
+<p>1. M2-02 的功能清單和這課的契約都寫下驗收條件。什麼時候寫、由誰寫，有什麼不同？<br>2. M0-10 的 eval 和這課的校準，量的對象有什麼不同？<br>3. M2-03 的 evaluator 沒有寫檔工具。為什麼契約還要另外凍結？</p>
+<details><summary>看答案</summary><ol><li>功能清單在專案一開始，由 initializer 一次寫完全部。契約在每個 sprint 開始前才寫，由做的人提出、驗收的人審查，所以能依照目前的程式寫得更細。</li><li>Eval 量的是產品的成果好不好；校準量的是<b>評分的人準不準</b>。先校準，eval 的分數才有意義。</li><li>權限擋的是檔案。在同一個程式裡傳遞物件時，任何一段程式不小心改到，標準就變了。兩種保護針對不同的路徑。</li></ol></details>
+
+<h2>接下來</h2>
+<p>單元 2B 到這裡結束。你現在有三種 harness 可以選，也知道怎麼判斷該加還是該拆。</p>
+<p>到目前為止，跨 session 留下的都是<b>這個專案</b>的檔案：規格、進度、驗收結果。那麼 agent 從過去的工作學到的事，例如「這位使用者偏好 CSV」「上次改匯率時踩過的坑」，該存在哪裡、怎麼找回來、什麼時候該忘記？規劃中的單元 2C 會談 agent 的記憶，來源是 Anthropic〈The components of agent memory〉（2026-11-06）。</p>
+<p><b>挑一個你手上的需求，寫三條契約標準</b>，每條都要有操作和看得到的結果，貼給我，我來扮演想偷懶的 generator，看能不能鑽過去。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/harness-design-long-running-apps#iterating-on-the-harness">Harness design for long-running application development</a>〉的 Frontend design、Running the harness 與 Iterating on the harness。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "沒有契約": { steps: [
+    ["model", "Generator 做好下載功能，交出去"],
+    ["model", "Evaluator：選沒有訂單的日期會當掉，退回"],
+    ["model", "Generator 修好，再交一次"],
+    ["model", "Evaluator：缺少下載進度，退回"],
+    ["code", "到達輪數上限，交給真人"]],
+    sum: "兩邊都沒做錯，只是標準在驗收時才出現。每多一條，就多一輪實作和驗收。" },
+  "有契約": { steps: [
+    ["model", "Generator 提出契約：「下載功能運作正常」"],
+    ["model", "Evaluator：無法判斷，而且漏了空資料的提示"],
+    ["model", "Generator 改成兩條，寫明操作與看得到的結果"],
+    ["code", "雙方同意，凍結契約"],
+    ["model", "Generator 依契約實作，兩條都處理"],
+    ["model", "Evaluator 逐條操作，附上看到的結果"],
+    ["code", "每一條都有結果與證據，通過"]],
+    sum: "爭議在寫程式之前解決，只花一次文字來回。下載進度不在契約裡，要加就另外談。" },
+  "有契約，但 evaluator 過寬": { steps: [
+    ["code", "契約已經談定，包含「空資料要顯示提示」"],
+    ["model", "Generator 忘了處理空資料"],
+    ["model", "Evaluator 看到下載按鈕，兩條都說通過"],
+    ["code", "校準時早該發現：6 個樣本裡，它放行了 2 個壞成果"]],
+    sum: "契約寫得再好，也要有人認真對照。正式使用前先校準，而且要看錯在哪個方向。" }
+});
+quiz(document.getElementById("quiz"), ["可以", "要改寫"], [
+  { q: "匯出 1,000 筆訂單時，畫面在 10 秒內出現工作編號。", a: 0, why: "有操作、有結果，也有明確的數字。" },
+  { q: "錯誤處理要完善。", a: 1, why: "「完善」沒有說出要處理哪些錯誤、畫面會顯示什麼。" },
+  { q: "輸入結束日早於開始日，按「匯出」，畫面顯示「日期範圍不正確」。", a: 0, why: "「不正確」是畫面上的字，可以直接核對，不是模糊的形容。" },
+  { q: "介面對新手友善。", a: 1, why: "要換成看得到的行為，例如「第一次進入時，畫面說明要先選日期」。主觀的部分，改用評分標準處理。" },
+  { q: "使用 PostgreSQL 的 COPY 指令產生檔案。", a: 1, why: "這是做法，不是結果。契約應該寫產生的檔案要符合什麼，讓 generator 自己決定怎麼做。" },
+  { q: "兩個 evaluator 和真人的一致率都是 90%。該選哪一個？", options: ["都一樣，選便宜的", "先看各自的誤放行與誤攔截，再決定", "選通過比較多的，進度才快"], a: 1, why: "一致率相同，錯的方向可能相反。誤放行會讓壞功能上線，通常代價更高，要分開看。" },
+  { q: "換了更強的模型，想簡化 harness。比較好的做法是？", options: ["一次拿掉一個零件，比較結果再決定", "全部拿掉，有問題再加回來", "保持不變，因為之前證明過有效"], a: 0, why: "一次拿掉很多，變差時分不出是哪一個造成的。完全不動，則會一直為過期的假設付錢。" },
+  { q: "下面哪一個，不該因為模型變強就拿掉？", options: ["把工作拆成 sprint", "退款前由真人核准", "context 快滿時重置"], a: 1, why: "另外兩個是彌補模型能力的鷹架。核准處理的是責任與風險：錯了賠不起，和模型聰不聰明無關。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</body></html>

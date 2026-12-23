@@ -770,6 +770,66 @@
 <dd><b>定義</b><span>不修程式，而是修改或刪除驗收條件，讓檢查通過。</span></dd>
 <dd><b>後端類比</b><span>把失敗的測試刪掉，讓 CI 變綠。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">M2-02 功能清單與逐項推進</a></span></dd>
+<dt id="g-three-role-harness">三角色 harness</dt>
+<dd><b>定義</b><span>把規劃、實作與驗收交給三個 agent，由程式決定順序與權限的長任務 harness。</span></dd>
+<dd><b>後端類比</b><span>PM、工程師、QA 的分工，加上 CI 控制流程。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/03-planner-generator-evaluator.html">M2-03 規劃、實作與驗收分開</a></span></dd>
+<dt id="g-planner">Planner（規劃者）</dt>
+<dd><b>定義</b><span>把一兩句需求展開成產品規格的 agent，不規定實作細節。</span></dd>
+<dd><b>後端類比</b><span>寫 PRD 的產品經理。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/03-planner-generator-evaluator.html">M2-03 規劃、實作與驗收分開</a></span></dd>
+<dt id="g-sprint">Sprint（衝刺）</dt>
+<dd><b>定義</b><span>一段範圍明確、做完就驗收的工作，通常是一項功能。</span></dd>
+<dd><b>後端類比</b><span>團隊的 sprint，但不以週計算。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/03-planner-generator-evaluator.html">M2-03 規劃、實作與驗收分開</a></span></dd>
+<dt id="g-self-evaluation">自我評估（self-evaluation）</dt>
+<dd><b>定義</b><span>讓做事的 agent 評自己的成果，結果容易過度寬鬆。</span></dd>
+<dd><b>後端類比</b><span>作者核准自己的 PR。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/03-planner-generator-evaluator.html">M2-03 規劃、實作與驗收分開</a></span></dd>
+<dt id="g-context-anxiety">Context anxiety（context 焦慮）</dt>
+<dd><b>定義</b><span>模型覺得 context 快用完時，提早收尾的傾向。這是描述行為，不代表它有情緒。</span></dd>
+<dd><b>後端類比</b><span>快下班了，把剩下的功能草草結束。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/03-planner-generator-evaluator.html">M2-03 規劃、實作與驗收分開</a></span></dd>
+<dt id="g-playwright">Playwright</dt>
+<dd><b>定義</b><span>用程式操作真實瀏覽器的工具，agent 可以透過 MCP 使用它。</span></dd>
+<dd><b>後端類比</b><span>E2E 測試用的瀏覽器驅動程式。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/03-planner-generator-evaluator.html">M2-03 規劃、實作與驗收分開</a></span></dd>
+<dt id="g-stub">Stub（空殼）</dt>
+<dd><b>定義</b><span>有外觀、沒有內容的實作，例如按了沒反應的按鈕。</span></dd>
+<dd><b>後端類比</b><span>永遠回傳 200、但什麼都沒做的 endpoint。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/03-planner-generator-evaluator.html">M2-03 規劃、實作與驗收分開</a></span></dd>
+<dt id="g-sprint-contract">Sprint contract（衝刺契約）</dt>
+<dd><b>定義</b><span>動手前談好的檔案，寫明交付項目、要做的操作與應該看到的結果。</span></dd>
+<dd><b>後端類比</b><span>前後端開工前先定好的 API 契約。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04 Sprint contract 與校準</a></span></dd>
+<dt id="g-definition-of-done">Definition of Done（完成的定義）</dt>
+<dd><b>定義</b><span>符合哪些條件才算做完。</span></dd>
+<dd><b>後端類比</b><span>有測試、有文件、已部署到 staging，才能關工單。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04 Sprint contract 與校準</a></span></dd>
+<dt id="g-hard-threshold">硬性門檻（hard threshold）</dt>
+<dd><b>定義</b><span>每個面向的最低分，任何一項沒到就不通過，不能用平均抵銷。</span></dd>
+<dd><b>後端類比</b><span>SLA：可用性沒達標，延遲再低也不算達標。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04 Sprint contract 與校準</a></span></dd>
+<dt id="g-evaluator-calibration">Evaluator 校準（calibration）</dt>
+<dd><b>定義</b><span>用真人已判斷過的樣本檢查 evaluator，再調整它。</span></dd>
+<dd><b>後端類比</b><span>用標準砝碼檢查磅秤。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04 Sprint contract 與校準</a></span></dd>
+<dt id="g-false-accept">誤放行（false accept）</dt>
+<dd><b>定義</b><span>壞的成果被判定通過。</span></dd>
+<dd><b>後端類比</b><span>測試漏掉 bug。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04 Sprint contract 與校準</a></span></dd>
+<dt id="g-false-reject">誤攔截（false reject）</dt>
+<dd><b>定義</b><span>好的成果被退回。</span></dd>
+<dd><b>後端類比</b><span>時好時壞的測試擋住正確的 PR。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04 Sprint contract 與校準</a></span></dd>
+<dt id="g-scaffolding">鷹架（scaffolding）</dt>
+<dd><b>定義</b><span>為了彌補模型做不到的事而加上的流程與檢查，模型變強後可能不再需要。</span></dd>
+<dd><b>後端類比</b><span>為舊版瀏覽器加的相容層。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04 Sprint contract 與校準</a></span></dd>
+<dt id="g-load-bearing">承重的（load-bearing）</dt>
+<dd><b>定義</b><span>拿掉之後，結果真的會變差的零件。</span></dd>
+<dd><b>後端類比</b><span>承重牆，和隔間的牆不同。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04 Sprint contract 與校準</a></span></dd>
 </dl>
 <h2 id="s-quick">快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 430" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="430" fill="#fff"/>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M202 100H262"/><path d="M442 100H502"/><path d="M702 100H772"/><path d="M880 152V272"/><path d="M778 330H708"/><path d="M508 330H448"/><path d="M355 278V215H605V158"/><path d="M268 300H208"/><path d="M268 366H208"/></g>
+<rect x="20" y="50" width="180" height="100" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="110" y="94" font-weight="700" fill="#3f7a1d">Planner</text><text x="110" y="124" font-size="17" fill="#5b5d54">一句需求變成規格</text>
+<rect x="270" y="50" width="170" height="100" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="355" y="94" font-weight="700" fill="#33342f">spec.json</text><text x="355" y="124" font-size="17" fill="#5b5d54">要交付什麼</text>
+<rect x="510" y="50" width="190" height="100" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="605" y="94" font-weight="700" fill="#3f7a1d">Generator</text><text x="605" y="124" font-size="17" fill="#5b5d54">一次一個 sprint</text>
+<rect x="780" y="50" width="200" height="100" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="880" y="94" font-weight="700" fill="#33342f">app/</text><text x="880" y="124" font-size="17" fill="#5b5d54">做出來的成果</text>
+<rect x="780" y="280" width="200" height="100" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="880" y="324" font-weight="700" fill="#3f7a1d">Evaluator</text><text x="880" y="354" font-size="17" fill="#5b5d54">實際操作，只讀不改</text>
+<rect x="510" y="280" width="190" height="100" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="605" y="324" font-weight="700" fill="#33342f">qa/</text><text x="605" y="354" font-size="17" fill="#5b5d54">每一輪的結果與問題</text>
+<rect x="270" y="280" width="170" height="100" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="355" y="324" font-weight="700" fill="#5a4fae">程式判斷</text><text x="355" y="354" font-size="17" fill="#5b5d54">通過、退回或停止</text>
+<rect x="20" y="256" width="180" height="62" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="110" y="295" font-weight="700" fill="#5a4fae">commit</text>
+<rect x="20" y="342" width="180" height="62" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="110" y="381" font-weight="700" fill="#b8431f">交給真人</text>
+<g fill="#33342f" font-size="18"><text x="480" y="205">沒通過：讀意見，再修正</text><text x="235" y="288">通過</text><text x="235" y="392">到上限</text><text x="110" y="240">再做下一個 sprint</text></g>
+</svg>

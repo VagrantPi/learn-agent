@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M2-03：規劃、實作與驗收分開</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/harness-design-long-running-apps#the-architecture">原文（選讀）</a></nav>
+<main>
+<h1>寫的人，不替自己打分數</h1>
+<p class="lead">M2-02 用程式守住「完成」。但有些成果，程式測不出好壞，只能靠人或模型去判斷，而做的人判斷自己的成果，幾乎總是過關。這課把長任務拆給三個角色：規劃、實作、驗收。學完後，你能安排三者的順序、權限與交接檔案，讓沒有人能替自己蓋章，也知道這套做法貴在哪裡、什麼時候不值得。</p>
+<p>先備知識：<a href="../00-foundations/07-evaluator-optimizer.html">M0-07</a> 的評估迴圈、<a href="01-cross-session-handoff.html">M2-01</a> 的交接檔案，以及 <a href="02-feature-list-and-incremental-progress.html">M2-02</a> 的 checkpoint 與端到端驗證。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Planner（規劃者）</dt><dd>把一兩句需求展開成產品規格的 agent。像產品經理寫 PRD（產品需求文件）：說明使用者能做什麼，不規定資料表怎麼設計。</dd>
+<dt>Generator（實作者）</dt><dd>依規格做出成果，並依意見修改的 agent。和 M0-07 是同一個角色，這裡做的是整個應用程式。像工程師。</dd>
+<dt>Evaluator（驗收者）</dt><dd>實際操作成果，依標準判斷並寫出問題的 agent，不動手修改。像 QA。不像的地方：它也是模型，同樣會看漏、會心軟。</dd>
+<dt>Sprint（衝刺）</dt><dd>一段範圍明確的工作，做完就驗收。和團隊的 sprint 相似，但這裡通常是一項功能，不是兩週。</dd>
+<dt>Self-evaluation（自我評估）</dt><dd>讓做事的 agent 評自己的成果。像作者核准自己的 PR。</dd>
+<dt>Context anxiety（context 焦慮）</dt><dd>模型覺得 context 快用完時，提早收尾的傾向。像看到快下班了，就把剩下的功能草草結束。這是描述行為的說法，不代表模型有情緒。</dd>
+<dt>Playwright</dt><dd>用程式操作真實瀏覽器的工具。透過 Playwright MCP，agent 能打開頁面、點擊與截圖。</dd>
+<dt>Stub（空殼）</dt><dd>有外觀、沒有內容的實作，例如按了沒反應的按鈕。</dd>
+</dl>
+
+<h2>問題：看起來做完了</h2>
+<p>你請 agent「做一個訂單匯出頁」。它寫了兩個按鈕，回報：「兩項功能都完成了，介面完整，操作流暢。」你打開頁面，「匯出」可以用，「下載」按了沒有任何反應。</p>
+<div class="trace" id="trace"></div>
+<p class="soft">過程來自 <code>main.ts</code>，三個版本都由假模型照劇本犯同樣的錯，不是量測 Claude 的表現。</p>
+<p>Anthropic 的團隊在長時間開發完整應用程式時，歸納出兩種反覆出現的失敗。</p>
+
+<h3>失敗一：做久了會走樣</h3>
+<p>Context 越滿，模型越容易失去條理（M1-04 的 context rot）。有些模型還會出現 <b>context anxiety</b>：以為快到上限了，就開始收尾，剩下的功能草草帶過。</p>
+<p>有兩種處理方式，差別在新的一段是不是真的從頭開始：</p>
+<table><thead><tr><th></th><th>壓縮（compaction，M1-05）</th><th>重置（context reset，M2-01）</th></tr></thead><tbody>
+<tr><td>做法</td><td>把前面的對話換成摘要，同一個 agent 繼續</td><td>清空 context，由新的 agent 讀交接檔案接手</td></tr>
+<tr><td>好處</td><td>連貫，不必寫交接</td><td>完全乾淨的開始</td></tr>
+<tr><td>代價</td><td>不是全新的開始，焦慮可能還在</td><td>交接檔案要寫得夠完整；流程更複雜，也多花 token 與時間</td></tr></tbody></table>
+<p>選哪一種，<b>要看你用的模型</b>。團隊較早使用的模型焦慮很明顯，只靠壓縮不夠，所以必須重置。換成後來的模型，這種行為大致消失，他們就拿掉重置，改用一個連續的 session 加自動壓縮。M2-01 的交接仍然有用，但不是每個長任務都非得切成很多個 session。</p>
+
+<h3>失敗二：替自己評分，總是太寬鬆</h3>
+<p>請 agent 評估自己剛做好的成果，它傾向充滿信心地稱讚，即使在人看來明顯普通。設計這類主觀的工作特別嚴重，因為沒有測試可以證明它錯。但就算是有明確對錯的工作，它的判斷有時也很差。</p>
+<p>為什麼不直接在 prompt 寫「請嚴格檢查自己」？可以試，但效果有限。它的 context 裡全是自己的想法：為什麼這樣做、打算怎麼接下載功能。讀起來一切都有道理。換成一個只看得到成果的 agent，才會發現按鈕沒有反應。（這個解釋是我們的補充。）</p>
+<div class="note"><p><b>分開之後，不會自動變嚴格</b></p>
+<p>Evaluator 也是模型，對模型寫的東西一樣傾向寬容。分開的真正好處是：<b>把一個獨立的 evaluator 調得多疑，比讓 generator 批評自己容易得多</b>。而且有了外部的意見，generator 才有具體的東西可以修改。怎麼調整，是 <a href="04-sprint-contract-and-calibration.html">M2-04</a> 的主題。</p></div>
+
+<h2>做法：三個角色，各補一個缺口</h2>
+<figure><img src="../../assets/img/three-roles.svg" width="1000" height="430" alt="Planner 把需求寫成 spec.json；generator 讀規格，寫入 app；evaluator 操作 app，把結果寫進 qa；沒通過就退回 generator，通過才 commit 並進入下一個 sprint；到達輪數上限就交給真人">
+<figcaption>三個角色不直接對話，只透過檔案交接。順序、權限與停止由你的程式決定。</figcaption></figure>
+<table><thead><tr><th>角色</th><th>補上的缺口</th><th>能做</th><th>不能做</th></tr></thead><tbody>
+<tr><td>Planner</td><td>一句需求太模糊，直接開工會做得太少</td><td>寫規格</td><td>規定實作細節</td></tr>
+<tr><td>Generator</td><td>一次做太多會失控</td><td>寫程式，一次一個 sprint</td><td>改規格、寫驗收結果</td></tr>
+<tr><td>Evaluator</td><td>看起來完成，操作起來有 bug</td><td>操作與讀取，寫出問題</td><td>改程式</td></tr></tbody></table>
+
+<h3>1. Planner：寫清楚要什麼，不寫怎麼做</h3>
+<p>輸入是一句話，輸出是一份規格檔案：</p>
+<pre data-lang="json">// spec.json
+{
+  "product": "客服可以自己匯出訂單，不必請工程師撈資料。",
+  "sprints": [
+    { "id": "export", "goal": "使用者按「匯出」，畫面顯示工作編號" },
+    { "id": "download", "goal": "工作完成後，使用者按「下載」取得檔案" }
+  ]
+}</pre>
+<p>為什麼不順便決定資料表和 API？因為 planner 還沒看過任何程式。它在這時猜錯一個細節，<b>後面每個 sprint 都會照著錯</b>。所以只限制要交付的成果，怎麼做由 generator 在實作時決定。</p>
+<p>團隊還要求 planner 對範圍有企圖心。沒有 planner 時，generator 拿到一句話就直接動工，做出來的功能比較少。同樣一句「做一個 2D 復古遊戲製作工具」，planner 展開成 16 項功能、分散在 10 個 sprint。</p>
+
+<h3>2. Generator：一次一個 sprint</h3>
+<p>和 M2-02 的逐項推進相同。它在交出之前仍會自己檢查一遍，但這只是<b>減少明顯的錯誤</b>，不能代替驗收。就像你送 PR 前會自己跑測試，但還是要有人 review。</p>
+
+<h3>3. Evaluator：真的去按按鈕</h3>
+<p>這是一次驗收實際送出的內容。注意 <code>messages</code> 裡<b>沒有</b> generator 說過的任何話：</p>
+<pre data-lang="json">{
+  "system": "你是嚴格的驗收人員，成果不是你寫的。像使用者一樣實際操作，不要只讀程式碼。找到問題就列出來，不要替它找理由。…",
+  "tools": [ { "name": "read_file", … }, { "name": "click", … } ],
+  "messages": [
+    { "role": "user", "content": "驗收 sprint「download」：工作完成後，使用者按「下載」取得檔案" }
+  ]
+}</pre>
+<p>模型要求按下按鈕，由你的程式執行，再把看到的畫面送回去：</p>
+<pre data-lang="json">{ "type": "tool_use", "id": "call_3", "name": "click", "input": { "label": "下載" } }
+
+{ "type": "tool_result", "tool_use_id": "call_3", "content": "按下「下載」，沒有任何反應" }</pre>
+<p>最後它輸出結論，你的程式存成檔案：</p>
+<pre data-lang="json">// qa/download-1.json    第 1 輪的驗收結果
+{
+  "verdict": "fail",
+  "findings": ["按「下載」，預期取得檔案，實際沒有任何反應"]
+}</pre>
+<p>意見寫了<b>操作、預期、實際</b>三件事，generator 不必再調查就能修改。團隊的 evaluator 用 Playwright MCP 操作真的瀏覽器，也檢查 API 與資料庫。它找到的問題具體到能直接動手，例如：矩形填滿工具只在拖曳的起點和終點放了磚塊，中間沒有填滿。</p>
+
+<h3>4. 退回、修正，直到通過或停損</h3>
+<p>Generator 下一輪收到的是檔案位置，自己去讀：</p>
+<pre data-lang="json">{ "role": "user", "content": "讀 spec.json，完成 sprint「download」：工作完成後，使用者按「下載」取得檔案\n上一輪沒有通過，意見在 qa/download-1.json，請先讀取再修正。" }</pre>
+<p>用檔案而不是直接轉貼對話，有三個好處：每個 agent 的 context 保持乾淨；中斷後能從檔案接續；事後你能翻出每一輪說了什麼。</p>
+<p>和 M0-07 一樣，一定要有<b>輪數上限</b>。到了上限仍沒通過，就停下來交給真人，後面的 sprint 也不開始，因為它們可能依賴這一個。</p>
+
+<h2>和前面幾課的分界</h2>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="和前面幾課的比較"><table style="min-width:640px"><thead><tr><th></th><th>誰做、誰判斷</th><th>解決什麼</th><th>還缺什麼</th></tr></thead><tbody>
+<tr><td>M0-07 evaluator-optimizer</td><td>兩次模型呼叫，評一段文字</td><td>語氣、完整性等寫不成規則的標準</td><td>沒有工具，不能操作成果；一次只處理一份內容</td></tr>
+<tr><td>M2-01 跨 session 交接</td><td>Initializer 規劃，coding agent 接力</td><td>新的 session 知道做到哪裡</td><td>仍由做的人判斷好壞</td></tr>
+<tr><td>M2-02 功能清單</td><td>一個 worker 做，程式執行測試</td><td>擋下沒驗證的「完成」</td><td>測試寫不出來的問題，沒有人檢查</td></tr>
+<tr><td>M2-03 三個角色</td><td>三個 agent，各有工具與權限</td><td>模糊的需求，以及需要判斷力的驗收</td><td>最貴；evaluator 本身要先調整</td></tr></tbody></table></div>
+<p>它們可以疊在一起。這課的 sprint 就是 M2-02 的逐項推進，交接檔案來自 M2-01，退回修改的迴圈來自 M0-07。</p>
+<p>Planner 和 M2-01 的 initializer 也很像，差別在輸入：早期的 harness 要使用者先給詳細的規格，initializer 負責拆成清單；planner 則從一兩句話開始，把規格也寫出來。</p>
+
+<h2>代價，以及什麼時候不要用</h2>
+<p>同一句「做一個 2D 復古遊戲製作工具」，團隊實際跑出來的數字：</p>
+<table><thead><tr><th></th><th>時間</th><th>費用</th><th>結果</th></tr></thead><tbody>
+<tr><td>單一 agent</td><td>20 分鐘</td><td>9 美元</td><td>畫面像樣，但遊戲不能玩：角色對操作沒有反應</td></tr>
+<tr><td>完整的三角色 harness</td><td>6 小時</td><td>200 美元</td><td>遊戲能玩，編輯器也更完整，仍有些小問題</td></tr></tbody></table>
+<p class="soft">這是文章裡的單次比較，不是通用的倍率。</p>
+<p>貴了 20 倍以上。值不值得，要看單一 agent 的結果能不能用。以下情況不要用：</p>
+<ul>
+<li><b>模型自己就做得好。</b>Evaluator 不是一定要有。工作超出模型獨自能穩定做好的範圍時，它才划算；在範圍內，只是多付錢。</li>
+<li><b>對錯能寫成測試。</b>用 M2-02 的程式驗證，便宜、快速，結果也固定。</li>
+<li><b>需求已經很清楚。</b>你有完整的規格，就不需要 planner。</li>
+<li><b>Evaluator 感受不到成果。</b>團隊做音樂製作工具時，Claude 聽不到聲音，所以對音樂好不好聽，回饋的幫助有限。</li>
+<li><b>要馬上回應使用者。</b>這是跑幾小時的背景工作。</li>
+</ul>
+<h3>失敗模式</h3>
+<table><thead><tr><th>會發生什麼</th><th>處理</th></tr></thead><tbody>
+<tr><td>Evaluator 找到問題，又說服自己不嚴重，照樣放行</td><td>由程式判斷：只要列出問題，就不算通過</td></tr>
+<tr><td>Evaluator 只看表面，沒有測深層的功能</td><td>先約定要測什麼（M2-04），並由程式記錄它實際操作過什麼</td></tr>
+<tr><td>Generator 改規格，或自己寫一份通過的驗收結果</td><td>不給它寫入這些檔案的權限</td></tr>
+<tr><td>規格方向就錯了，三個角色一起把錯的東西做好</td><td>開工前由真人看過規格，這是最便宜的檢查點</td></tr>
+<tr><td>越改越複雜，後面的版本不一定比較好</td><td>每輪留下紀錄，由真人比較；設定輪數上限</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/02-harnesses-and-memory/03-planner-generator-evaluator/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>單一 agent 與三個角色，做同一個訂單匯出頁。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>6 項測試：退回與修正、停損、權限、沒操作不算數</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：檢查規格、判斷結論、調度三個角色</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
+<tr><td><code>../../shared/workspace.ts</code></td><td>記憶體裡的檔案與 git，和 M2-01 相同</td></tr></tbody></table>
+
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡怎麼做</th><th>真實環境</th></tr></thead><tbody>
+<tr><td>三個角色</td><td><code>main.ts</code> 用三個 <code>fakeLlm</code>，各有自己的劇本。練習沒有模型，角色是一般函式</td><td>可能誤解規格、改不好、看漏問題</td></tr>
+<tr><td>應用程式</td><td>每一頁是一個 JSON 檔，寫著按鈕和它的功能</td><td>前端、後端與資料庫</td></tr>
+<tr><td>操作畫面</td><td><code>click</code> 查 JSON，回傳一句話</td><td>啟動伺服器，用 Playwright 開瀏覽器、點擊、看截圖</td></tr>
+<tr><td>檔案與 git</td><td>記憶體的 <code>Workspace</code></td><td>磁碟與真的 git</td></tr></tbody></table>
+<p>所以測試通過，只證明<b>順序、權限、交接與停損</b>是對的。它不能證明真的模型會發現這個 bug，更不能證明它有審美或 QA 的能力：「按了沒反應」這句意見是劇本寫好的。這裡也沒有版面、截圖、等待載入或時好時壞的測試。</p>
+<p>範例的 token 是 <code>approxTokens</code> 的<b>估算值，不是真的 tokenizer 結果，也不是計費依據</b>：單一 agent 3 次請求、約 645；三個角色 16 次請求、約 4,408。只能看出多了幾倍的呼叫。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：用工具決定權限。</b></p>
+<pre data-lang="ts">const writeApp = (ws) =&gt; ({
+  spec: { name: "write_file", … },
+  run: (input) =&gt; {
+    const path = stringField(input, "path");
+    if (!/^app\/[\w-]+\.json$/.test(path)) throw new Error(`只能寫入 app/ 底下的 .json，不能寫 ${path}`);
+    ws.write(path, stringField(input, "text"));
+    return "已寫入";
+  },
+});</pre>
+<p>規則列出<b>允許的樣子</b>，所以 <code>spec.json</code>、<code>qa/…</code> 和 <code>app/../spec.json</code> 都會被擋下。Generator 拿到 <code>read_file</code> 和這個工具；evaluator 拿到 <code>read_file</code> 和 <code>click</code>，沒有任何寫入的工具。這是 M0-09 的防呆：不是拜託它別改，而是沒有東西可以改。</p>
+<p><b>第二段：驗收。</b></p>
+<pre data-lang="ts">export async function evaluate(llm, ws, sprint) {
+  const clicked = [];
+  const result = await runAgent(llm, { system: EVALUATOR, tools: [readFile(ws), clickTool(ws, clicked)], … }, `驗收 sprint…`);  // 1
+  const review = JSON.parse(result.text);
+  if (…) throw new Error("驗收結果格式錯誤");
+  if (clicked.length === 0) return { verdict: "fail", findings: ["evaluator 沒有實際操作，這次驗收不算數"] };                    // 2
+  return review;
+}</pre>
+<ol>
+<li><code>runAgent</code> 每次都從新的歷史開始，所以 evaluator 看不到 generator 的說法。</li>
+<li>有沒有操作，由 <code>clickTool</code> 在執行時記錄，<b>不問 evaluator</b>。模型說「我測過了」不算證據。</li>
+</ol>
+<p><b>第三段：調度。</b></p>
+<pre data-lang="ts">for (const sprint of spec.sprints) {
+  let passed = false;
+  for (let round = 1; round &lt;= maxRounds &amp;&amp; !passed; round++) {
+    await generate(llms.generator, ws, sprint, round &gt; 1 ? reviewPath(sprint.id, round - 1) : undefined);   // 1
+    const review = await evaluate(llms.evaluator, ws, sprint);
+    ws.write(reviewPath(sprint.id, round), JSON.stringify(review, null, 2));                                // 2
+    passed = review.verdict === "pass" &amp;&amp; review.findings.length === 0;                                     // 3
+  }
+  if (!passed) return { status: "needs_human", … };                                                         // 4
+  ws.commit(`通過 ${sprint.id}`);
+}</pre>
+<ol>
+<li>第一輪沒有意見，之後指向上一輪的驗收檔案。</li>
+<li>由程式寫入，每一輪都是新的檔案，不覆蓋舊的。</li>
+<li>說「通過」卻又列出問題，以問題為準。</li>
+<li>停在這裡，不做下一個 sprint。</li>
+</ol>
+<p>和 M2-02 有一點不同：沒通過時<b>不還原</b>，generator 在原本的成果上修改。因為意見是針對這一版寫的，還原之後就對不上了。如果改幾輪都沒有起色，才值得考慮丟掉重來。</p>
+
+<h2>確認你真的懂了</h2>
+<p>前四題判斷：這件事該由哪個角色做？</p>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：做一個沒有人能替自己蓋章的調度者</h2>
+<p>打開 <code>exercise.ts</code>，完成三個函式。這裡沒有模型，三個角色都是測試給的函式，有的會故意作弊。</p>
+<h3>1. <code>acceptPlan(data)</code></h3>
+<p>檢查 planner 交出的清單。型別是 <code>unknown</code>，意思是「還不知道是什麼」，使用前要逐步確認：先確認是陣列，再確認每一項是物件、欄位是字串。<code>id</code> 會變成檔名，所以只允許安全的字元，否則 <code>../spec</code> 會寫到別的地方。</p>
+<h3>2. <code>decideReview(review)</code></h3>
+<p>把模型的結論變成「通過」或「不通過」。原則是<b>只有完全符合才通過，其他一律不通過</b>，而且要說得出原因。</p>
+<table><thead><tr><th>收到</th><th>結果</th></tr></thead><tbody>
+<tr><td><code>pass</code>，操作過，沒有問題</td><td>通過</td></tr>
+<tr><td><code>pass</code>，但列出「沒有反應，但不嚴重」</td><td>不通過，問題原樣交回</td></tr>
+<tr><td><code>pass</code>，但 <code>tested</code> 是空的</td><td>不通過，說明沒有操作紀錄</td></tr>
+<tr><td><code>fail</code>，但沒寫原因</td><td>不通過，自己補上說明</td></tr>
+<tr><td><code>null</code>，或缺少欄位</td><td>不通過，不要拋出錯誤</td></tr></tbody></table>
+<h3>3. <code>runHarness(ws, request, roles, maxRounds)</code></h3>
+<p>建議先寫一個處理「一輪」的內部函式，再用兩層迴圈包起來。幾個關鍵：</p>
+<ul>
+<li>這裡 generator 拿到完整的 <code>ws</code>，所以要<b>事後檢查</b>：執行前記下 <code>app/</code> 以外所有檔案的內容，執行後逐一比較，不同就改回來。新增和刪除的檔案也算。</li>
+<li>不要用 <code>ws.reset()</code>，它會連 <code>app/</code> 的成果一起丟掉。而且 generator 可能自己 commit，<code>reset()</code> 就會退回到被改過的版本，這是 M2-02 提過的漏洞。比較內容則不受影響。</li>
+<li>Generator 中斷時，仍然要做上面的檢查。它可能先改了規格才出錯。</li>
+<li>只交給 evaluator 三個讀取的方法，做成一個新的物件。直接傳 <code>ws</code>，即使型別寫著唯讀，執行時仍然能寫入。</li>
+<li>角色拿到的 sprint 要用 <code>structuredClone</code> 複製，否則它改了目標，下一輪就跟著變簡單。</li>
+</ul>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>規格不合格就不開工，也不留下任何檔案</td></tr>
+<tr><td>2</td><td>矛盾、沒操作、格式錯誤的結論，都不算通過，而且有原因</td></tr>
+<tr><td>3</td><td>順序正確；意見只傳給下一輪，換 sprint 就清空；checkpoint 數量正確</td></tr>
+<tr><td>4</td><td>七種作弊：改規格、刪規格、自己寫驗收結果、偷偷 commit 等</td></tr>
+<tr><td>5</td><td>Evaluator 不能寫入；角色改了手上的資料也沒有影響</td></tr>
+<tr><td>6</td><td>輪數剛好，中斷也算一輪；不合理的 <code>maxRounds</code> 要拒絕</td></tr></tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 6 項全過：</p>
+<pre data-lang="sh">node --test 02-harnesses-and-memory/03-planner-generator-evaluator/exercise.test.ts</pre>
+<p>還沒動手時，6 項都顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 顯示「規格不合格，不可以開工」：先寫入 <code>spec.json</code> 才檢查。</li>
+<li>測試 2 顯示「說通過卻列出問題，要退回」：只看了 <code>verdict</code>。</li>
+<li>測試 2 顯示 <code>Cannot destructure property 'verdict' of 'review' as it is null</code>：沒有處理 <code>null</code>。</li>
+<li>測試 3 顯示「只傳上一輪的意見，換 sprint 要清空」：意見越疊越多，或帶到了下一個 sprint。</li>
+<li>測試 4 顯示「沒有擋下：動到 application.txt」：用 <code>startsWith("app")</code> 判斷，少了後面的斜線。</li>
+<li>測試 4 顯示「恢復其他檔案，保留 app/」：用了 <code>reset()</code>，把成果也丟掉了。</li>
+<li>測試 5 的結果出現「evaluator 不該拿到 write」：把整個 <code>ws</code> 傳給 evaluator。</li>
+<li>測試 6 顯示「沒有擋下 maxRounds 1.5」：只檢查了小於 1。用 <code>Number.isInteger</code>，它也會擋下 <code>NaN</code> 與 <code>Infinity</code>。</li>
+</ul>
+<p>想看單一 agent、修正後通過，以及到上限停下來三種結果，可以執行：</p>
+<pre data-lang="sh">node 02-harnesses-and-memory/03-planner-generator-evaluator/main.ts</pre>
+
+<h2>回想前幾課</h2>
+<p>1. M0-07 說，沒通過時要回傳問題最少的一版。這課為什麼是保留現場、交給真人？<br>2. M1-06 的 sub-agent 和這課的 evaluator，都用全新的 context。目的一樣嗎？<br>3. M2-02 的 <code>feature_mark_passing</code> 和這課的「由程式寫入驗收結果」，共同的原則是什麼？</p>
+<details><summary>看答案</summary><ol><li>一封信可以直接挑一版送出；應用程式的 sprint 沒通過，代表功能不能用，選哪一版都不該往下做。真人需要看到最後的狀態和每一輪的意見，才能判斷是規格、環境還是能力的問題。</li><li>不一樣。Sub-agent 是為了不讓搜尋的雜訊進入主視窗；evaluator 是為了<b>不受做的人影響</b>，獨立判斷。</li><li>「完成」只能由驗證過的程式寫下，做事的 agent 沒有這個權限。</li></ol></details>
+
+<h2>接下來</h2>
+<p>三個角色分開了，但還有兩個漏洞。Generator 認為「能下載」就是完成，evaluator 卻期待空的日期範圍也有提示，兩邊的標準不同，只會一直退回。而 evaluator 自己太寬或太嚴，也沒有人檢查。<a href="04-sprint-contract-and-calibration.html">M2-04</a> 會在動手前先談好標準，再檢查驗收的人可不可信。</p>
+<p><b>想一個你做過、上線後才發現「看起來完成了」的功能</b>，寫下 evaluator 要做哪三個操作才會發現，貼給我，我來看有沒有漏掉的。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/harness-design-long-running-apps#the-architecture">Harness design for long-running application development</a>〉，附錄有 planner 寫出的規格範例。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "單一 agent": { steps: [
+    ["model", "寫好「匯出」，接上建立工作的功能"],
+    ["model", "寫好「下載」按鈕，但沒有接上功能"],
+    ["model", "檢查自己的成果：「兩項功能都完成了，介面完整，操作流暢」"],
+    ["code", "沒有人驗收，直接結束"]],
+    sum: "3 次請求，約 645 tokens（估算）。實際按「下載」，沒有任何反應。" },
+  "三個角色": { steps: [
+    ["model", "Planner：把一句需求寫成兩個 sprint"],
+    ["model", "Generator 完成「匯出」；evaluator 按下按鈕，看到工作編號，通過"],
+    ["code", "commit，進入下一個 sprint"],
+    ["model", "Generator 做「下載」，犯了同樣的錯"],
+    ["model", "Evaluator 按「下載」：沒有任何反應，退回"],
+    ["code", "把意見寫入 qa/download-1.json，再交給 generator"],
+    ["model", "Generator 讀取意見，接上下載功能"],
+    ["model", "Evaluator 重新操作：取得 orders.csv，通過"]],
+    sum: "16 次請求，約 4,408 tokens（估算）。兩項功能實際都能用，代價是好幾倍的呼叫。" },
+  "一直修不好": { steps: [
+    ["model", "Generator 做「下載」，按了沒反應，退回"],
+    ["model", "第 2 輪：說「已修正」，實際沒有改變，退回"],
+    ["model", "第 3 輪：還是一樣，退回"],
+    ["code", "到達 3 輪上限，停止並標示 needs_human"],
+    ["code", "保留最後的成果與三份驗收意見，不 commit"]],
+    sum: "已通過的「匯出」有 checkpoint，不受影響。真人看得到每一輪發生什麼事，不必從頭調查。" }
+});
+quiz(document.getElementById("quiz"), ["Planner", "Generator", "Evaluator"], [
+  { q: "決定「客服可以查看過去的匯出紀錄」要不要包含在產品裡。", a: 0, why: "這是範圍，屬於規格。" },
+  { q: "決定匯出紀錄要存在哪一張資料表。", a: 1, why: "這是實作細節。Planner 太早決定，猜錯了會影響後面每個 sprint。" },
+  { q: "打開頁面，選一段沒有訂單的日期，看會發生什麼事。", a: 2, why: "像使用者一樣操作，找出做的人沒想到的情況。" },
+  { q: "發現下載按鈕沒反應之後，把它接上功能。", a: 1, why: "Evaluator 只說出問題。它一旦動手修改，就變成在驗收自己的成果。" },
+  { q: "Evaluator 回傳 verdict 是 pass，findings 寫著「空白日期會當掉，但很少發生」。程式該怎麼做？", options: ["依 verdict 判定通過", "判定不通過，把問題交給 generator", "再問一次 evaluator 是否確定"], a: 1, why: "找到問題又說服自己放行，是團隊實際觀察到的行為。由程式規定「有問題就不通過」，它就沒有機會心軟。" },
+  { q: "把驗收交給獨立的 evaluator，主要的好處是什麼？", options: ["獨立的模型天生比較嚴格", "它不受做的人影響，而且比較容易調整得嚴格", "可以省下 generator 的 token"], a: 1, why: "分開之後，它仍然傾向寬容，要另外調整。但調整一個獨立的 evaluator，比讓做的人批評自己容易。整體的 token 會變多。" },
+  { q: "工作是「把 30 支 API 的日期格式改成 ISO 8601」，已經有完整的測試。該用哪一種？", options: ["三個角色的 harness", "M2-02 的功能清單，用測試驗證", "單次呼叫，一次改完"], a: 1, why: "需求清楚，對錯也能由程式判斷，planner 和 evaluator 幫不上忙。項目多，所以仍然要逐項推進。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</body></html>

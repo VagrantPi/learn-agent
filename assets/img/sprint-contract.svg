@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="470" fill="#fff"/>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M212 108H282"/><path d="M482 108H552"/><path d="M732 108H802"/><path d="M385 158V196H115V164"/><path d="M212 338H282"/><path d="M482 338H552"/><path d="M732 338H802"/><path d="M645 388V426H385V394"/></g>
+<rect x="20" y="60" width="190" height="96" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="115" y="102" font-weight="700" fill="#3f7a1d">Generator</text><text x="115" y="132" font-size="17" fill="#5b5d54">提出契約</text>
+<rect x="290" y="60" width="190" height="96" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="385" y="102" font-weight="700" fill="#3f7a1d">Evaluator</text><text x="385" y="132" font-size="17" fill="#5b5d54">審查能不能判斷</text>
+<rect x="560" y="60" width="170" height="96" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="645" y="102" font-weight="700" fill="#5a4fae">凍結契約</text><text x="645" y="132" font-size="17" fill="#5b5d54">之後不能改</text>
+<rect x="810" y="60" width="170" height="96" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="895" y="102" font-weight="700" fill="#3f7a1d">實作、驗收</text><text x="895" y="132" font-size="17" fill="#5b5d54">逐條附上證據</text>
+<rect x="20" y="290" width="190" height="96" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="115" y="332" font-weight="700" fill="#33342f">樣本</text><text x="115" y="362" font-size="17" fill="#5b5d54">真人已判斷好壞</text>
+<rect x="290" y="290" width="190" height="96" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="385" y="332" font-weight="700" fill="#3f7a1d">Evaluator</text><text x="385" y="362" font-size="17" fill="#5b5d54">看不到真人的答案</text>
+<rect x="560" y="290" width="170" height="96" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="645" y="332" font-weight="700" fill="#5a4fae">程式比較</text><text x="645" y="362" font-size="17" fill="#5b5d54">誤放行、誤攔截</text>
+<rect x="810" y="290" width="170" height="96" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="895" y="332" font-weight="700" fill="#5a4fae">再次確認</text><text x="895" y="362" font-size="17" fill="#5b5d54">用保留的樣本</text>
+<g fill="#33342f" font-size="18"><text x="20" y="38" text-anchor="start" font-weight="700">每個 sprint，動手之前</text><text x="20" y="268" text-anchor="start" font-weight="700">正式使用之前，先校準</text><text x="517" y="94">同意</text><text x="250" y="220">有意見，修改後再提</text><text x="515" y="452">判斷不同，就調整標準</text><text x="767" y="324">合格</text></g>
+</svg>

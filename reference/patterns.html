@@ -276,6 +276,38 @@
 <dd><b>失敗時</b><span>也要重測已完成的功能，才會發現互相影響。測試不穩定就先修測試。工具看不到的地方，例如瀏覽器原生的 alert，改由真人確認。</span></dd>
 <dd><b>成本</b><span>比單元測試慢，而且項目越多越久。平常跑相關項目，定期跑全部。</span></dd>
 <dd><b>課程</b><span><a href="../lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">M2-02</a></span></dd>
+<dt id="p-three-roles">三角色分離（Planner／Generator／Evaluator）</dt>
+<dd><b>定義</b><span>一個寫規格、一個實作、一個實際操作並驗收，只透過檔案交接。</span></dd>
+<dd><b>後端類比</b><span>PM、工程師與 QA 分工，作者不能核准自己的 PR。</span></dd>
+<dd><b>適合</b><span>需求模糊、要靠操作與判斷才知道好壞，而且單一 agent 做不穩。</span></dd>
+<dd><b>不要用</b><span>模型獨自就做得好、對錯能寫成測試，或需要馬上回應。</span></dd>
+<dd><b>失敗時</b><span>意見寫進檔案，退回修改。到輪數上限就保留現場，交給真人。Evaluator 列出問題卻說通過，以問題為準。</span></dd>
+<dd><b>成本</b><span>很高。三個角色加上多輪驗收，時間與 token 都是單一 agent 的好幾倍以上。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/02-harnesses-and-memory/03-planner-generator-evaluator.html">M2-03</a></span></dd>
+<dt id="p-sprint-contract">Sprint contract</dt>
+<dd><b>定義</b><span>動手前，由實作與驗收的角色談好交付項目與可以驗證的標準。</span></dd>
+<dd><b>後端類比</b><span>前後端開工前先定好的 API 契約。</span></dd>
+<dd><b>適合</b><span>規格寫得高階，兩邊對「完成」的想像可能不同。</span></dd>
+<dd><b>不要用</b><span>還在探索方向，或一條測試就能說清楚。</span></dd>
+<dd><b>失敗時</b><span>談不攏就設輪數上限，請真人決定，不能在沒有共識時開工。談定後凍結，要改就重新談。</span></dd>
+<dd><b>成本</b><span>開工前多幾次文字來回，通常比做完再重做便宜。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04</a></span></dd>
+<dt id="p-evaluator-calibration">Evaluator 校準</dt>
+<dd><b>定義</b><span>用真人判斷過的好壞樣本，檢查 evaluator 錯在哪個方向，再調整。</span></dd>
+<dd><b>後端類比</b><span>用標準砝碼檢查磅秤。</span></dd>
+<dd><b>適合</b><span>Evaluator 的結論會決定要不要放行。</span></dd>
+<dd><b>不要用</b><span>真人之間也沒有共識，或只用一兩次。</span></dd>
+<dd><b>失敗時</b><span>誤放行多就補上要測的邊界，誤攔截多就刪掉沒人要的標準。用保留的樣本確認，沒有過擬合。</span></dd>
+<dd><b>成本</b><span>要花真人標註的時間。模型、prompt 或產品改變後要重做。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04</a></span></dd>
+<dt id="p-simplify-harness">簡化 harness</dt>
+<dd><b>定義</b><span>定期檢查每個零件是否還有用，拿掉模型已經做得到的部分。</span></dd>
+<dd><b>後端類比</b><span>移除不再需要的 feature flag 與相容層。</span></dd>
+<dd><b>適合</b><span>換了新模型，或流程又慢又貴。</span></dd>
+<dd><b>不要用</b><span>權限、核准這類控制風險的檢查，和模型能力無關，要留著。</span></dd>
+<dd><b>失敗時</b><span>結果變差就把那個零件加回來。一次只拿掉一個，才知道是哪一個造成的。</span></dd>
+<dd><b>成本</b><span>要重跑比較，換來長期較低的費用與延遲。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04</a></span></dd>
 </dl>
 <h2>上線前檢查</h2>
 <ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>

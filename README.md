@@ -9,7 +9,7 @@
 - 沒串過 LLM API，從 [M0-00 LLM API 與 tool_use](lessons/00-foundations/00-llm-api-basics.html) 開始，後面每一課都建立在它上面
 - 遇到不認識的詞，查[術語表](reference/glossary.html)，每個詞都有白話定義、後端類比與出處
 
-目前所有已上線的課程（M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-02），以及 [Pattern 速查表](reference/patterns.html)與[術語表](reference/glossary.html)，都已符合這個標準。
+目前所有已上線的課程（共 23 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-04），以及 [Pattern 速查表](reference/patterns.html)與[術語表](reference/glossary.html)，都已符合這個標準。
 
 ## 怎麼上課
 
@@ -73,12 +73,18 @@
 | M2-01 [跨 session 交接](lessons/02-harnesses-and-memory/01-cross-session-handoff.html) | `code/02-harnesses-and-memory/01-cross-session-handoff/` | The long-running agent problem、Environment management、Getting up to speed |
 | M2-02 [功能清單與逐項推進](lessons/02-harnesses-and-memory/02-feature-list-and-incremental-progress.html) | `code/02-harnesses-and-memory/02-feature-list-and-incremental-progress/` | Feature list、Incremental progress、Testing |
 
+單元 2B 的來源是〈[Harness design for long-running application development](https://www.anthropic.com/research/harness-design-long-running-apps)〉（Anthropic，2026-03-24）。
+
+| 課 | 程式 | 對應原文 |
+|---|---|---|
+| M2-03 [規劃、實作與驗收分開](lessons/02-harnesses-and-memory/03-planner-generator-evaluator.html) | `code/02-harnesses-and-memory/03-planner-generator-evaluator/` | Why naive implementations fall short、Scaling to full-stack coding |
+| M2-04 [Sprint contract 與校準](lessons/02-harnesses-and-memory/04-sprint-contract-and-calibration.html) | `code/02-harnesses-and-memory/04-sprint-contract-and-calibration/` | Frontend design、Running the harness、Iterating on the harness |
+
 ### Roadmap
 
 以下尚未開始：
 
-- 單元 2B（下一個）：[Harness design for long-running application development](https://www.anthropic.com/research/harness-design-long-running-apps)（Anthropic，2026-03-24）
-- 單元 2C：[The components of agent memory](https://www.anthropic.com/research/components-of-agent-memory)（Anthropic，2026-11-06）
+- 單元 2C（下一個）：[The components of agent memory](https://www.anthropic.com/research/components-of-agent-memory)（Anthropic，2026-11-06）
 
 複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)
 
@@ -125,6 +131,8 @@ M1-04 到 M1-08 的 token 也是近似值，模型的回答與摘要由假模型
 M1-07、M1-08 用 `node:vm` 執行程式，只供離線示範，不是安全邊界。不要用它執行真的模型寫的程式。
 
 M2-01、M2-02 的檔案與 git 都在記憶體裡模擬（`code/shared/workspace.ts`），不會執行真的 `git`，也不會寫入磁碟。失敗情境由劇本重現，不是 Claude 的實際成功率。
+
+M2-03 的應用程式與點擊也是模擬的，沒有開啟瀏覽器。M2-04 用一般函式當 evaluator 來示範校準。兩課都不能證明真的模型會驗收得一樣好。
 
 在 `code/` 執行全部測試：`npm run typecheck && npm test && npm run test:solutions`
 

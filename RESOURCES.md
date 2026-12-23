@@ -62,14 +62,14 @@
   上文附的範例，包含 initializer 與 coding agent 的完整 prompt。用於：單元 2A 之後，用真的模型試一次。
 - [Prompting best practices（Claude Platform Docs）](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)
   包含跨多個 context 工作的現行官方建議。用於：M2-01，撰寫開工 prompt 前查證。
+- [Harness design for long-running application development（Anthropic，2026-03-24）](https://www.anthropic.com/research/harness-design-long-running-apps)
+  把規劃、實作與驗收分給不同角色，以及如何簡化 harness。單元 2B 的主線。用於：M2-03、M2-04。
 
 ## Roadmap
 
 還沒整合進課程的來源：
 
-- 單元 2B（下一個）：[Harness design for long-running application development（Anthropic，2026-03-24）](https://www.anthropic.com/research/harness-design-long-running-apps)
-  把規劃、實作與評估分給不同角色的長任務 harness。
-- 單元 2C：[The components of agent memory（Anthropic，2026-11-06）](https://www.anthropic.com/research/components-of-agent-memory)
+- 單元 2C（下一個）：[The components of agent memory（Anthropic，2026-11-06）](https://www.anthropic.com/research/components-of-agent-memory)
 
 ## Wisdom (Communities)
 
