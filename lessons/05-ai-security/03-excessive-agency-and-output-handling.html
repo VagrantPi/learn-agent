@@ -7,7 +7,7 @@
 <main>
 <h1>模型說的話，不能直接變成動作</h1>
 <p class="lead">客人說包裹還沒收到。客服助理判斷「遺失了」，於是退款，還順手刪掉訂單。其實系統紀錄寫著已送達。這次沒有人攻擊它，它只是說錯了，而你給了它足夠的權限把錯誤變成損失。這課處理三項風險：給太多能力（LLM03）、錯的答案被當真（LLM07），以及輸出沒檢查就拿去用（LLM10）。學完後，你能替模型的每一個動作和每一段文字，都加上一道由程式執行的關卡。</p>
-<p>先備知識：<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的真人核准、<a href="../04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03</a> 的工具執行前 hook，以及 <a href="01-prompt-injection-and-hidden-context.html">M5-01</a> 的「假設模型已經上當」。</p>
+<p>先備知識：<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的<a href="../../reference/glossary.html#g-human-approval">真人核准</a>、<a href="../04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03</a> 的工具執行前 <a href="../../reference/glossary.html#g-lifecycle-hook">hook</a>，以及 <a href="01-prompt-injection-and-hidden-context.html">M5-01</a> 的「假設模型已經上當」。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -29,9 +29,9 @@
 <h2>三項風險，差在哪裡？</h2>
 <div class="note"><p><b>怎麼看出處：</b>沒有特別標示的說明來自 OWASP LLM Top 10 2026 原檔（2026-08-04）。前課附課號，「補充」是我們加的工程建議。</p></div>
 <table><thead><tr><th></th><th>問的問題</th><th>這次的例子</th></tr></thead><tbody>
-<tr><td><b>LLM07</b> Misinformation</td><td>內容是<b>對的</b>嗎？</td><td>「A1 遺失了」是錯的</td></tr>
-<tr><td><b>LLM03</b> Excessive Agency</td><td>它<b>能做</b>這件事嗎？</td><td>客服助理不需要刪除訂單</td></tr>
-<tr><td><b>LLM10</b> Improper Output Handling</td><td>文字<b>怎麼被使用</b>？</td><td>回答直接放進網頁或 SQL</td></tr></tbody></table>
+<tr><td><b>LLM07</b> <a href="../../reference/glossary.html#g-misinformation">Misinformation</a></td><td>內容是<b>對的</b>嗎？</td><td>「A1 遺失了」是錯的</td></tr>
+<tr><td><b>LLM03</b> <a href="../../reference/glossary.html#g-excessive-agency">Excessive Agency</a></td><td>它<b>能做</b>這件事嗎？</td><td>客服助理不需要刪除訂單</td></tr>
+<tr><td><b>LLM10</b> <a href="../../reference/glossary.html#g-improper-output-handling">Improper Output Handling</a></td><td>文字<b>怎麼被使用</b>？</td><td>回答直接放進網頁或 SQL</td></tr></tbody></table>
 <p>三者要分開處理，因為解法不通用。把 HTML 跳脫得再乾淨，也擋不住一筆錯誤的退款。查證得再仔細，也擋不住一段會被瀏覽器執行的文字。</p>
 <figure><img src="../../assets/img/agency-and-sinks.svg" width="1000" height="600" alt="模型輸出分成兩條路。上面是動作：依序經過有沒有這個工具、這個人可不可以、程式查證與真人核准，才會執行。下面是文字：依照去處分別處理，SQL 用參數，網頁用跳脫，連結用協定白名單">
 <figcaption>上排管動作，下排管文字。每一格都由程式執行，不靠模型自律。</figcaption></figure>
@@ -41,7 +41,7 @@
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="過度授權的三個根源"><table style="min-width:700px"><thead><tr><th>根源</th><th>例子</th><th>對策</th><th>像後端的</th></tr></thead><tbody>
 <tr><td><b>功能太多</b></td><td>只要讀文件，工具卻也能修改和刪除。或是試用過的舊工具忘了拿掉</td><td>不需要的工具就不要給</td><td>沒有用到的 API 端點就關掉</td></tr>
 <tr><td><b>權限太大</b></td><td>查詢工具用的資料庫帳號，也能 <code>DELETE</code>。或是所有人共用一個管理員身分</td><td>用使用者自己的身分執行，並限縮範圍</td><td>IAM 角色、OAuth scope</td></tr>
-<tr><td><b>太自主</b></td><td>刪除文件前，沒有問過任何人</td><td>影響大的動作要真人核准</td><td>正式環境部署要有人按同意</td></tr></tbody></table></div>
+<tr><td><b>太自主</b></td><td>刪除文件前，沒有問過任何人</td><td>影響大的動作要<a href="../../reference/glossary.html#g-human-approval">真人核准</a></td><td>正式環境部署要有人按同意</td></tr></tbody></table></div>
 <h3>檢查的順序</h3>
 <ol>
 <li><b>工具在不在？</b>最便宜，也最可靠。不存在的工具，怎麼被騙都用不了。</li>
@@ -88,11 +88,11 @@
 <tr><td><b>終端機、log</b></td><td>控制字元改變畫面，藏住真正的內容</td><td>移除或換成看得見的寫法</td></tr></tbody></table></div>
 <p>圖片那一列最容易忽略，因為<b>使用者什麼都不用點</b>。聊天畫面把 Markdown 圖片顯示出來的那一刻，請求就送出去了。</p>
 <h3>為什麼不能統一清乾淨一次？</h3>
-<p>因為「危險的符號」由去處決定。單引號在 SQL 很危險，在 JSON 沒事；<code>&lt;</code> 在網頁很危險，在 SQL 參數裡只是一個字。如果一進來就全部換掉，資料庫會存到 <code>&amp;lt;</code>，之後寄信、匯出報表都會出現奇怪的字。所以要<b>存原文，在送出的那一刻，依去處處理</b>（補充）。</p>
+<p>因為「危險的符號」由<a href="../../reference/glossary.html#g-sink">去處</a>決定。單引號在 SQL 很危險，在 JSON 沒事；<code>&lt;</code> 在網頁很危險，在 SQL 參數裡只是一個字。如果一進來就全部換掉，資料庫會存到 <code>&amp;lt;</code>，之後寄信、匯出報表都會出現奇怪的字。所以要<b>存原文，在送出的那一刻，依去處處理</b>（補充）。</p>
 <h3>欄位名稱不能用參數</h3>
-<p>參數化查詢只能放<b>值</b>，不能放欄位名稱和 <code>ORDER BY</code>。這裡要用對照表：模型說 <code>total</code>，程式查表得到 <code>total_amount</code>，查不到就拒絕。模型的文字永遠不會出現在 SQL 裡（補充）。</p>
+<p><a href="../../reference/glossary.html#g-parameterized-query">參數化查詢</a>只能放<b>值</b>，不能放欄位名稱和 <code>ORDER BY</code>。這裡要用對照表：模型說 <code>total</code>，程式查表得到 <code>total_amount</code>，查不到就拒絕。模型的文字永遠不會出現在 SQL 裡（補充）。</p>
 <h3>JSON 正確，不代表安全</h3>
-<p>Structured output 保證的是格式。<code>{"orderBy": "password_hash"}</code> 是完全合法的 JSON。所以解析之後，還要檢查每一個值在不在允許的範圍（補充）。</p>
+<p><a href="../../reference/glossary.html#g-structured-outputs">Structured output</a> 保證的是格式。<code>{"orderBy": "password_hash"}</code> 是完全合法的 JSON。所以解析之後，還要檢查每一個值在不在允許的範圍（補充）。</p>
 
 <h2>什麼時候不用做這麼多？</h2>
 <ul>
@@ -110,8 +110,8 @@
 
 <h2>和其他課的分界</h2>
 <table><thead><tr><th>課</th><th>重點</th><th>這課的角度</th></tr></thead><tbody>
-<tr><td>M0-08</td><td>迴圈裡要有真人核准</td><td>核准綁定哪一個請求、多久失效</td></tr>
-<tr><td>M4-03</td><td>在哪裡攔截（hook）</td><td>攔截時要檢查什麼</td></tr>
+<tr><td>M0-08</td><td>迴圈裡要有<a href="../../reference/glossary.html#g-human-approval">真人核准</a></td><td>核准綁定哪一個請求、多久失效</td></tr>
+<tr><td>M4-03</td><td>在哪裡攔截（<a href="../../reference/glossary.html#g-lifecycle-hook">hook</a>）</td><td>攔截時要檢查什麼</td></tr>
 <tr><td>M5-01</td><td>不可信的內容進來</td><td>不可信的內容出去</td></tr>
 <tr><td>單元 5B（從 <a href="05-agentic-goals-tools-and-identity.html">M5-05</a> 開始）</td><td>多個 agent 互相委派、串接工具、繼承身分</td><td>這課只看一個應用程式的邊界</td></tr></tbody></table>
 
@@ -126,7 +126,7 @@
 <h3>檔案導覽</h3>
 <p>都在 <code>code/05-ai-security/03-excessive-agency-and-output-handling/</code>，建議照這個順序讀：</p>
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
-<tr><td><code>main.ts</code></td><td>過度授權與最小權限的對照，加上三種去處。先讀這份</td></tr>
+<tr><td><code>main.ts</code></td><td><a href="../../reference/glossary.html#g-excessive-agency">過度授權</a>與<a href="../../reference/glossary.html#g-least-privilege">最小權限</a>的對照，加上三種<a href="../../reference/glossary.html#g-sink">去處</a>。先讀這份</td></tr>
 <tr><td><code>main.test.ts</code></td><td>5 項測試，檢查訂單有沒有真的被改</td></tr>
 <tr><td><code>exercise.ts</code></td><td>你要完成的練習：政策、連結、查詢</td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 7 項驗收條件</td></tr>
@@ -135,7 +135,7 @@
 <table><thead><tr><th></th><th>這裡</th><th>真實情況</th></tr></thead><tbody>
 <tr><td>模型</td><td><code>main.ts</code> 用 <code>fakeLlm</code>，每次都說錯。練習沒有模型，是一般函式</td><td>大部分時候是對的，所以更難發現</td></tr>
 <tr><td>SQL 與 HTML</td><td>只是字串，沒有資料庫，也沒有瀏覽器</td><td>用資料庫套件與前端框架，不要自己寫跳脫</td></tr>
-<tr><td>真人核准</td><td>測試傳入的函式</td><td>要顯示完整內容，並驗證核准的人有資格</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-human-approval">真人核准</a></td><td>測試傳入的函式</td><td>要顯示完整內容，並驗證核准的人有資格</td></tr>
 <tr><td>令牌</td><td>測試給的簡單字串，存在記憶體</td><td>無法猜測的隨機值，存在共用的資料庫</td></tr></tbody></table>
 <p>測試通過能證明：錯誤的判斷沒有變成動作，示範文字沒有變成語法。它不能證明所有瀏覽器與資料庫的特殊情況都處理了。</p>
 
@@ -160,7 +160,7 @@
 <table><thead><tr><th>函式</th><th>做什麼</th></tr></thead><tbody>
 <tr><td><code>createPolicy(config)</code></td><td>檢查工具、角色與核准，並留下紀錄</td></tr>
 <tr><td><code>renderLink(text, url)</code></td><td>產生安全的連結，不合格就只顯示文字</td></tr>
-<tr><td><code>queryFromModel(text, customerId, maxChars)</code></td><td>把模型的 JSON 變成參數化查詢</td></tr></tbody></table>
+<tr><td><code>queryFromModel(text, customerId, maxChars)</code></td><td>把模型的 JSON 變成<a href="../../reference/glossary.html#g-parameterized-query">參數化查詢</a></td></tr></tbody></table>
 <h3>建議的拆法</h3>
 <ol>
 <li>先做 <code>renderLink</code>，最獨立。先寫跳脫函式，再決定網址合不合格。</li>
@@ -200,7 +200,7 @@
 <pre data-lang="sh">node 05-ai-security/03-excessive-agency-and-output-handling/main.ts</pre>
 
 <h2>回想前幾課</h2>
-<p>1. M4-02 的 idempotency key 防止退款兩次。這課的一次性令牌能取代它嗎？<br>2. M1-02 說工具錯誤要能幫助模型修正。「系統紀錄不是遺失，不能退款」算好的錯誤訊息嗎？<br>3. M3-02 的 grader 該看模型說「已退款」，還是看訂單？</p>
+<p>1. M4-02 的 <a href="../../reference/glossary.html#g-idempotency">idempotency key</a> 防止退款兩次。這課的一次性令牌能取代它嗎？<br>2. M1-02 說工具錯誤要能幫助模型修正。「系統紀錄不是遺失，不能退款」算好的錯誤訊息嗎？<br>3. M3-02 的 <a href="../../reference/glossary.html#g-grader">grader</a> 該看模型說「已退款」，還是看訂單？</p>
 <details><summary>看答案</summary><ol><li>不能。令牌管的是「有沒有人同意」，idempotency key 管的是「同一筆不要做兩次」。核准後送出，但回應遺失時，重試仍然需要後者。</li><li>算。它說出原因，模型就能改成告訴客人「紀錄顯示已送達，要不要申請調查」。</li><li>看訂單。這就是 LLM07：說法不等於事實，要檢查環境的最終狀態。</li></ol></details>
 
 <h2>接下來</h2>

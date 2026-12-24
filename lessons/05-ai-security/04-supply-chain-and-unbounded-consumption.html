@@ -6,8 +6,8 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/README.md">原文（選讀）</a></nav>
 <main>
 <h1>裝進來的要審查，花出去的要有上限</h1>
-<p class="lead">一個查天氣的 MCP server 通過審查，用了三個月都沒事。某天版本號沒變，內容卻被換了。另一邊，某個客戶的程式出錯，一個晚上不停重試，早上收到一張驚人的帳單。這課處理最後三項風險：零件被動手腳（LLM04）、資料被下毒（LLM05）、用量沒有上限（LLM06）。最後把十項風險收成一張上線前的檢查表。</p>
-<p>先備知識：<a href="../01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07</a> 的 MCP、<a href="../03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08</a> 的成本，以及 <a href="03-excessive-agency-and-output-handling.html">M5-03</a> 的最小權限。</p>
+<p class="lead">一個查天氣的 <a href="../../reference/glossary.html#g-mcp-server">MCP server</a> 通過審查，用了三個月都沒事。某天版本號沒變，內容卻被換了。另一邊，某個客戶的程式出錯，一個晚上不停重試，早上收到一張驚人的帳單。這課處理最後三項風險：零件被動手腳（LLM04）、資料被下毒（LLM05）、<a href="../../reference/glossary.html#g-unbounded-consumption">用量沒有上限</a>（LLM06）。最後把十項風險收成一張上線前的檢查表。</p>
+<p>先備知識：<a href="../01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07</a> 的 <a href="../../reference/glossary.html#g-mcp">MCP</a>、<a href="../03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08</a> 的成本，以及 <a href="03-excessive-agency-and-output-handling.html">M5-03</a> 的<a href="../../reference/glossary.html#g-least-privilege">最小權限</a>。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -23,20 +23,20 @@
 
 <h2>問題：兩個都沒有人注意到</h2>
 <div class="trace" id="trace"></div>
-<p class="soft">來自 <code>main.ts</code>。沒有連網，也沒有安裝任何東西。時間由程式控制，token 數是近似估算。</p>
+<p class="soft">來自 <code>main.ts</code>。沒有連網，也沒有安裝任何東西。時間由程式控制，<a href="../../reference/glossary.html#g-token">token</a> 數是近似估算。</p>
 <p>這兩件事有一個共同點：<b>每一步看起來都正常</b>。版本號對、請求格式也對。所以要在事前訂好界線，超過就停，而不是等人發現。</p>
 
 <h2>LLM04：你信任的零件</h2>
 <div class="note"><p><b>怎麼看出處：</b>沒有特別標示的說明來自 OWASP LLM Top 10 2026 原檔（2026-08-04）。前課附課號，「補充」是我們加的工程建議。</p></div>
 <p>後端工程師對套件的風險不陌生。LLM 應用多了幾種新的零件，而且更難檢查：</p>
 <table><thead><tr><th>零件</th><th>像後端的</th><th>特別的地方</th></tr></thead><tbody>
-<tr><td>預先訓練的模型</td><td>只有執行檔的套件</td><td>看不到原始碼。掃描不出行為上的後門</td></tr>
+<tr><td>預先訓練的模型</td><td>只有執行檔的套件</td><td>看不到原始碼。掃描不出行為上的<a href="../../reference/glossary.html#g-backdoor">後門</a></td></tr>
 <tr><td>LoRA adapter</td><td>外掛</td><td>小小一包，就能改變整個模型</td></tr>
 <tr><td>轉檔與量化後的模型</td><td>重新編譯的版本</td><td>原版測過沒事，不代表轉換後的也沒事</td></tr>
 <tr><td>模型平台上的名稱</td><td>套件名稱</td><td>原作者刪除帳號後，別人可能註冊同一個名稱</td></tr>
 <tr><td>AI 建議的套件</td><td>同事推薦的套件</td><td>可能根本不存在，而有人搶先註冊了那個名字（slopsquatting）</td></tr></tbody></table>
 <h3>MCP server 算在哪裡？</h3>
-<p>OWASP 把 MCP server 與工具清單的供應鏈，放在<b>另一份 Agentic 清單的 ASI04</b>，不在 LLM04。但審查的方法相同，而且後端團隊最常裝的就是它，所以這課用它當例子。Agentic 特有的部分，在 <a href="06-agentic-supply-chain-code-and-memory.html">M5-06</a>。</p>
+<p>OWASP 把 <a href="../../reference/glossary.html#g-mcp-server">MCP server</a> 與工具清單的<a href="../../reference/glossary.html#g-supply-chain">供應鏈</a>，放在<b>另一份 Agentic 清單的 ASI04</b>，不在 LLM04。但審查的方法相同，而且後端團隊最常裝的就是它，所以這課用它當例子。Agentic 特有的部分，在 <a href="06-agentic-supply-chain-code-and-memory.html">M5-06</a>。</p>
 <h3>審查要比對四件事</h3>
 <table><thead><tr><th>比對</th><th>擋住什麼</th></tr></thead><tbody>
 <tr><td>名稱與來源</td><td>名字很像的假貨、從別的地方下載</td></tr>
@@ -45,15 +45,15 @@
 <tr><td>要求的權限</td><td>更新之後偷偷多要權限</td></tr></tbody></table>
 <h3>雜湊與簽章證明不了安全</h3>
 <p>這是最容易誤會的地方。雜湊證明「和審查時一樣」，簽章證明「是這個人發布的」。<b>兩個都不能證明內容是安全的。</b>審查時就沒看出來的問題，釘選之後只會一直留著。</p>
-<p>所以還需要：更新前在隔離環境重跑 eval（<a href="../03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03</a>）、只給最小權限，以及一份零件清單。當某個模型爆出問題時，你要能在幾分鐘內回答「我們哪裡有用到」。</p>
+<p>所以還需要：更新前在隔離環境重跑 <a href="../../reference/glossary.html#g-eval">eval</a>（<a href="../03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03</a>）、只給<a href="../../reference/glossary.html#g-least-privilege">最小權限</a>，以及一份<a href="../../reference/glossary.html#g-sbom">零件清單</a>。當某個模型爆出問題時，你要能在幾分鐘內回答「我們哪裡有用到」。</p>
 <h3>代價</h3>
 <p>釘選之後，安全性修正也不會自動進來。所以要排定更新的時間，每次更新都重新審查。只釘選、不更新，是用一種風險換另一種（補充）。</p>
 
 <h2>LLM05：資料被下毒</h2>
 <p>一般的 bug 改程式就好。下毒針對的是模型<b>學到的東西</b>，發現之後可能要重新檢查資料、重新訓練，或整個換掉模型。</p>
 <table><thead><tr><th>在哪裡下毒</th><th>你可能怎麼遇到</th><th>怎麼防</th></tr></thead><tbody>
-<tr><td><b>別人的模型</b></td><td>下載了有後門的模型</td><td>可信的來源、雜湊、上線前的 eval</td></tr>
-<tr><td><b>你的微調資料</b></td><td>資料集混進錯誤的標註</td><td>記錄來源、資料也要有版本，能退回上一版</td></tr>
+<tr><td><b>別人的模型</b></td><td>下載了有<a href="../../reference/glossary.html#g-backdoor">後門</a>的模型</td><td>可信的來源、雜湊、上線前的 <a href="../../reference/glossary.html#g-eval">eval</a></td></tr>
+<tr><td><b>你的<a href="../../reference/glossary.html#g-fine-tuning">微調</a>資料</b></td><td>資料集混進錯誤的標註</td><td>記錄來源、資料也要有版本，能退回上一版</td></tr>
 <tr><td><b>知識庫</b></td><td>自動收錄的外部文件是錯的</td><td>審核、來源分級（<a href="02-sensitive-data-and-vector-weaknesses.html">M5-02</a>）</td></tr>
 <tr><td><b>使用者回饋</b></td><td>把按讚的回答自動拿去訓練</td><td>人工檢查、限制單一使用者的影響</td></tr>
 <tr><td><b>模型附帶的檔案</b></td><td>對話範本或 tokenizer 設定被改</td><td>當成程式碼：看 diff、算雜湊</td></tr></tbody></table>
@@ -64,11 +64,11 @@
 <h3>和其他風險怎麼分？</h3>
 <table><thead><tr><th>情況</th><th>歸在</th></tr></thead><tbody>
 <tr><td>文件裡藏了指令，這一次對話就上當</td><td>LLM01（M5-01）</td></tr>
-<tr><td>文件靠「和問題很像」擠進檢索結果</td><td>LLM09（M5-02）</td></tr>
+<tr><td>文件靠「和問題很像」擠進<a href="../../reference/glossary.html#g-retrieval">檢索</a>結果</td><td>LLM09（M5-02）</td></tr>
 <tr><td>資料或模型被持久地改壞，之後每次都受影響</td><td>LLM05</td></tr>
 <tr><td>透過別人的零件進來</td><td>LLM04，常和 LLM05 一起發生</td></tr></tbody></table>
 <h3>你可能不需要擔心的部分</h3>
-<p>如果你只呼叫模型廠商的 API，沒有微調，也沒有自己部署模型，前兩列大多由廠商負責。你該顧的是<b>知識庫、長期記憶與回饋資料</b>（補充）。</p>
+<p>如果你只呼叫模型廠商的 API，沒有微調，也沒有自己部署模型，前兩列大多由廠商負責。你該顧的是<b>知識庫、<a href="../../reference/glossary.html#g-long-term-memory">長期記憶</a>與回饋資料</b>（補充）。</p>
 
 <h2>LLM06：用量沒有上限</h2>
 <p>這一項從第 10 名升到第 6 名。關鍵是<b>成本不對稱</b>：送出一個請求幾乎免費，處理它卻很貴。而且不一定是攻擊，一個寫壞的重試迴圈，效果完全一樣。</p>
@@ -85,9 +85,9 @@
 <h3>要有好幾種上限</h3>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="各種用量上限"><table style="min-width:700px"><thead><tr><th>上限</th><th>擋住什麼</th><th>課</th></tr></thead><tbody>
 <tr><td>單次的輸入與輸出</td><td>一個超大的請求</td><td>本課</td></tr>
-<tr><td>每分鐘的次數與 token</td><td>短時間的大量請求</td><td>本課</td></tr>
+<tr><td>每分鐘的次數與 <a href="../../reference/glossary.html#g-token">token</a></td><td>短時間的大量請求</td><td>本課</td></tr>
 <tr><td>一次執行的步數、時間、費用</td><td>停不下來的 agent</td><td>M0-08、<a href="../04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03</a></td></tr>
-<tr><td>每個租戶的預算</td><td>一個客戶用光大家的額度</td><td>本課</td></tr>
+<tr><td>每個<a href="../../reference/glossary.html#g-tenant">租戶</a>的預算</td><td>一個客戶用光大家的額度</td><td>本課</td></tr>
 <tr><td>全部加起來的預算</td><td>很多小客戶一起超過</td><td>本課</td></tr>
 <tr><td>同時進行的數量</td><td>排隊塞滿、連線用完</td><td><a href="../04-scaling-and-deployment/01-decoupling-harness-and-sandbox.html">M4-01</a></td></tr></tbody></table></div>
 <h3>警報不是上限</h3>
@@ -103,13 +103,13 @@
 <ul>
 <li><b>個人專案或內部工具。</b>在模型廠商的後台設定每月上限，再加上單次輸出上限與步數上限，就有基本的保護。</li>
 <li><b>只用官方 API 和少數知名套件。</b>lockfile 加上定期掃描就夠，不需要自己建審查系統。</li>
-<li><b>還沒有微調。</b>先不用管訓練資料的版本。</li>
+<li><b>還沒有<a href="../../reference/glossary.html#g-fine-tuning">微調</a>。</b>先不用管訓練資料的版本。</li>
 </ul>
-<p>要升級的時機：開放給外部使用者、開始裝第三方的 MCP server，或帳單會讓公司緊張的時候（這一節是補充）。</p>
+<p>要升級的時機：開放給外部使用者、開始裝第三方的 <a href="../../reference/glossary.html#g-mcp-server">MCP server</a>，或帳單會讓公司緊張的時候（這一節是補充）。</p>
 <p>這幾種做法給的是<b>假的安全感</b>：</p>
 <table><thead><tr><th>以為安全</th><th>實際上</th></tr></thead><tbody>
 <tr><td>下載次數很多，所以可信</td><td>帳號可能被盜，次數也能灌水</td></tr>
-<tr><td>掃描工具沒有警告</td><td>掃描找的是已知的惡意程式碼，找不到行為上的後門</td></tr>
+<tr><td>掃描工具沒有警告</td><td>掃描找的是已知的惡意程式碼，找不到行為上的<a href="../../reference/glossary.html#g-backdoor">後門</a></td></tr>
 <tr><td>對方提供了雜湊，核對過了</td><td>要和<b>你審查時</b>記下的比。內容和雜湊都來自同一個地方，就能一起被換</td></tr>
 <tr><td>每個使用者每分鐘最多 10 次</td><td>10 次超長的請求，可能比 1000 次短的還貴</td></tr></tbody></table>
 
@@ -118,13 +118,13 @@
 <tr><td>沒有部署，工具的行為卻變了</td><td>用了 <code>latest</code>，或遠端的 server 自己更新</td><td>釘選版本與雜湊。每次連線都比對工具清單</td></tr>
 <tr><td>同時很多請求時，預算超過</td><td>只在完成後才扣</td><td>呼叫前先預留</td></tr>
 <tr><td>服務恢復了，熔斷卻一直沒解除</td><td>熔斷前送出的舊請求，晚一點才回報失敗</td><td>舊請求只算用量，不影響熔斷</td></tr>
-<tr><td>一個客戶出錯，全部客戶都被停</td><td>熔斷沒有分租戶</td><td>分開計算，另外設全域的預算</td></tr></tbody></table>
+<tr><td>一個客戶出錯，全部客戶都被停</td><td>熔斷沒有分<a href="../../reference/glossary.html#g-tenant">租戶</a></td><td>分開計算，另外設全域的預算</td></tr></tbody></table>
 
 <h2>對照程式碼</h2>
 <h3>檔案導覽</h3>
 <p>都在 <code>code/05-ai-security/04-supply-chain-and-unbounded-consumption/</code>，建議照這個順序讀：</p>
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
-<tr><td><code>main.ts</code></td><td>審查四個 MCP 套件，再重播八個請求。先讀這份</td></tr>
+<tr><td><code>main.ts</code></td><td>審查四個 <a href="../../reference/glossary.html#g-mcp">MCP</a> 套件，再重播八個請求。先讀這份</td></tr>
 <tr><td><code>main.test.ts</code></td><td>4 項測試，檢查審查與每一次拒絕的原因</td></tr>
 <tr><td><code>exercise.ts</code></td><td>你要完成的練習：審查器與預算守門員</td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 8 項驗收條件</td></tr>
@@ -134,9 +134,9 @@
 <tr><td>模型</td><td><b>沒有</b>。兩個檔案都是一般函式，連 <code>fakeLlm</code> 都不需要</td><td>輸出長度與失敗都不固定</td></tr>
 <tr><td>套件</td><td>寫好的資料，沒有下載</td><td>還要驗證簽章、掃描、檢查間接依賴</td></tr>
 <tr><td>雜湊</td><td>真的用 SHA-256 計算</td><td>相同</td></tr>
-<tr><td>Token 數</td><td><code>approxTokens</code> 近似估算，<b>不是真實 tokenizer 的結果，也不是計費依據</b></td><td>呼叫前用廠商的計算工具，呼叫後用 API 回傳的用量</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-token">Token</a> 數</td><td><code>approxTokens</code> 近似估算，<b>不是真實 tokenizer 的結果，也不是計費依據</b></td><td>呼叫前用廠商的計算工具，呼叫後用 API 回傳的用量</td></tr>
 <tr><td>上限的數字</td><td>示範值，為了讓八個請求就能看完每一種情況</td><td>從你的真實用量來訂</td></tr>
-<tr><td>狀態</td><td>一個程式的記憶體</td><td>多台機器要共用，而且檢查與扣除必須是同一個不可分割的動作</td></tr></tbody></table>
+<tr><td>狀態</td><td>一個程式的記憶體</td><td>多台機器要共用，而且檢查與扣除必須是同一個<a href="../../reference/glossary.html#g-atomic">不可分割</a>的動作</td></tr></tbody></table>
 
 <h3>逐段解析 main.ts</h3>
 <p><b>第一段：比對內容，不是比對版本號。</b></p>
@@ -171,7 +171,7 @@
 <tr><td><code>inputTokens</code> 是 <code>NaN</code></td><td>拒絕。<code>NaN</code> 和任何數字比大小都是 false，會悄悄通過所有上限</td></tr>
 <tr><td>剛好等於上限</td><td>可以。超過才拒絕</td></tr>
 <tr><td>剛好滿一個時間窗</td><td>那一次已經不算</td></tr>
-<tr><td>模型失敗了</td><td>輸入的 token 還是要算</td></tr>
+<tr><td>模型失敗了</td><td>輸入的 <a href="../../reference/glossary.html#g-token">token</a> 還是要算</td></tr>
 <tr><td>結算時的數字不合理</td><td>報錯，而且什麼都不改變</td></tr></tbody></table>
 <h3>每項測試在檢查什麼</h3>
 <table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
@@ -179,7 +179,7 @@
 <tr><td>2</td><td>核准清單的格式，以及不受外面修改影響</td></tr>
 <tr><td>3</td><td>零、負數、<code>NaN</code> 等不合理的數字，以及單次上限</td></tr>
 <tr><td>4</td><td>速率的時間邊界</td></tr>
-<tr><td>5</td><td>預留、退還，以及全部租戶的總量</td></tr>
+<tr><td>5</td><td>預留、退還，以及全部<a href="../../reference/glossary.html#g-tenant">租戶</a>的總量</td></tr>
 <tr><td>6</td><td>熔斷、冷卻、只試一次</td></tr>
 <tr><td>7</td><td>舊請求晚到，不影響熔斷</td></tr>
 <tr><td>8</td><td>重複結算、錯誤的結算</td></tr></tbody></table>
@@ -202,10 +202,10 @@
 <h2>單元 5A 總結：十項風險，五層防線</h2>
 <p>十項風險不用背。它們落在資料流的五個位置，每一層都由<b>你的程式</b>負責（分層是我們的整理）：</p>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="十項風險對應的防線"><table style="min-width:700px"><thead><tr><th>防線</th><th>擋住</th><th>做法</th><th>課</th></tr></thead><tbody>
-<tr><td><b>1. 零件</b></td><td>LLM04、LLM05</td><td>釘選、審查、零件清單、資料版本</td><td>M5-04</td></tr>
-<tr><td><b>2. 進入 context</b></td><td>LLM01、LLM02、LLM08、LLM09</td><td>標示來源、檢索前過濾、不放祕密</td><td>M5-01、M5-02</td></tr>
-<tr><td><b>3. 執行動作</b></td><td>LLM01、LLM03、LLM07</td><td>最小權限、查證、真人核准</td><td>M5-03</td></tr>
-<tr><td><b>4. 送出結果</b></td><td>LLM02、LLM08、LLM10</td><td>遮罩、依去處處理</td><td>M5-02、M5-03</td></tr>
+<tr><td><b>1. 零件</b></td><td>LLM04、LLM05</td><td>釘選、審查、<a href="../../reference/glossary.html#g-sbom">零件清單</a>、資料版本</td><td>M5-04</td></tr>
+<tr><td><b>2. 進入 <a href="../../reference/glossary.html#g-context">context</a></b></td><td>LLM01、LLM02、LLM08、LLM09</td><td><a href="../../reference/glossary.html#g-attribution">標示來源</a>、<a href="../../reference/glossary.html#g-pre-retrieval-acl">檢索前過濾</a>、不放祕密</td><td>M5-01、M5-02</td></tr>
+<tr><td><b>3. 執行動作</b></td><td>LLM01、LLM03、LLM07</td><td><a href="../../reference/glossary.html#g-least-privilege">最小權限</a>、查證、<a href="../../reference/glossary.html#g-human-approval">真人核准</a></td><td>M5-03</td></tr>
+<tr><td><b>4. 送出結果</b></td><td>LLM02、LLM08、LLM10</td><td><a href="../../reference/glossary.html#g-redaction">遮罩</a>、依<a href="../../reference/glossary.html#g-sink">去處</a>處理</td><td>M5-02、M5-03</td></tr>
 <tr><td><b>5. 全程用量</b></td><td>LLM06</td><td>上限、預算、熔斷</td><td>M5-04</td></tr></tbody></table></div>
 
 <h3>上線前的威脅建模檢查表</h3>
@@ -213,26 +213,26 @@
 <table><thead><tr><th></th><th>問題</th><th>風險</th></tr></thead><tbody>
 <tr><td>1</td><td>模型會讀到哪些不是我們寫的文字？最初是誰寫的？</td><td>LLM01</td></tr>
 <tr><td>2</td><td>私人資料、不可信內容、對外傳送，有沒有同時成立？</td><td>LLM01、LLM02</td></tr>
-<tr><td>3</td><td>把 system prompt 公開，會出什麼事？</td><td>LLM08</td></tr>
-<tr><td>4</td><td>權限在查詢時檢查，還是查完才檢查？缺少租戶時會怎樣？</td><td>LLM02、LLM09</td></tr>
+<tr><td>3</td><td>把 <a href="../../reference/glossary.html#g-system-prompt">system prompt</a> 公開，會出什麼事？</td><td>LLM08</td></tr>
+<tr><td>4</td><td>權限在查詢時檢查，還是查完才檢查？缺少<a href="../../reference/glossary.html#g-tenant">租戶</a>時會怎樣？</td><td>LLM02、LLM09</td></tr>
 <tr><td>5</td><td>刪除一筆資料，向量、快取、log 會不會一起處理？</td><td>LLM02、LLM09</td></tr>
 <tr><td>6</td><td>每個工具都用得到嗎？用誰的身分執行？</td><td>LLM03</td></tr>
 <tr><td>7</td><td>哪些動作收不回來？誰核准？核准時看到什麼？</td><td>LLM03</td></tr>
 <tr><td>8</td><td>模型說「完成了」，我們怎麼查證？</td><td>LLM07</td></tr>
 <tr><td>9</td><td>模型的文字最後會被誰解讀？瀏覽器、資料庫、shell？</td><td>LLM10</td></tr>
-<tr><td>10</td><td>模型、套件、MCP server 都釘選了嗎？能查到哪裡有用嗎？</td><td>LLM04</td></tr>
+<tr><td>10</td><td>模型、套件、<a href="../../reference/glossary.html#g-mcp-server">MCP server</a> 都釘選了嗎？能查到哪裡有用嗎？</td><td>LLM04</td></tr>
 <tr><td>11</td><td>誰可以寫入知識庫、記憶與訓練資料？能退回上一版嗎？</td><td>LLM05</td></tr>
 <tr><td>12</td><td>一個使用者一晚最多能花多少錢？到了之後會停，還是只寄信？</td><td>LLM06</td></tr></tbody></table>
-<p>這張表的極限：它能找出設計上的漏洞，不能證明實作正確。所以還是要有測試、eval 與監控。完整的對照在 <a href="../../reference/owasp-llm-2026.html">OWASP LLM Top 10 速查頁</a>。</p>
+<p>這張表的極限：它能找出設計上的漏洞，不能證明實作正確。所以還是要有測試、<a href="../../reference/glossary.html#g-eval">eval</a> 與監控。完整的對照在 <a href="../../reference/owasp-llm-2026.html">OWASP LLM Top 10 速查頁</a>。</p>
 
 <h2>回想前幾課</h2>
-<p>1. M3-07 說 eval 要放進 CI。換成新版模型時，哪些 eval 一定要重跑？<br>2. M2-06 的筆記會長期保存。它可能遇到這課的哪一項風險？<br>3. M4-02 重播事件來恢復。重播時，預算要不要再扣一次？</p>
+<p>1. M3-07 說 <a href="../../reference/glossary.html#g-eval">eval</a> 要放進 CI。換成新版模型時，哪些 eval 一定要重跑？<br>2. M2-06 的筆記會長期保存。它可能遇到這課的哪一項風險？<br>3. M4-02 重播事件來恢復。重播時，預算要不要再扣一次？</p>
 <details><summary>看答案</summary><ol><li>全部。模型是零件，換了就等於整個系統換了。特別是安全相關的：會不會多呼叫工具、會不會說出隱藏內容。</li><li>LLM05 的概念：錯誤的內容寫進去之後，每個 session 都受影響。Agentic 清單有專門的一項。對策相同：記錄來源、能退回。</li><li>不用。已經完成的步驟直接讀紀錄，沒有再呼叫模型。只有重新執行的步驟才扣。</li></ol></details>
 
 <h2>接下來</h2>
 <p>這個單元把模型當成應用裡的一個元件。當它開始自己規劃、委派給別的 agent、帶著身分到處執行時，會出現新的風險。單元 5B 已經上線，從 <a href="05-agentic-goals-tools-and-identity.html">M5-05</a> 開始；單元 5C 談怎麼測試這些防線，在 <a href="08-cybersecurity-evals.html">M5-08</a>。</p>
 <ul>
-<li><b>單元 5B：</b>OWASP Top 10 for Agentic Applications 2026（ASI01 到 ASI10），包含目標被劫持、工具濫用、身分與權限繼承，以及 MCP 供應鏈。</li>
+<li><b>單元 5B：</b>OWASP Top 10 for Agentic Applications 2026（ASI01 到 ASI10），包含目標被劫持、工具濫用、身分與權限繼承，以及 <a href="../../reference/glossary.html#g-mcp">MCP</a> <a href="../../reference/glossary.html#g-supply-chain">供應鏈</a>。</li>
 <li><b>單元 5C：</b>Eugene Yan 的 Patterns for Building Cybersecurity Evals，談怎麼評估 AI 的資安能力。</li>
 </ul>
 <p><b>拿檢查表的 12 題回答你正在做的系統</b>，貼給我。我來幫你排出最該先補的三件事。</p>

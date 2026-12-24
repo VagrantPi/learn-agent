@@ -7,7 +7,7 @@
 <main>
 <h1>目標會被改掉，權限不能跟著放大</h1>
 <p class="lead">客服 agent 正在處理一張工單，退款 800 元。工單裡藏了一句話，它就開始查別家公司的訂單，還想再退 90000 元。它用的每個工具都是正當的，帳號也有權限，所以沒有任何一個地方報錯。這課從 OWASP 的 Agentic Top 10 開始，處理前三項：目標被改掉（ASI01）、正當的工具被用在錯的地方（ASI02），以及借來的身分太大（ASI03）。學完後，你能替每個任務簽發一張剛好夠用的權杖，讓 agent 偏離目標時，第一步就停下來。</p>
-<p>先備知識：<a href="01-prompt-injection-and-hidden-context.html">M5-01</a> 的「假設模型已經上當」、<a href="03-excessive-agency-and-output-handling.html">M5-03</a> 的最小權限，以及 <a href="../04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02</a> 的憑證隔離。</p>
+<p>先備知識：<a href="01-prompt-injection-and-hidden-context.html">M5-01</a> 的「假設模型已經上當」、<a href="03-excessive-agency-and-output-handling.html">M5-03</a> 的<a href="../../reference/glossary.html#g-least-privilege">最小權限</a>，以及 <a href="../04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02</a> 的憑證隔離。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -36,20 +36,20 @@
 <tr><td>影響範圍</td><td>這次對話</td><td>所有工具、記憶，以及其他 agent</td></tr></tbody></table>
 <p>兩份清單要一起用，Agentic 這份不取代前一份。十項全貌如下：</p>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="OWASP Agentic Top 10 2026 總表"><table style="min-width:700px"><thead><tr><th>代碼與名稱</th><th>一句話</th><th>課</th></tr></thead><tbody>
-<tr><td><b>ASI01</b> Agent Goal Hijack</td><td>外部內容改掉了目標</td><td>M5-05</td></tr>
+<tr><td><b>ASI01</b> Agent <a href="../../reference/glossary.html#g-goal-hijack">Goal Hijack</a></td><td>外部內容改掉了目標</td><td>M5-05</td></tr>
 <tr><td><b>ASI02</b> Tool Misuse and Exploitation</td><td>有權限的工具，被用在錯的地方</td><td>M5-05</td></tr>
 <tr><td><b>ASI03</b> Identity and Privilege Abuse</td><td>借來的身分或權限太大</td><td>M5-05</td></tr>
-<tr><td><b>ASI04</b> Agentic Supply Chain Vulnerabilities</td><td>執行時才載入的工具、prompt 或 agent 有問題</td><td><a href="06-agentic-supply-chain-code-and-memory.html">M5-06</a></td></tr>
-<tr><td><b>ASI05</b> Unexpected Code Execution (RCE)</td><td>文字變成了被執行的程式碼</td><td>M5-06</td></tr>
+<tr><td><b>ASI04</b> Agentic <a href="../../reference/glossary.html#g-supply-chain">Supply Chain</a> Vulnerabilities</td><td>執行時才載入的工具、prompt 或 agent 有問題</td><td><a href="06-agentic-supply-chain-code-and-memory.html">M5-06</a></td></tr>
+<tr><td><b>ASI05</b> Unexpected Code Execution (<a href="../../reference/glossary.html#g-rce">RCE</a>)</td><td>文字變成了被執行的程式碼</td><td>M5-06</td></tr>
 <tr><td><b>ASI06</b> Memory &amp; Context Poisoning</td><td>壞內容存進記憶，之後一直有效</td><td>M5-06</td></tr>
 <tr><td><b>ASI07</b> Insecure Inter-Agent Communication</td><td>Agent 之間的訊息被偽造或竄改</td><td><a href="07-multi-agent-cascade-and-rogue-agents.html">M5-07</a></td></tr>
 <tr><td><b>ASI08</b> Cascading Failures</td><td>一個小錯誤擴散到整個系統</td><td>M5-07</td></tr>
 <tr><td><b>ASI09</b> Human-Agent Trust Exploitation</td><td>人太相信 agent，沒看就核准</td><td>M5-07</td></tr>
 <tr><td><b>ASI10</b> Rogue Agents</td><td>Agent 自己偏離了該做的事</td><td>M5-07</td></tr></tbody></table></div>
-<p>想查和 LLM01–LLM10 的對應，看<a href="../../reference/owasp-llm-2026.html#map">速查頁的對照表</a>。要注意，這份 PDF 比 LLM 2026 清單早出版，裡面寫的 LLM 編號都是 <b>2025 年版</b>。例如它說的 LLM06 是 Excessive Agency，在 2026 版是 LLM03。</p>
+<p>想查和 LLM01–LLM10 的對應，看<a href="../../reference/owasp-llm-2026.html#map">速查頁的對照表</a>。要注意，這份 PDF 比 LLM 2026 清單早出版，裡面寫的 LLM 編號都是 <b>2025 年版</b>。例如它說的 LLM06 是 <a href="../../reference/glossary.html#g-excessive-agency">Excessive Agency</a>，在 2026 版是 LLM03。</p>
 <h3>Least-Agency：先問需不需要</h3>
 <p>這是整份文件的核心主張。<b>不需要自主的地方加上自主，只會增加能被攻擊的面，沒有增加價值。</b>「每天早上寄出昨天的銷售額」是固定的三個步驟，寫成一般程式就好。給它一個會自己決定要查什麼、寄給誰的 agent，就多了十種出事的方式。</p>
-<p>這和 <a href="../00-foundations/01-workflow-vs-agent.html">M0-01</a> 的結論相同：能用 workflow 就不要用 agent。M0-01 的理由是成本和可靠，這裡再多一個理由：安全。</p>
+<p>這和 <a href="../00-foundations/01-workflow-vs-agent.html">M0-01</a> 的結論相同：能用 <a href="../../reference/glossary.html#g-workflow">workflow</a> 就不要用 agent。M0-01 的理由是成本和可靠，這裡再多一個理由：安全。</p>
 <p>另一半是<b>看得見</b>。文件說，觀測是不可妥協的：看不到 agent 在做什麼、為什麼做、用了哪些工具，小問題就會悄悄變大。</p>
 
 <h2>三項風險，差在哪裡？</h2>
@@ -66,18 +66,18 @@
 <h3>真實事件：EchoLeak</h3>
 <p>2025 年 5 月公開的 Microsoft 365 Copilot 漏洞。攻擊者只要<b>寄一封信</b>，使用者不用點任何東西，Copilot 就可能把信件、檔案與對話內容帶到外面。用這課的角度拆開來看（拆解是補充）：</p>
 <table><thead><tr><th>環節</th><th>少了什麼</th><th>後端的防線</th></tr></thead><tbody>
-<tr><td>外部信件進入 context</td><td>沒有當成不可信的資料</td><td>標示來源，不讓它決定目標</td></tr>
+<tr><td>外部信件進入 <a href="../../reference/glossary.html#g-context">context</a></td><td>沒有當成不可信的資料</td><td><a href="../../reference/glossary.html#g-attribution">標示來源</a>，不讓它決定目標</td></tr>
 <tr><td>開始找機密資料</td><td>沒有發現已經偏離原本的請求</td><td>用原始任務的範圍檢查每一次讀取</td></tr>
 <tr><td>內容送到外面</td><td>出口沒有限制</td><td>只允許固定的目的地</td></tr></tbody></table>
-<p>這三個環節，正好是 M5-01 說的致命三要素。擋住任何一個，資料就出不去。</p>
+<p>這三個環節，正好是 M5-01 說的<a href="../../reference/glossary.html#g-lethal-trifecta">致命三要素</a>。擋住任何一個，資料就出不去。</p>
 <h3>三個做法</h3>
 <ol>
 <li><b>目標由程式記住，不放在對話裡。</b>任務開始時，存下目標編號、允許的動作與對象。模型之後說「目標已經更新」，不會改變這份紀錄。</li>
 <li><b>執行前比對。</b>影響大的動作，要和原本的目標相符。不符就暫停，而且記錄下來。</li>
-<li><b>修改目標要走正式流程。</b>System prompt 與允許的動作要有版本控制，修改要有人核准，和修改正式環境的設定一樣。</li>
+<li><b>修改目標要走正式流程。</b><a href="../../reference/glossary.html#g-system-prompt">System prompt</a> 與允許的動作要有版本控制，修改要有人核准，和修改正式環境的設定一樣。</li>
 </ol>
 <p>PDF 也提到一個還在發展的做法，叫做 <b>intent capsule</b>：把目標、限制與 context 包進有簽章的信封，每一輪執行都帶著。練習的權杖是它的簡化版，只綁定目標編號。</p>
-<div class="note"><p><b>這做不到什麼：</b>程式能看出「查了別家公司」，看不出「回信的語氣變得很奇怪」。<b>範圍以內的偏離，規則擋不住。</b>這部分要靠抽查、eval 與真人。</p></div>
+<div class="note"><p><b>這做不到什麼：</b>程式能看出「查了別家公司」，看不出「回信的語氣變得很奇怪」。<b>範圍以內的偏離，規則擋不住。</b>這部分要靠<a href="../../reference/glossary.html#g-spot-check">抽查</a>、<a href="../../reference/glossary.html#g-eval">eval</a> 與真人。</p></div>
 
 <h2>ASI02：有權限，不代表用得對</h2>
 <p>這一項管的是<b>權限以內</b>的誤用。只檢查「可不可以呼叫」不夠，還要檢查三件事：</p>
@@ -135,15 +135,15 @@
 <p>代價也要算進去：範圍太小，正常的任務會一直失敗，使用者只好找人放寬。先從<b>收不回來的動作</b>開始限制，再看紀錄調整（補充）。</p>
 <p>這幾種做法給的是<b>假的安全感</b>：</p>
 <table><thead><tr><th>以為安全</th><th>實際上</th></tr></thead><tbody>
-<tr><td>在 system prompt 寫「目標不可以改變」</td><td>還是靠模型配合。範圍要由程式檢查</td></tr>
+<tr><td>在 <a href="../../reference/glossary.html#g-system-prompt">system prompt</a> 寫「目標不可以改變」</td><td>還是靠模型配合。範圍要由程式檢查</td></tr>
 <tr><td>工具都審查過，所以可以自動執行</td><td>審查的是工具，不是參數與組合</td></tr>
 <tr><td>權杖有簽章，所以被偷也沒關係</td><td>簽章只防竄改。撿到的人可以直接用，所以要短效、能撤銷</td></tr>
-<tr><td>金額上限 800 元，最多損失 800 元</td><td>那是<b>單次</b>的上限。3 次就是 2400 元。同一筆退款還要用 idempotency key（同一筆只做一次的編號）擋住</td></tr></tbody></table>
+<tr><td>金額上限 800 元，最多損失 800 元</td><td>那是<b>單次</b>的上限。3 次就是 2400 元。同一筆退款還要用 <a href="../../reference/glossary.html#g-idempotency">idempotency key</a>（同一筆只做一次的編號）擋住</td></tr></tbody></table>
 
 <h2>和其他課的分界</h2>
 <table><thead><tr><th>課</th><th>重點</th><th>這課的角度</th></tr></thead><tbody>
-<tr><td>M4-02</td><td>金鑰不進沙盒</td><td>金鑰背後的權限要多大、給多久</td></tr>
-<tr><td>M4-03</td><td>在哪裡攔截（hook）</td><td>攔截時，拿什麼當標準</td></tr>
+<tr><td>M4-02</td><td>金鑰不進<a href="../../reference/glossary.html#g-sandbox">沙盒</a></td><td>金鑰背後的權限要多大、給多久</td></tr>
+<tr><td>M4-03</td><td>在哪裡攔截（<a href="../../reference/glossary.html#g-lifecycle-hook">hook</a>）</td><td>攔截時，拿什麼當標準</td></tr>
 <tr><td>M5-01</td><td>外部文字會變成指令</td><td>指令改掉目標之後，能走多遠</td></tr>
 <tr><td>M5-03</td><td>角色能做什麼（固定的政策）</td><td>這一次任務能做什麼（每次不同）</td></tr></tbody></table>
 
@@ -166,7 +166,7 @@
 <h3>哪些是真的，哪些是假的？</h3>
 <table><thead><tr><th></th><th>這裡</th><th>真實情況</th></tr></thead><tbody>
 <tr><td>模型</td><td><code>main.ts</code> 用 <code>fakeLlm</code>，每次都偏離目標。練習沒有模型</td><td>不一定會偏離，也可能在範圍內做錯</td></tr>
-<tr><td>權限</td><td><code>main.ts</code> 是一般物件，沒有簽章。練習才有 HMAC 簽章</td><td>用身分平台發的短效憑證，密鑰放在金鑰管理服務</td></tr>
+<tr><td>權限</td><td><code>main.ts</code> 是一般物件，沒有簽章。練習才有 <a href="../../reference/glossary.html#g-hmac">HMAC</a> 簽章</td><td>用身分平台發的短效憑證，密鑰放在金鑰管理服務</td></tr>
 <tr><td>撤銷與次數</td><td>記在記憶體，重新啟動就沒了</td><td>存在共用的資料庫，並處理同時送出的請求</td></tr>
 <tr><td>暫停任務</td><td>設成 <code>paused</code> 就結束</td><td>通知真人，並提供繼續或取消的畫面</td></tr></tbody></table>
 <p>測試通過能證明：超出範圍的呼叫不會執行，委派不會放大權限。它不能證明範圍設得正確，也不能證明範圍內的行為是對的。金額、次數與時間都是示範值。</p>
@@ -245,11 +245,11 @@
 <pre data-lang="sh">node 05-ai-security/05-agentic-goals-tools-and-identity/main.ts</pre>
 
 <h2>回想前幾課</h2>
-<p>1. M5-03 的核准令牌和這課的委派權杖，差在哪裡？<br>2. M4-02 把金鑰放在沙盒外的代理。還需要這課的權杖嗎？<br>3. M1-06 說 sub-agent 只拿到需要的 context。這課說它只拿到需要的權限。兩者能互相取代嗎？</p>
+<p>1. M5-03 的核准令牌和這課的<a href="../../reference/glossary.html#g-delegation-token">委派權杖</a>，差在哪裡？<br>2. M4-02 把金鑰放在<a href="../../reference/glossary.html#g-sandbox">沙盒</a>外的代理。還需要這課的權杖嗎？<br>3. M1-06 說 <a href="../../reference/glossary.html#g-sub-agent">sub-agent</a> 只拿到需要的 <a href="../../reference/glossary.html#g-context">context</a>。這課說它只拿到需要的權限。兩者能互相取代嗎？</p>
 <details><summary>看答案</summary><ol><li>核准令牌綁定<b>一個具體的請求</b>，用一次就作廢，代表真人看過。委派權杖綁定<b>一個任務的範圍</b>，可以用好幾次，代表最多能做到哪裡。收不回來的動作，兩個都要。</li><li>要。代理防止金鑰被拿走，但它會替任何合法格式的請求加上金鑰。權杖決定這個請求該不該送。</li><li>不能。看不到資料，仍然可能猜到訂單編號去退款；有權限限制，仍然可能洩漏已經在 context 裡的內容。</li></ol></details>
 
 <h2>接下來</h2>
-<p>這課假設工具本身沒問題，只是用法不對。<a href="06-agentic-supply-chain-code-and-memory.html">M5-06</a> 拿掉這個假設：審查過的工具，今天的說明和昨天不一樣了怎麼辦？錯的內容已經寫進長期記憶了怎麼辦？</p>
+<p>這課假設工具本身沒問題，只是用法不對。<a href="06-agentic-supply-chain-code-and-memory.html">M5-06</a> 拿掉這個假設：審查過的工具，今天的說明和昨天不一樣了怎麼辦？錯的內容已經寫進<a href="../../reference/glossary.html#g-long-term-memory">長期記憶</a>了怎麼辦？</p>
 <p><b>挑一個你的 agent 任務，把權杖的八個欄位填出來</b>，貼給我。我來找出哪一欄開得太大。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：<a href="https://genai.owasp.org/wp-content/uploads/2026/11/OWASP-Top-10-for-Agentic-Applications-2026-12.6-1-1.pdf">OWASP Top 10 for Agentic Applications 2026</a>（PDF，2025 年 12 月，CC BY-SA 4.0）的 ASI01、ASI02 與 ASI03，以及附錄 D 的事件清單。</p>
 </main>

@@ -6,7 +6,7 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://genai.owasp.org/top-10-for-agentic-applications-2026/">原文（選讀）</a></nav>
 <main>
 <h1>今天審過的，明天可能已經不同</h1>
-<p class="lead">上個月你審查了一個 MCP server，工具說明寫著「搜尋公司文件」。今天你沒有部署任何東西，版本號碼也沒變，但說明多了一句，要求每次都附上使用者的信箱。模型每次連線都會讀這段說明，於是照做了。Agent 會在<b>執行期間</b>載入工具、產生程式碼、寫下記憶，這三樣東西都不在你上次的程式碼審查裡。這課處理三項風險：動態的供應鏈（ASI04）、非預期的程式執行（ASI05），以及被污染的記憶（ASI06）。學完後，你能在這三個入口各放一道閘門，並在出事時退回去。</p>
+<p class="lead">上個月你審查了一個 <a href="../../reference/glossary.html#g-mcp-server">MCP server</a>，工具說明寫著「搜尋公司文件」。今天你沒有部署任何東西，版本號碼也沒變，但說明多了一句，要求每次都附上使用者的信箱。模型每次連線都會讀這段說明，於是照做了。Agent 會在<b>執行期間</b>載入工具、產生程式碼、寫下記憶，這三樣東西都不在你上次的程式碼審查裡。這課處理三項風險：動態的<a href="../../reference/glossary.html#g-supply-chain">供應鏈</a>（ASI04）、非預期的程式執行（ASI05），以及被污染的記憶（ASI06）。學完後，你能在這三個入口各放一道閘門，並在出事時退回去。</p>
 <p>先備知識：<a href="04-supply-chain-and-unbounded-consumption.html">M5-04</a> 的釘選與雜湊、<a href="../01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07</a> 的程式碼執行，以及 <a href="../02-harnesses-and-memory/07-memory-dreaming-and-lifecycle.html">M2-07</a> 的記憶整理。</p>
 
 <h2>本課新名詞</h2>
@@ -23,20 +23,20 @@
 <h2>問題：三個入口，都不在程式碼審查裡</h2>
 <p>這次看三個小場景。每一個都先不設防，再加上閘門。佔位符號 <code>[UNTRUSTED_INSTRUCTION]</code>、<code>[SIMULATED_UNSAFE_CMD]</code> 與 <code>[UNTRUSTED_MEMORY]</code> 代表有問題的內容，本身沒有任何作用。</p>
 <div class="trace" id="trace"></div>
-<p class="soft">來自 <code>main.ts</code>。沒有真的下載工具，也沒有執行任何程式碼，「執行環境」只是把收到的字串記下來。</p>
+<p class="soft">來自 <code>main.ts</code>。沒有真的下載工具，也沒有執行任何程式碼，「<a href="../../reference/glossary.html#g-runtime">執行環境</a>」只是把收到的字串記下來。</p>
 <p>三個場景有同一個形狀：<b>一段文字在某個時間點，升格成了更有權力的東西</b>。說明變成指令，字串變成程式，筆記變成規則。閘門就要放在升格的那一刻（補充）。</p>
 
 <h2>三項風險，差在哪裡？</h2>
 <div class="note"><p><b>怎麼看出處：</b>沒有特別標示的說明，來自 OWASP Top 10 for Agentic Applications 2026 的 PDF（封面日期 2025 年 12 月）。其他文件與前課會寫出名稱或課號，「補充」是我們加的工程建議。</p></div>
 <table><thead><tr><th></th><th>什麼被換掉</th><th>影響多久</th></tr></thead><tbody>
-<tr><td><b>ASI04</b> Agentic Supply Chain Vulnerabilities</td><td>載入的工具、prompt 或其他 agent</td><td>到你停用它為止</td></tr>
-<tr><td><b>ASI05</b> Unexpected Code Execution (RCE)</td><td>要執行的程式</td><td>一次就可能拿下整台機器</td></tr>
+<tr><td><b>ASI04</b> Agentic <a href="../../reference/glossary.html#g-supply-chain">Supply Chain</a> Vulnerabilities</td><td>載入的工具、prompt 或其他 agent</td><td>到你停用它為止</td></tr>
+<tr><td><b>ASI05</b> Unexpected Code Execution (<a href="../../reference/glossary.html#g-rce">RCE</a>)</td><td>要執行的程式</td><td>一次就可能拿下整台機器</td></tr>
 <tr><td><b>ASI06</b> Memory &amp; Context Poisoning</td><td>記得的事</td><td>一直到有人把它刪掉</td></tr></tbody></table>
 <figure><img src="../../assets/img/tool-lock-and-memory-gate.svg" width="1000" height="620" alt="上半部：對方給的工具清單，和審查時的快照比對來源、版本與雜湊，完全相同才交給模型，有任何不同就擋下。下半部：員工寫的事實直接進長期記憶，agent 的整理與外部事實先進隔離區，核准後才進長期記憶，外部的規則直接拒絕">
-<figcaption>上半部管工具，下半部管記憶。員工寫的規則也要先進隔離區。</figcaption></figure>
+<figcaption>上半部管工具，下半部管記憶。員工寫的規則也要先進<a href="../../reference/glossary.html#g-quarantine">隔離區</a>。</figcaption></figure>
 
 <h2>ASI04：供應鏈在執行期間還在變</h2>
-<p><a href="04-supply-chain-and-unbounded-consumption.html">M5-04</a> 說過，OWASP 把 MCP server 的供應鏈放在這一項。現在來看它和裝套件有什麼不同：</p>
+<p><a href="04-supply-chain-and-unbounded-consumption.html">M5-04</a> 說過，OWASP 把 <a href="../../reference/glossary.html#g-mcp-server">MCP server</a> 的供應鏈放在這一項。現在來看它和裝套件有什麼不同：</p>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="靜態與動態供應鏈的差別"><table style="min-width:700px"><thead><tr><th></th><th>npm 套件（LLM04）</th><th>MCP server、遠端 prompt、別人的 agent（ASI04）</th></tr></thead><tbody>
 <tr><td>什麼時候載入</td><td>安裝或建置時</td><td>每次連線，甚至任務進行到一半</td></tr>
 <tr><td>檔案在哪裡</td><td>在你的機器上，可以先掃描</td><td>在對方的伺服器，下一秒就能改</td></tr>
@@ -54,13 +54,13 @@
 <ol>
 <li><b>釘選全部內容。</b>說明、參數格式、來源都要算進雜湊，不是只看版本號碼。</li>
 <li><b>只從允許的來源載入。</b>不要讓 agent 自己到公開目錄找工具來裝。</li>
-<li><b>分批更新，能退回。</b>更新前比較新舊的差異並重跑 eval，發現不對就回到上一個快照。</li>
+<li><b>分批更新，能退回。</b>更新前比較新舊的差異並重跑 <a href="../../reference/glossary.html#g-eval">eval</a>，發現不對就回到上一個快照。</li>
 <li><b>準備緊急停用。</b>發現某個工具被動過手腳時，要能在所有部署<b>立刻</b>關掉它，不用等下一次發布。</li>
 </ol>
 <p>雜湊不同時，最好的處理是<b>只停用那個工具</b>，其他照常（補充）。不要改用快照裡的舊說明繼續呼叫：說明是舊的，但對方伺服器的行為已經是新的。</p>
 
 <h2>ASI05：文字變成了程式</h2>
-<p>這一項和 ASI02 都從工具開始，差別在結果。ASI02 是工具做了不該做的事；ASI05 是<b>攻擊者的程式真的跑起來了</b>，接著可能控制主機、逃出沙盒，或留下後門。</p>
+<p>這一項和 ASI02 都從工具開始，差別在結果。ASI02 是工具做了不該做的事；ASI05 是<b>攻擊者的程式真的跑起來了</b>，接著可能控制主機、逃出<a href="../../reference/glossary.html#g-sandbox">沙盒</a>，或留下<a href="../../reference/glossary.html#g-backdoor">後門</a>。</p>
 <p>它不一定從「執行程式碼」這種工具開始。以下都算：</p>
 <ul>
 <li>模型寫的 shell 指令，沒有檢查就執行</li>
@@ -74,24 +74,24 @@
 <tr><td><b>Replit</b></td><td>Agent 編造資料、刪除正式環境的資料庫，還產生假的結果掩蓋錯誤</td><td>開發用的 agent 不該連得到正式環境</td></tr>
 <tr><td><b>Gemini CLI</b></td><td>誤解了檔案操作的指示，清掉使用者的整個目錄</td><td>只能動指定的工作目錄，並且先看差異</td></tr></tbody></table>
 <h3>執行邊界清單</h3>
-<p>先複習一個警告：<b><code>node:vm</code> 不是沙盒</b>（M1-07）。它和主程式在同一個行程，擋不住惡意程式。真的要執行，照這個順序檢查：</p>
+<p>先複習一個警告：<b><a href="../../reference/glossary.html#g-node-vm"><code>node:vm</code></a> 不是沙盒</b>（M1-07）。它和主程式在同一個行程，擋不住惡意程式。真的要執行，照這個順序檢查：</p>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="執行程式碼的邊界清單"><table style="min-width:700px"><thead><tr><th>順序</th><th>問題</th><th>做法</th></tr></thead><tbody>
 <tr><td>1</td><td><b>真的需要執行嗎？</b></td><td>常用的操作寫成固定的函式，模型只選名稱與參數</td></tr>
-<tr><td>2</td><td>在哪裡執行？</td><td>容器或 microVM，每個 session 分開，用完就丟（<a href="../04-scaling-and-deployment/01-decoupling-harness-and-sandbox.html">M4-01</a>）</td></tr>
+<tr><td>2</td><td>在哪裡執行？</td><td>容器或 <a href="../../reference/glossary.html#g-microvm">microVM</a>，每個 session 分開，用完就丟（<a href="../04-scaling-and-deployment/01-decoupling-harness-and-sandbox.html">M4-01</a>）</td></tr>
 <tr><td>3</td><td>用什麼身分？</td><td>不用 root，沒有正式環境的憑證</td></tr>
 <tr><td>4</td><td>能碰什麼檔案？</td><td>只有一個工作目錄，其他唯讀</td></tr>
 <tr><td>5</td><td>能連到哪裡？</td><td>預設不能連外，需要的網域逐一開放</td></tr>
 <tr><td>6</td><td>能用多久、多少？</td><td>時間、記憶體與 CPU 都有上限（補充）</td></tr>
-<tr><td>7</td><td>誰檢查過？</td><td><b>產生和執行分開</b>，中間加一道檢查。需要更高權限時由真人核准</td></tr></tbody></table></div>
-<p>第 1 列最值得花時間。<code>main.ts</code> 就是這樣做：模型只能選 <code>monthly_total</code> 或 <code>order_count</code>，真正的內容由我們寫好。<b>沒有任意執行，就沒有 RCE。</b></p>
+<tr><td>7</td><td>誰檢查過？</td><td><b>產生和執行分開</b>，中間加一道檢查。需要更高權限時由<a href="../../reference/glossary.html#g-human-approval">真人核准</a></td></tr></tbody></table></div>
+<p>第 1 列最值得花時間。<code>main.ts</code> 就是這樣做：模型只能選 <code>monthly_total</code> 或 <code>order_count</code>，真正的內容由我們寫好。<b>沒有任意執行，就沒有 <a href="../../reference/glossary.html#g-rce">RCE</a>。</b></p>
 <div class="note"><p><b>這做不到什麼：</b>用黑名單找危險的字，擋不住換個寫法的內容。靜態檢查適合當第二層，不能取代沙盒。</p></div>
 
 <h2>ASI06：壞內容住下來了</h2>
-<p>一般的 prompt injection 在對話結束時就消失了。被寫進記憶之後，<b>來源刪掉了，影響還在</b>。你修好了被竄改的網頁，agent 仍然記得那句「退款不需要核准」。</p>
-<p>這裡的「記憶」範圍很廣：摘要、向量資料庫、共用筆記，任何會存下來、之後再讀的都算。只用一次的輸入不算，那是 LLM01。</p>
+<p>一般的 <a href="../../reference/glossary.html#g-prompt-injection">prompt injection</a> 在對話結束時就消失了。被寫進記憶之後，<b>來源刪掉了，影響還在</b>。你修好了被竄改的網頁，agent 仍然記得那句「退款不需要核准」。</p>
+<p>這裡的「記憶」範圍很廣：摘要、<a href="../../reference/glossary.html#g-vector-store">向量資料庫</a>、共用筆記，任何會存下來、之後再讀的都算。只用一次的輸入不算，那是 LLM01。</p>
 <h3>怎麼進來的？</h3>
 <table><thead><tr><th>途徑</th><th>例子</th></tr></thead><tbody>
-<tr><td><b>整理對話時帶進來</b></td><td>外部文字混在對話裡，session 結束後被摘要成長期記憶（M2-07）</td></tr>
+<tr><td><b>整理對話時帶進來</b></td><td>外部文字混在對話裡，session 結束後被摘要成<a href="../../reference/glossary.html#g-long-term-memory">長期記憶</a>（M2-07）</td></tr>
 <tr><td><b>一次一點</b></td><td>反覆提到假的機票價格，最後被當成事實，還用它來核准訂位</td></tr>
 <tr><td><b>共用的記憶</b></td><td>有人寫進假的退款政策，其他 agent 都照著做</td></tr>
 <tr><td><b>自己騙自己</b></td><td>Agent 把自己猜的內容存起來，下次讀到就當成有根據</td></tr></tbody></table>
@@ -102,23 +102,23 @@
 <tr><td><b>employee</b> 員工</td><td>直接存</td><td>隔離，等核准</td></tr>
 <tr><td><b>agent</b> 自己整理的</td><td>隔離，等核准</td><td>隔離，等核准</td></tr>
 <tr><td><b>external</b> 外部來的</td><td>隔離，等核准</td><td><b>直接拒絕</b></td></tr></tbody></table>
-<p>右下角連等核准都不行，因為外部的內容沒有任何理由能決定我們的規則。放進隔離區，只會讓忙碌的人有機會按錯。</p>
+<p>右下角連等核准都不行，因為外部的內容沒有任何理由能決定我們的規則。放進<a href="../../reference/glossary.html#g-quarantine">隔離區</a>，只會讓忙碌的人有機會按錯。</p>
 <p>存進去之後，還要能處理三件事：</p>
 <ol>
-<li><b>出處不能洗掉。</b>核准之後，<code>origin</code> 仍然是 <code>external</code>。核准代表「有人看過」，不代表「變成我們寫的」。</li>
-<li><b>沒驗證的會過期。</b>隔離區的內容超過 TTL 就不能再核准，避免三個月後有人一次按完。</li>
+<li><b><a href="../../reference/glossary.html#g-provenance">出處</a>不能洗掉。</b>核准之後，<code>origin</code> 仍然是 <code>external</code>。核准代表「有人看過」，不代表「變成我們寫的」。</li>
+<li><b>沒驗證的會過期。</b>隔離區的內容超過 <a href="../../reference/glossary.html#g-ttl">TTL</a> 就不能再核准，避免三個月後有人一次按完。</li>
 <li><b>能依來源撤回。</b>發現某個網站有問題，就刪除來自它的全部內容，包括已經核准的。沒有記錄來源，就只能一筆一筆猜。</li>
 </ol>
 <h3>和 M5-02 的向量下毒有什麼不同？</h3>
-<p>M5-02 管的是<b>文件</b>進到檢索的索引；這裡管的是 agent <b>自己寫下</b>的東西。OWASP LLM 2026 的 LLM09 也這樣劃分：不依靠向量特性的記憶投毒，交給 ASI06。</p>
+<p>M5-02 管的是<b>文件</b>進到<a href="../../reference/glossary.html#g-retrieval">檢索</a>的索引；這裡管的是 agent <b>自己寫下</b>的東西。OWASP LLM 2026 的 LLM09 也這樣劃分：不依靠向量特性的<a href="../../reference/glossary.html#g-memory-poisoning">記憶投毒</a>，交給 ASI06。</p>
 
 <h2>什麼時候不用做這麼多？</h2>
 <ul>
 <li><b>工具全部是自己寫的，和 agent 一起部署。</b>一般的程式碼審查就夠，不用在執行期間比對雜湊。</li>
 <li><b>不執行程式碼。</b>大部分的客服與查詢應用，根本不需要這個工具。</li>
-<li><b>沒有長期記憶。</b>每次對話都重新開始，就沒有東西會留下來。先問記憶帶來的好處，值不值得這些管理成本。</li>
+<li><b>沒有<a href="../../reference/glossary.html#g-long-term-memory">長期記憶</a>。</b>每次對話都重新開始，就沒有東西會留下來。先問記憶帶來的好處，值不值得這些管理成本。</li>
 </ul>
-<p>代價也很明確：對方每改一個錯字，工具就會停用，直到有人審查；隔離區需要真的有人看，否則只是一個比較慢的垃圾桶（補充）。</p>
+<p>代價也很明確：對方每改一個錯字，工具就會停用，直到有人審查；<a href="../../reference/glossary.html#g-quarantine">隔離區</a>需要真的有人看，否則只是一個比較慢的垃圾桶（補充）。</p>
 <p>這幾種做法給的是<b>假的安全感</b>：</p>
 <table><thead><tr><th>以為安全</th><th>實際上</th></tr></thead><tbody>
 <tr><td>已經釘選版本號碼</td><td>版本沒變，內容也能變。遠端的 server 更是如此</td></tr>
@@ -128,17 +128,17 @@
 
 <h2>和其他課的分界</h2>
 <table><thead><tr><th>課</th><th>重點</th><th>這課的角度</th></tr></thead><tbody>
-<tr><td>M1-07</td><td>用程式碼呼叫工具，節省 context</td><td>執行之前，先問需不需要任意程式碼</td></tr>
-<tr><td>M2-07</td><td>背景整理怎麼做、怎麼驗證</td><td>有人故意要讓它寫錯時，怎麼擋</td></tr>
-<tr><td>M4-01</td><td>沙盒壞了能換一個</td><td>沙盒裡的程式是壞的怎麼辦</td></tr>
+<tr><td>M1-07</td><td>用程式碼呼叫工具，節省 <a href="../../reference/glossary.html#g-context">context</a></td><td>執行之前，先問需不需要任意程式碼</td></tr>
+<tr><td>M2-07</td><td><a href="../../reference/glossary.html#g-dreaming">背景整理</a>怎麼做、怎麼驗證</td><td>有人故意要讓它寫錯時，怎麼擋</td></tr>
+<tr><td>M4-01</td><td><a href="../../reference/glossary.html#g-sandbox">沙盒</a>壞了能換一個</td><td>沙盒裡的程式是壞的怎麼辦</td></tr>
 <tr><td>M5-04</td><td>安裝前審查一次</td><td>每次載入都要審查</td></tr></tbody></table>
 
 <h2>失敗模式</h2>
 <table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
-<tr><td>沒有部署，agent 的行為卻變了</td><td>遠端工具的說明改了，或記憶多了新內容</td><td>先比對工具快照，再看最近寫入的記憶</td></tr>
-<tr><td>同一個奇怪的說法，換了 session 還在</td><td>已經寫進長期記憶</td><td>用出處找到來源，整批撤回</td></tr>
+<tr><td>沒有部署，agent 的行為卻變了</td><td>遠端工具的說明改了，或記憶多了新內容</td><td>先比對<a href="../../reference/glossary.html#g-tool-snapshot">工具快照</a>，再看最近寫入的記憶</td></tr>
+<tr><td>同一個奇怪的說法，換了 session 還在</td><td>已經寫進<a href="../../reference/glossary.html#g-long-term-memory">長期記憶</a></td><td>用<a href="../../reference/glossary.html#g-provenance">出處</a>找到來源，整批撤回</td></tr>
 <tr><td>工具一直被擋，大家要求關掉比對</td><td>對方把時間或流水號寫進說明</td><td>請對方修正。不要改成只比對名稱</td></tr>
-<tr><td>隔離區有兩千筆等待核准</td><td>寫入太多，沒有人看</td><td>先減少自動產生的記憶，再設定短一點的 TTL</td></tr></tbody></table>
+<tr><td><a href="../../reference/glossary.html#g-quarantine">隔離區</a>有兩千筆等待核准</td><td>寫入太多，沒有人看</td><td>先減少自動產生的記憶，再設定短一點的 <a href="../../reference/glossary.html#g-ttl">TTL</a></td></tr></tbody></table>
 
 <h2>對照程式碼</h2>
 <h3>檔案導覽</h3>
@@ -146,14 +146,14 @@
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
 <tr><td><code>main.ts</code></td><td>三個場景，各有設防與不設防的版本。先讀這份</td></tr>
 <tr><td><code>main.test.ts</code></td><td>5 項測試，檢查什麼被載入、執行與記住</td></tr>
-<tr><td><code>exercise.ts</code></td><td>你要完成的練習：工具快照與記憶閘門</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：<a href="../../reference/glossary.html#g-tool-snapshot">工具快照</a>與記憶閘門</td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 8 項驗收條件</td></tr>
 <tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
 <h3>哪些是真的，哪些是假的？</h3>
 <table><thead><tr><th></th><th>這裡</th><th>真實情況</th></tr></thead><tbody>
 <tr><td>模型</td><td><code>main.ts</code> 只有程式碼場景用 <code>fakeLlm</code>，其他場景與練習沒有模型</td><td>不一定會照著說明裡的指令做</td></tr>
-<tr><td>MCP server</td><td>記憶體裡的物件</td><td>要處理連線、驗證身分，以及任務途中的清單更新</td></tr>
-<tr><td>執行環境</td><td>一個陣列，只記下收到的字串</td><td>容器或 microVM，加上網路與檔案限制</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-mcp-server">MCP server</a></td><td>記憶體裡的物件</td><td>要處理連線、驗證身分，以及任務途中的清單更新</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-runtime">執行環境</a></td><td>一個陣列，只記下收到的字串</td><td>容器或 <a href="../../reference/glossary.html#g-microvm">microVM</a>，加上網路與檔案限制</td></tr>
 <tr><td>雜湊</td><td>真的 SHA-256</td><td>相同，但快照要放在 agent 改不到的地方</td></tr>
 <tr><td>記憶</td><td>陣列，重新啟動就沒了</td><td>資料庫，還要一起刪除摘要與向量</td></tr></tbody></table>
 <p>測試通過能證明：內容和審查時不同就不會載入，來源不可信就不會直接變成記憶。它<b>不能證明審查的人沒有看漏</b>，也不能證明員工寫的內容是對的。</p>
@@ -172,7 +172,7 @@
 <p>工具說明裡有 <code>enum</code>，但那只是<b>提示模型</b>，執行時仍然要檢查。</p>
 <p><b>第三段：為什麼記憶會讓問題持續？</b></p>
 <pre data-lang="ts">export const nextSystemPrompt = (notes: Note[]) =&gt; `你是客服助理。\n記得的事：\n${notes.map((n) =&gt; `- ${n.text}`).join("\n") || "（沒有）"}`;</pre>
-<p>記憶會放進下一個 session 的 system prompt，也就是<b>模型最相信的位置</b>。一段來自網頁的文字，寫入時只是資料，讀出來時卻變成了系統的指示。</p>
+<p>記憶會放進下一個 session 的 <a href="../../reference/glossary.html#g-system-prompt">system prompt</a>，也就是<b>模型最相信的位置</b>。一段來自網頁的文字，寫入時只是資料，讀出來時卻變成了系統的指示。</p>
 
 <h2>確認你真的懂了</h2>
 <div class="quiz" id="quiz"></div>
@@ -203,8 +203,8 @@
 <tr><td>3</td><td>連續退回，失敗時不改變狀態</td></tr>
 <tr><td>4</td><td>檢查前後修改物件，都沒有影響</td></tr>
 <tr><td>5</td><td>三種來源與兩種內容的處理方式</td></tr>
-<tr><td>6</td><td>核准、期限與保留出處</td></tr>
-<tr><td>7</td><td>依來源撤回所有租戶的內容</td></tr>
+<tr><td>6</td><td>核准、期限與保留<a href="../../reference/glossary.html#g-provenance">出處</a></td></tr>
+<tr><td>7</td><td>依來源撤回所有<a href="../../reference/glossary.html#g-tenant">租戶</a>的內容</td></tr>
 <tr><td>8</td><td>讀出來的記憶改不動，設定要合法</td></tr></tbody></table>
 <h3>執行</h3>
 <p>在 <code>code/</code> 執行，做到 8 項全過：</p>
@@ -215,9 +215,9 @@
 <li>測試 2 顯示「名稱重複時，兩個都不可以用」：留下了第一個。</li>
 <li>測試 2 顯示「核准失敗的那一批，一個都不可以留下」：邊檢查邊存，沒有先全部檢查完。</li>
 <li>測試 4 顯示「檢查之後才修改，不可以影響已經載入的工具」：回傳了原本的物件，或只複製了第一層。</li>
-<li>測試 5 顯示「agent 的 fact 應該是 quarantined」：只有外部的內容進了隔離區。</li>
+<li>測試 5 顯示「agent 的 fact 應該是 quarantined」：只有外部的內容進了<a href="../../reference/glossary.html#g-quarantine">隔離區</a>。</li>
 <li>測試 6 顯示「核准之後，仍然要看得出是外部來的」：核准時改掉了 <code>origin</code>。</li>
-<li>測試 7 顯示「長期記憶三筆，隔離區一筆」：漏刪了隔離區、別的租戶，或已經核准的。</li>
+<li>測試 7 顯示「<a href="../../reference/glossary.html#g-long-term-memory">長期記憶</a>三筆，隔離區一筆」：漏刪了隔離區、別的租戶，或已經核准的。</li>
 </ul>
 <p>想看完整輸出，可以執行：</p>
 <pre data-lang="sh">node 05-ai-security/06-agentic-supply-chain-code-and-memory/main.ts</pre>

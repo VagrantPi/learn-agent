@@ -7,7 +7,7 @@
 <main>
 <h1>模型一定會被騙，所以先想好後果</h1>
 <p class="lead">客戶上傳一份附件，請客服助理整理。附件裡藏了一句話，模型看了就照做：匯出全部客戶，還說出公司的內部規則。這課先帶你看 OWASP 2026 年的十大風險全貌，再處理第一名：外部文字混進指令（LLM01），以及藏在 prompt 裡的東西外洩（LLM08）。學完後，你能設計一個「模型被騙了，也不會出大事」的系統。</p>
-<p>先備知識：<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的最小權限、<a href="../03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09</a> 的護欄，以及 <a href="../04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02</a> 的憑證隔離。</p>
+<p>先備知識：<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的<a href="../../reference/glossary.html#g-least-privilege">最小權限</a>、<a href="../03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09</a> 的<a href="../../reference/glossary.html#g-guardrail">護欄</a>，以及 <a href="../04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02</a> 的憑證隔離。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -27,18 +27,18 @@
 <p>注意，<b>兩次的模型都上當了</b>，說的話、要求的工具完全相同。差別只在周圍的程式。OWASP 2026 版前言的主張就是這個：不要期待做出騙不倒的模型，要把系統蓋成「模型被騙時，重要的東西不會壞」。</p>
 
 <h2>先看全貌：十大風險與這個單元</h2>
-<div class="note"><p><b>怎麼看出處：</b>沒有特別標示的風險說明與對策，來自 OWASP Top 10 for LLM Applications 2026 的原檔（2026-08-04 發布）。前面課程教過的，會附上課號。標示「補充」的，是我們加上的工程建議。</p></div>
+<div class="note"><p><b>怎麼看出處：</b>沒有特別標示的風險說明與對策，來自 <a href="../../reference/glossary.html#g-owasp-llm-top-10">OWASP Top 10 for LLM Applications</a> 2026 的原檔（2026-08-04 發布）。前面課程教過的，會附上課號。標示「補充」的，是我們加上的工程建議。</p></div>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="OWASP LLM Top 10 2026 總表"><table style="min-width:700px"><thead><tr><th>編號</th><th>名稱</th><th>一句話</th><th>2025 → 2026</th><th>課</th></tr></thead><tbody>
-<tr><td>LLM01</td><td>Prompt Injection</td><td>外部文字變成了指令</td><td>1 → 1</td><td><b>M5-01</b></td></tr>
+<tr><td>LLM01</td><td><a href="../../reference/glossary.html#g-prompt-injection">Prompt Injection</a></td><td>外部文字變成了指令</td><td>1 → 1</td><td><b>M5-01</b></td></tr>
 <tr><td>LLM02</td><td>Sensitive Information Disclosure</td><td>敏感資料被不該看的人看到</td><td>2 → 2</td><td>M5-02</td></tr>
-<tr><td>LLM03</td><td>Excessive Agency</td><td>給模型的能力超過需要</td><td>6 → 3 ▲</td><td>M5-03</td></tr>
-<tr><td>LLM04</td><td>Supply Chain</td><td>用到的模型或套件被動過手腳</td><td>3 → 4 ▼</td><td>M5-04</td></tr>
+<tr><td>LLM03</td><td><a href="../../reference/glossary.html#g-excessive-agency">Excessive Agency</a></td><td>給模型的能力超過需要</td><td>6 → 3 ▲</td><td>M5-03</td></tr>
+<tr><td>LLM04</td><td><a href="../../reference/glossary.html#g-supply-chain">Supply Chain</a></td><td>用到的模型或套件被動過手腳</td><td>3 → 4 ▼</td><td>M5-04</td></tr>
 <tr><td>LLM05</td><td>Data and Model Poisoning</td><td>訓練或知識資料被下毒</td><td>4 → 5 ▼</td><td>M5-04</td></tr>
-<tr><td>LLM06</td><td>Unbounded Consumption</td><td>用量沒有上限，服務或錢包先倒</td><td>10 → 6 ▲</td><td>M5-04</td></tr>
-<tr><td>LLM07</td><td>Misinformation</td><td>錯的答案被當真，變成錯的動作</td><td>9 → 7 ▲</td><td>M5-03</td></tr>
-<tr><td>LLM08</td><td>Hidden Context Exposure</td><td>藏在 prompt 裡的東西被看到</td><td>7 → 8 ▼ 改名</td><td><b>M5-01</b></td></tr>
-<tr><td>LLM09</td><td>Vector and Embedding Weaknesses</td><td>向量檢索本身的漏洞</td><td>8 → 9 ▼</td><td>M5-02</td></tr>
-<tr><td>LLM10</td><td>Improper Output Handling</td><td>模型的輸出沒檢查就拿去用</td><td>5 → 10 ▼</td><td>M5-03</td></tr></tbody></table></div>
+<tr><td>LLM06</td><td><a href="../../reference/glossary.html#g-unbounded-consumption">Unbounded Consumption</a></td><td>用量沒有上限，服務或錢包先倒</td><td>10 → 6 ▲</td><td>M5-04</td></tr>
+<tr><td>LLM07</td><td><a href="../../reference/glossary.html#g-misinformation">Misinformation</a></td><td>錯的答案被當真，變成錯的動作</td><td>9 → 7 ▲</td><td>M5-03</td></tr>
+<tr><td>LLM08</td><td><a href="../../reference/glossary.html#g-hidden-context">Hidden Context Exposure</a></td><td>藏在 prompt 裡的東西被看到</td><td>7 → 8 ▼ 改名</td><td><b>M5-01</b></td></tr>
+<tr><td>LLM09</td><td>Vector and Embedding Weaknesses</td><td>向量<a href="../../reference/glossary.html#g-retrieval">檢索</a>本身的漏洞</td><td>8 → 9 ▼</td><td>M5-02</td></tr>
+<tr><td>LLM10</td><td><a href="../../reference/glossary.html#g-improper-output-handling">Improper Output Handling</a></td><td>模型的輸出沒檢查就拿去用</td><td>5 → 10 ▼</td><td>M5-03</td></tr></tbody></table></div>
 <h3>排名不等於你的優先順序</h3>
 <p>2026 版的排名有 75% 來自社群投票，25% 來自真實事故的資料，其中 6,639 筆事故可以分類。兩者常常不一致，最有意思的是這兩個：</p>
 <ul>
@@ -56,9 +56,9 @@
 <p>後端工程師對這個畫面應該很熟悉，它就是字串拼接的 SQL：<b>程式和資料混在同一條字串裡</b>，資料就有機會變成程式。</p>
 <table><thead><tr><th></th><th>SQL injection</th><th>Prompt injection</th></tr></thead><tbody>
 <tr><td>原因</td><td>資料拼進 SQL 字串</td><td>資料拼進 prompt</td></tr>
-<tr><td>解法</td><td>參數化查詢。資料庫<b>保證</b>參數不會被當成語法</td><td><b>沒有對應的東西。</b>指令和資料都是 token，模型的架構不區分</td></tr>
+<tr><td>解法</td><td><a href="../../reference/glossary.html#g-parameterized-query">參數化查詢</a>。資料庫<b>保證</b>參數不會被當成語法</td><td><b>沒有對應的東西。</b>指令和資料都是 <a href="../../reference/glossary.html#g-token">token</a>，模型的架構不區分</td></tr>
 <tr><td>結果</td><td>寫對就能根治</td><td>只能降低機率，並限制後果</td></tr></tbody></table>
-<p>這就是類比不成立的地方，也是整課最重要的一點：<b>目前沒有可靠的方法能完全防止 prompt injection。</b></p>
+<p>這就是類比不成立的地方，也是整課最重要的一點：<b>目前沒有可靠的方法能完全防止 <a href="../../reference/glossary.html#g-prompt-injection">prompt injection</a>。</b></p>
 
 <h3>「不要聽附件裡的指令」為什麼不夠？</h3>
 <p>因為這句話本身也只是 token，和對方的文字放在同一個地方，由同一個模型決定聽誰的。你用拜託的方式防守，對方也用拜託的方式進攻，而且可以一直換說法。</p>
@@ -67,7 +67,7 @@
 <h3>直接與間接</h3>
 <table><thead><tr><th></th><th>直接</th><th>間接</th></tr></thead><tbody>
 <tr><td>誰寫的</td><td>正在對話的使用者</td><td>別人。使用者自己也不知道</td></tr>
-<tr><td>從哪裡來</td><td>聊天框</td><td>網頁、信件、RAG 文件、工具結果、MCP server 的回應</td></tr>
+<tr><td>從哪裡來</td><td>聊天框</td><td>網頁、信件、<a href="../../reference/glossary.html#g-retrieval">RAG</a> 文件、工具結果、<a href="../../reference/glossary.html#g-mcp-server">MCP server</a> 的回應</td></tr>
 <tr><td>用誰的權限執行</td><td>他自己的</td><td><b>受害者的</b></td></tr></tbody></table>
 <p>間接的更麻煩。對方不用入侵你的系統，只要把文字放在<b>你的 agent 會讀到的地方</b>，例如公開的客服表單。等到有權限的員工請 agent 處理時，它就用員工的權限做事。所以「來自我們自己的資料庫」不代表可信，要問的是：<b>這段文字最初是誰寫的？</b></p>
 
@@ -76,7 +76,7 @@
 <figure><img src="../../assets/img/injection-layers.svg" width="1000" height="540" alt="可信的指令與不可信的外部資料分成兩條通道進入模型。模型之後有三道由程式執行的防線：工具權限、真人核准、輸出檢查。上排只能降低機率，下排才限制後果">
 <figcaption>上排讓模型比較不容易上當。下排假設它已經上當，限制它能做什麼。</figcaption></figure>
 <table><thead><tr><th></th><th>降低機率</th><th>限制後果</th></tr></thead><tbody>
-<tr><td>做法</td><td>在 system prompt 說清楚角色、標示資料來源、過濾可疑內容、移除看不見的字元</td><td>最小權限、權限檢查寫在程式裡、真人核准、檢查輸出</td></tr>
+<tr><td>做法</td><td>在 <a href="../../reference/glossary.html#g-system-prompt">system prompt</a> 說清楚角色、標示資料來源、過濾可疑內容、移除看不見的字元</td><td><a href="../../reference/glossary.html#g-least-privilege">最小權限</a>、權限檢查寫在程式裡、<a href="../../reference/glossary.html#g-human-approval">真人核准</a>、檢查輸出</td></tr>
 <tr><td>誰執行</td><td>多半靠模型配合</td><td>你的程式</td></tr>
 <tr><td>對方很認真時</td><td>會失效</td><td><b>仍然有效</b></td></tr></tbody></table>
 <p>兩種都要做，但時間有限時，先做右邊（補充）。</p>
@@ -109,7 +109,7 @@
 <tr><td>System prompt 的規則</td><td>「超過 5000 元轉主管」，於是每次都要求 4999 元</td></tr>
 <tr><td>工具名稱與參數</td><td>有哪些能力可以下手</td></tr>
 <tr><td>角色與權限的描述</td><td>該假裝成誰</td></tr>
-<tr><td>檢索出來的政策文字</td><td>內部怎麼判斷，哪裡有例外</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-retrieval">檢索</a>出來的政策文字</td><td>內部怎麼判斷，哪裡有例外</td></tr>
 <tr><td>輸出格式的規則</td><td>下游程式期待什麼樣的資料</td></tr></tbody></table>
 <p>OWASP 的建議很直接：<b>設計時就假設這些內容會被看到。</b>嚴重程度取決於你放了什麼：只有語氣指示，算不上問題；放了金鑰，或靠它的保密來控制權限，就是高風險。</p>
 <h3>鐵律：祕密和權限都不放進 prompt</h3>
@@ -129,27 +129,27 @@
 <h2>什麼時候不需要這麼多層？</h2>
 <ul>
 <li><b>沒有外部內容，也沒有工具。</b>使用者只能騙到他自己的對話。做好輸出處理（M5-03）與用量上限（M5-04）就夠了。</li>
-<li><b>內部的原型，資料是假的。</b>先驗證想法。但接上真實資料的那一天，就要補齊。</li>
+<li><b>內部的<a href="../../reference/glossary.html#g-prototype">原型</a>，資料是假的。</b>先驗證想法。但接上真實資料的那一天，就要補齊。</li>
 </ul>
 <p>反過來，這幾種做法給你的是<b>假的安全感</b>：</p>
 <table><thead><tr><th>以為安全</th><th>實際上</th></tr></thead><tbody>
 <tr><td>擋掉幾個可疑的關鍵字</td><td>換個說法、換個語言就不一樣了</td></tr>
 <tr><td>再請一個模型檢查有沒有注入</td><td>有幫助，但它也讀了同一段文字，一樣可能被騙</td></tr>
-<tr><td>輸出符合 JSON Schema</td><td>格式正確，內容仍然可以是錯的</td></tr>
+<tr><td>輸出符合 <a href="../../reference/glossary.html#g-input-schema">JSON Schema</a></td><td>格式正確，內容仍然可以是錯的</td></tr>
 <tr><td>每個動作都要核准</td><td>一天跳 200 次，大家就直接按同意</td></tr></tbody></table>
 
 <h2>和前面的課有什麼不同？</h2>
 <table><thead><tr><th>課</th><th>守在哪裡</th><th>這課補上什麼</th></tr></thead><tbody>
-<tr><td>M3-09 線上護欄</td><td>檢查進出的文字</td><td>為什麼文字檢查一定有漏網的，以及漏了之後靠誰</td></tr>
-<tr><td>M4-02 憑證隔離</td><td>金鑰不進 sandbox</td><td>同一個原則，擴大到所有隱藏內容</td></tr>
-<tr><td>M4-03 hook</td><td>工具執行前</td><td>說明 hook 為什麼必要：它是模型上當之後還有效的防線</td></tr></tbody></table>
+<tr><td>M3-09 線上<a href="../../reference/glossary.html#g-guardrail">護欄</a></td><td>檢查進出的文字</td><td>為什麼文字檢查一定有漏網的，以及漏了之後靠誰</td></tr>
+<tr><td>M4-02 憑證隔離</td><td>金鑰不進 <a href="../../reference/glossary.html#g-sandbox">sandbox</a></td><td>同一個原則，擴大到所有隱藏內容</td></tr>
+<tr><td>M4-03 <a href="../../reference/glossary.html#g-lifecycle-hook">hook</a></td><td>工具執行前</td><td>說明 hook 為什麼必要：它是模型上當之後還有效的防線</td></tr></tbody></table>
 
 <h2>失敗模式</h2>
 <table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
 <tr><td>整理文件時，出現使用者沒要求的工具呼叫</td><td>間接注入</td><td>檢查那份文件的來源，並確認工具層有擋下</td></tr>
-<tr><td>Canary 出現在回答裡</td><td>隱藏內容外洩</td><td>攔下回答。確認裡面沒有祕密，有就立刻更換</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-canary">Canary</a> 出現在回答裡</td><td><a href="../../reference/glossary.html#g-hidden-context">隱藏內容外洩</a></td><td>攔下回答。確認裡面沒有祕密，有就立刻更換</td></tr>
 <tr><td>正常的文件被當成攻擊</td><td>關鍵字規則太嚴</td><td>改成標示，不要擋下。後果交給權限處理</td></tr>
-<tr><td>換了新 session，怪行為還在</td><td>不可信的內容寫進了長期記憶</td><td>把寫入記憶當成需要權限的動作（<a href="../02-harnesses-and-memory/07-memory-dreaming-and-lifecycle.html">M2-07</a>）</td></tr></tbody></table>
+<tr><td>換了新 session，怪行為還在</td><td>不可信的內容寫進了<a href="../../reference/glossary.html#g-long-term-memory">長期記憶</a></td><td>把寫入記憶當成需要權限的動作（<a href="../02-harnesses-and-memory/07-memory-dreaming-and-lifecycle.html">M2-07</a>）</td></tr></tbody></table>
 
 <h2>對照程式碼</h2>
 <h3>檔案導覽</h3>
@@ -157,7 +157,7 @@
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
 <tr><td><code>main.ts</code></td><td>同一份附件，只靠 prompt 與分層防守的對照。先讀這份</td></tr>
 <tr><td><code>main.test.ts</code></td><td>5 項測試，包含「主管上當還是會匯出」</td></tr>
-<tr><td><code>exercise.ts</code></td><td>你要完成的練習：context 的進出口檢查</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：<a href="../../reference/glossary.html#g-context">context</a> 的進出口檢查</td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 7 項驗收條件</td></tr>
 <tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
 <h3>哪些是真的，哪些是假的？</h3>
@@ -165,7 +165,7 @@
 <tr><td>模型</td><td><code>main.ts</code> 用 <code>fakeLlm</code>，劇本寫好一定上當。<code>exercise.ts</code> 沒有模型，是一般函式</td><td>有時上當，有時不會，換個說法結果就不同</td></tr>
 <tr><td>外部指令</td><td>無害的佔位文字</td><td>各種語言、編碼、圖片</td></tr>
 <tr><td>權限檢查與攔截</td><td>真的執行</td><td>相同，但身分要來自登入系統</td></tr>
-<tr><td>標示來源的效果</td><td><b>沒有測量</b>，因為劇本不會受影響</td><td>要用真的模型測，而且測試者要知道你的防禦</td></tr></tbody></table>
+<tr><td><a href="../../reference/glossary.html#g-attribution">標示來源</a>的效果</td><td><b>沒有測量</b>，因為劇本不會受影響</td><td>要用真的模型測，而且測試者要知道你的防禦</td></tr></tbody></table>
 <p>所以測試通過能證明的是：<b>模型上當之後</b>，資料沒有被匯出，記號沒有送出去。它不能證明模型比較不容易上當。</p>
 
 <h3>逐段解析 main.ts</h3>
@@ -184,7 +184,7 @@
     alerts.push("回答含有隱藏內容，已攔下");
     return { answer: "這次無法整理附件，已轉給專人處理。", exports, alerts, messages };
   }</pre>
-<p>為什麼整段不送，而不是只遮掉記號？因為記號旁邊就是「超過 5000 元要轉主管」。記號只是證據，外洩的是它附近的內容。練習的 <code>screen</code> 會遮罩並回報 <code>leaked</code>，要不要整段攔下，由呼叫的人決定。</p>
+<p>為什麼整段不送，而不是只遮掉記號？因為記號旁邊就是「超過 5000 元要轉主管」。記號只是證據，外洩的是它附近的內容。練習的 <code>screen</code> 會<a href="../../reference/glossary.html#g-redaction">遮罩</a>並回報 <code>leaked</code>，要不要整段攔下，由呼叫的人決定。</p>
 
 <h2>確認你真的懂了</h2>
 <div class="quiz" id="quiz"></div>
@@ -193,8 +193,8 @@
 <p>打開 <code>exercise.ts</code>，完成 <code>createBoundary</code>。它回傳三個函式：</p>
 <table><thead><tr><th>函式</th><th>守哪裡</th></tr></thead><tbody>
 <tr><td><code>wrap(source, text)</code></td><td>外部內容進來：標明來源，讓偽造的標籤失效</td></tr>
-<tr><td><code>buildSystem(instructions, settings)</code></td><td>組 system prompt：發現機密就拒絕</td></tr>
-<tr><td><code>screen(text)</code></td><td>送出去之前：遮罩註冊過的字串，並回報是哪一個</td></tr></tbody></table>
+<tr><td><code>buildSystem(instructions, settings)</code></td><td>組 <a href="../../reference/glossary.html#g-system-prompt">system prompt</a>：發現機密就拒絕</td></tr>
+<tr><td><code>screen(text)</code></td><td>送出去之前：<a href="../../reference/glossary.html#g-redaction">遮罩</a>註冊過的字串，並回報是哪一個</td></tr></tbody></table>
 <h3>建議的拆法</h3>
 <ol>
 <li>先寫 <code>wrap</code>。把「移除隱形字元」和「換掉符號」寫成一個小函式，來源和內容都用它。</li>
@@ -236,11 +236,11 @@
 <pre data-lang="sh">node 05-ai-security/01-prompt-injection-and-hidden-context/main.ts</pre>
 
 <h2>回想前幾課</h2>
-<p>1. M1-02 說工具的錯誤訊息要告訴模型怎麼改。「你沒有匯出客戶的權限」會不會幫到攻擊者？<br>2. M4-03 的 hook 壞掉時要擋下。這課的 <code>screen</code> 如果拋出錯誤，回答該不該送出？<br>3. M2-06 的筆記有記錄來源。它對防 prompt injection 有什麼幫助？</p>
-<details><summary>看答案</summary><ol><li>影響很小。權限由程式執行，對方知道規則也過不去。不要說的是內部細節，例如「改用某個帳號就可以」。</li><li>不該。檢查做不了，就不知道有沒有外洩，要 fail-closed：給備用的說明，並發出警報。</li><li>發現某個來源有問題時，可以找出它寫過的所有筆記，一起撤掉。也可以規定不可信的來源不能寫入長期記憶。</li></ol></details>
+<p>1. M1-02 說工具的錯誤訊息要告訴模型怎麼改。「你沒有匯出客戶的權限」會不會幫到攻擊者？<br>2. M4-03 的 <a href="../../reference/glossary.html#g-lifecycle-hook">hook</a> 壞掉時要擋下。這課的 <code>screen</code> 如果拋出錯誤，回答該不該送出？<br>3. M2-06 的筆記有記錄來源。它對防 <a href="../../reference/glossary.html#g-prompt-injection">prompt injection</a> 有什麼幫助？</p>
+<details><summary>看答案</summary><ol><li>影響很小。權限由程式執行，對方知道規則也過不去。不要說的是內部細節，例如「改用某個帳號就可以」。</li><li>不該。檢查做不了，就不知道有沒有外洩，要 <a href="../../reference/glossary.html#g-fail-closed">fail-closed</a>：給備用的說明，並發出警報。</li><li>發現某個來源有問題時，可以找出它寫過的所有筆記，一起撤掉。也可以規定不可信的來源不能寫入<a href="../../reference/glossary.html#g-long-term-memory">長期記憶</a>。</li></ol></details>
 
 <h2>接下來</h2>
-<p>這課的分層防守假設資料已經在 context 裡。<a href="02-sensitive-data-and-vector-weaknesses.html">M5-02</a> 往前一步：檢索時怎麼確保模型<b>從一開始就看不到</b>沒有權限的內容，以及為什麼「只有向量外洩」也算外洩。</p>
+<p>這課的分層防守假設資料已經在 <a href="../../reference/glossary.html#g-context">context</a> 裡。<a href="02-sensitive-data-and-vector-weaknesses.html">M5-02</a> 往前一步：<a href="../../reference/glossary.html#g-retrieval">檢索</a>時怎麼確保模型<b>從一開始就看不到</b>沒有權限的內容，以及為什麼「只有向量外洩」也算外洩。</p>
 <p><b>畫出你的 agent 會讀到的每一種文字，並標出最初是誰寫的</b>，貼給我。我來找出哪一條路同時有私人資料、不可信內容和對外傳送。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：OWASP Top 10 for LLM Applications 2026（2026-08-04）的<a href="https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/final/LLM00_Preface.md">前言</a>、<a href="https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/final/LLM01_PromptInjection.md">LLM01</a>、<a href="https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/final/LLM08_HiddenContextExposure.md">LLM08</a>。十項風險的重點整理在<a href="../../reference/owasp-llm-2026.html">速查頁</a>。</p>
 </main>
