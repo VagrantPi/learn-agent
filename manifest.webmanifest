@@ -1,7 +1,7 @@
 {
   "name": "從零學會 AI Agent 工程",
   "short_name": "AI Agent 課",
-  "description": "把 Anthropic、Hamel Husain 與 Shreya Shankar、Eugene Yan 等 AI 工程的一手資源，變成動手做的繁體中文課程，可離線閱讀。",
+  "description": "把 Anthropic、Hamel Husain 與 Shreya Shankar、Eugene Yan、OWASP、Amit Shekhar 等 AI 工程的一手資源，變成動手做的繁體中文課程，可離線閱讀。",
   "lang": "zh-Hant",
   "start_url": "./",
   "scope": "./",

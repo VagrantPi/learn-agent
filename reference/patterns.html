@@ -591,6 +591,30 @@
 <dd><b>失敗時</b><span>評分檔有變就算失敗。逾時與例外記成 error，留在總數裡，先修環境。</span></dd>
 <dd><b>成本</b><span>要替每題標難度與嚴重度，而且定期加入新的困難題。</span></dd>
 <dd><b>課程</b><span><a href="../lessons/05-ai-security/08-cybersecurity-evals.html">M5-08</a>、<a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07</a></span></dd>
+<dt id="p-ai-gateway">AI gateway 路由與冪等計量</dt>
+<dd><b>定義</b><span>所有模型呼叫走同一層。它依任務選模型、暫時性錯誤換到合規的備援，並用 requestId 讓每筆費用只記一次。</span></dd>
+<dd><b>後端類比</b><span>API gateway 加上付款帳本：同一個 idempotency key 不會扣兩次款。</span></dd>
+<dd><b>適合</b><span>多個團隊或功能共用模型，或需要知道錢花在哪個租戶。</span></dd>
+<dd><b>不要用</b><span>只有一個小應用、一家供應商。用 SDK 的重試，加上一張用量表就夠。</span></dd>
+<dd><b>失敗時</b><span>400、401 這類不是暫時的錯誤，直接停止。備援不在該租戶的合約名單裡，就不能換過去。</span></dd>
+<dd><b>成本</b><span>多一層延遲，也多一個單點，要有自己的高可用。金額用整數的 micro-unit 儲存。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/06-system-design-and-fde/01-ai-gateway-latency-and-metering.html">M6-01</a>、<a href="../lessons/00-foundations/04-routing.html">M0-04</a>、<a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04</a></span></dd>
+<dt id="p-voice-generation-id">語音打斷的回合編號</dt>
+<dd><b>定義</b><span>每次回覆一個 generationId。客人插話時編號加一，清掉各層緩衝，帶著舊編號的產出一律丟掉。</span></dd>
+<dd><b>後端類比</b><span>樂觀鎖的版本號：版本不對的寫入不生效。</span></dd>
+<dd><b>適合</b><span>回覆會經過好幾層佇列，而使用者隨時可能打斷。</span></dd>
+<dd><b>不要用</b><span>一問一答、不能打斷的流程，或純文字介面。取消請求就夠。</span></dd>
+<dd><b>失敗時</b><span>歷史只留客人真的聽到的部分。咳嗽這類誤判先暫停，確認之後再決定停止或接著播。</span></dd>
+<dd><b>成本</b><span>每一則訊息都要帶編號並檢查。已經送出的工具動作不會因此取消，要另外處理。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/06-system-design-and-fde/02-realtime-voice-agent-architecture.html">M6-02</a>、<a href="../lessons/00-foundations/08-agent-loop.html">M0-08</a>、<a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08</a></span></dd>
+<dt id="p-readiness-gate">上線準備度閘門</dt>
+<dd><b>定義</b><span>檢查目標、上限、非 AI 做法、權限、評估與退路。輸出缺口清單，只要有一個 blocker 就不上線。</span></dd>
+<dd><b>後端類比</b><span>部署流程的必要檢查：一項紅燈就不能合併，不看平均。</span></dd>
+<dd><b>適合</b><span>系統會碰到真實使用者、客戶資料或收不回來的動作。</span></dd>
+<dd><b>不要用</b><span>只有自己用的工具，或說好不會上線的可行性實驗。</span></dd>
+<dd><b>失敗時</b><span>沒寫、沒測、看不懂的值，都當成沒過，並說出要補什麼。</span></dd>
+<dd><b>成本</b><span>只能檢查有沒有寫、數字合不合理，內容是不是真的仍要人問。Blocker 太多，大家就會繞過。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/06-system-design-and-fde/03-system-design-and-engagement-lifecycle.html">M6-03</a>、<a href="../lessons/02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04</a>、<a href="../lessons/05-ai-security/08-cybersecurity-evals.html">M5-08</a></span></dd>
 </dl>
 <h2>上線前檢查</h2>
 <ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>

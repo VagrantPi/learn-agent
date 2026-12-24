@@ -106,12 +106,22 @@
   用 2026 年版編號寫的 LLM 與 ASI 對照。用於：OWASP 2026 風險速查的對照表。
 - [Patterns for Building Cybersecurity Evals（Eugene Yan，2026-06-21）](https://eugeneyan.com/writing/cybersecurity-evals)
   七個資安 benchmark 怎麼設計目標、難度與 grader。單元 5C 的主線。用於：M5-08。
+- [Forward Deployed Engineer Roadmap（Amit Shekhar，2026-12-24 查看）](https://github.com/amitshekhariitbhu/forward-deployed-engineer-roadmap)
+  從 LLM 基礎到把 AI 系統帶進客戶環境的學習路線。Module 6 的主線，只取前面沒有教過的部分。用於：M6-01 到 M6-03。
+- [AI System Design（Amit Shekhar，2026-12-24 查看）](https://github.com/amitshekhariitbhu/ai-system-design)
+  延遲、成本、容錯與八步設計法。用於：M6-01、M6-03。
+- [Outcome School Blog](https://outcomeschool.com/blog)
+  上面路線圖連結的文章，包含 LLM gateway、語音 agent 與 [shadow deployment](https://outcomeschool.com/blog/shadow-deployment)（2026-12-08）。用於：M6-01 到 M6-03。
+- [Promptfoo 文件](https://www.promptfoo.dev/docs/intro/)
+  把題目寫成設定檔，批次跑 eval 與紅隊測試。用於：M3-01、M5-08 之後，換成真的模型。
+- [OpenTelemetry GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/)
+  模型呼叫的 trace 欄位該怎麼命名。用於：M0-10、M6-01 之後，讓紀錄能換平台。
+- [Arize Phoenix 文件](https://arize.com/docs/phoenix)
+  看 trace 與做評估的工具。用於：M3-05 之後，在介面上讀 trace、標註錯誤。
 
 ## Roadmap
 
-還沒整合進課程的來源：
-
-- Module 6（下一個）：系統設計與前線落地，取 Amit Shekhar 的 [forward-deployed-engineer-roadmap](https://github.com/amitshekhariitbhu/forward-deployed-engineer-roadmap) 中，前面沒有涵蓋的部分
+七個模組、50 課與兩張速查頁都已完成，來源全部整合進課程，目前沒有待整合的項目。
 
 ## Wisdom (Communities)
 

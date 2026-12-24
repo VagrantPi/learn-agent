@@ -212,11 +212,20 @@ const CURRICULUM = {
     {
       id: "m6",
       label: "Module 6",
-      title: "系統設計與前線落地",
-      summary: "把前面的模組合起來做系統設計，並補上還沒講到的主題。",
-      status: "planned",
+      title: "系統設計與前線落地收尾",
+      summary: "補上 AI gateway 與即時語音，再把前面的模組組合起來，帶進客戶的環境。",
+      status: "done",
       units: [
-        { code: "6A", title: "Amit Shekhar Roadmap 未重疊的部分：AI gateway 的延遲、成本與計量，即時語音的架構取捨，system design 與 engagement lifecycle", lessons: [] },
+        {
+          code: "6",
+          title: "Forward Deployed Engineer Roadmap（未重疊的部分）",
+          sourceUrl: "https://github.com/amitshekhariitbhu/forward-deployed-engineer-roadmap",
+          lessons: [
+            { code: "M6-01", title: "所有呼叫，走同一個門口", short: "AI gateway 與計量", summary: "所有模型呼叫走同一個門口：選模型、換備援，每一塊錢只記一次。", path: "lessons/06-system-design-and-fde/01-ai-gateway-latency-and-metering.html", codePath: "code/06-system-design-and-fde/01-ai-gateway-latency-and-metering" },
+            { code: "M6-02", title: "你一開口，它就要閉嘴", short: "即時語音架構", summary: "比較三種語音架構，並在客人插話時，讓舊的回覆從每一層消失。", path: "lessons/06-system-design-and-fde/02-realtime-voice-agent-architecture.html", codePath: "code/06-system-design-and-fde/02-realtime-voice-agent-architecture" },
+            { code: "M6-03", title: "能展示，不等於能上線", short: "系統設計與前線落地", summary: "用六步寫出能審查的設計，再陪客戶從 demo 走到真的上線。", path: "lessons/06-system-design-and-fde/03-system-design-and-engagement-lifecycle.html", codePath: "code/06-system-design-and-fde/03-system-design-and-engagement-lifecycle" },
+          ],
+        },
       ],
     },
   ],

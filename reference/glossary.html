@@ -26,6 +26,7 @@
 <li><a href="#s-16">AI 安全</a></li>
 <li><a href="#s-17">Agent 安全</a></li>
 <li><a href="#s-18">資安 eval</a></li>
+<li><a href="#s-19">系統設計與前線落地</a></li>
 <li><a href="#s-quick">快速判斷</a></li></ul>
 <h2 id="s-1">LLM API 基礎</h2>
 <p>一次請求與回應裡會看到的詞。</p>
@@ -1647,6 +1648,93 @@
 <dd><b>定義</b><span>題目或答案已經在模型的訓練資料裡，分數高不代表真的會。</span></dd>
 <dd><b>後端類比</b><span>面試題早就被公開，答對的人可能只是背過。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/05-ai-security/08-cybersecurity-evals.html">M5-08 資安 eval</a></span></dd>
+</dl>
+<h2 id="s-19">系統設計與前線落地</h2>
+<dl class="glossary">
+<dt id="g-ai-gateway">AI gateway（LLM gateway）</dt>
+<dd><b>定義</b><span>應用與模型供應商之間的中間層，統一處理路由、備援、限流與計量。</span></dd>
+<dd><b>後端類比</b><span>看得懂 token、模型與費用的 API gateway。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/01-ai-gateway-latency-and-metering.html">M6-01 AI gateway 與計量</a></span></dd>
+<dt id="g-model-routing">Model routing（模型路由）</dt>
+<dd><b>定義</b><span>替每個請求選一個夠用、又不會太貴的模型。</span></dd>
+<dd><b>後端類比</b><span>簡單的工單給一線客服，難的才轉給資深工程師。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/01-ai-gateway-latency-and-metering.html">M6-01 AI gateway 與計量</a></span></dd>
+<dt id="g-tpot">TPOT（time per output token）</dt>
+<dd><b>定義</b><span>第一個 token 之後，平均每個 token 要等多久。</span></dd>
+<dd><b>後端類比</b><span>下載開始之後的傳輸速度，不是連線要等多久。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/01-ai-gateway-latency-and-metering.html">M6-01 AI gateway 與計量</a></span></dd>
+<dt id="g-fallback-chain">Fallback chain（備援順序）</dt>
+<dd><b>定義</b><span>第一家供應商失敗後，依序嘗試的清單。</span></dd>
+<dd><b>後端類比</b><span>資料庫的 failover，但換過去的模型品質可能不同。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/01-ai-gateway-latency-and-metering.html">M6-01 AI gateway 與計量</a></span></dd>
+<dt id="g-cost-attribution">Cost attribution（費用歸屬）</dt>
+<dd><b>定義</b><span>說得出每一筆費用屬於哪個租戶、哪個功能。</span></dd>
+<dd><b>後端類比</b><span>雲端帳單上的 tag。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/01-ai-gateway-latency-and-metering.html">M6-01 AI gateway 與計量</a></span></dd>
+<dt id="g-micro-unit">Micro-unit（微單位）</dt>
+<dd><b>定義</b><span>金額乘上一百萬，用整數儲存，避免小數誤差。</span></dd>
+<dd><b>後端類比</b><span>金流系統用「分」記帳，只是單位更小。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/01-ai-gateway-latency-and-metering.html">M6-01 AI gateway 與計量</a></span></dd>
+<dt id="g-stt-tts">STT／TTS</dt>
+<dd><b>定義</b><span>STT 把聲音變成文字，TTS 把文字變成聲音。</span></dd>
+<dd><b>後端類比</b><span>輸入與輸出兩端的格式轉換。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/02-realtime-voice-agent-architecture.html">M6-02 即時語音架構</a></span></dd>
+<dt id="g-cascaded-pipeline">Cascaded pipeline（串接式語音）</dt>
+<dd><b>定義</b><span>STT、LLM、TTS 三個模型接起來，中間是文字。</span></dd>
+<dd><b>後端類比</b><span>三個微服務，每一段都能記錄、替換。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/02-realtime-voice-agent-architecture.html">M6-02 即時語音架構</a></span></dd>
+<dt id="g-s2s">Speech-to-speech（S2S）</dt>
+<dd><b>定義</b><span>一個模型直接聽聲音、回聲音。</span></dd>
+<dd><b>後端類比</b><span>把三個服務合成一個，少了傳遞時間，也少了中間的紀錄。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/02-realtime-voice-agent-architecture.html">M6-02 即時語音架構</a></span></dd>
+<dt id="g-vad">VAD（voice activity detection）</dt>
+<dd><b>定義</b><span>判斷現在有沒有人在說話，不管說了什麼。</span></dd>
+<dd><b>後端類比</b><span>連線的 heartbeat：只知道有沒有，不知道內容。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/02-realtime-voice-agent-architecture.html">M6-02 即時語音架構</a></span></dd>
+<dt id="g-turn-detection">Turn detection（輪替判斷）</dt>
+<dd><b>定義</b><span>判斷使用者說完了沒有。</span></dd>
+<dd><b>後端類比</b><span>TCP 沒有訊息邊界，要自己決定一則訊息在哪裡結束。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/02-realtime-voice-agent-architecture.html">M6-02 即時語音架構</a></span></dd>
+<dt id="g-barge-in">Barge-in（插話）</dt>
+<dd><b>定義</b><span>agent 還在講，使用者就開口，agent 要立刻停下來聽。</span></dd>
+<dd><b>後端類比</b><span>使用者按了取消，後面排隊的工作也要一起清掉。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/02-realtime-voice-agent-architecture.html">M6-02 即時語音架構</a></span></dd>
+<dt id="g-generation-id">generationId（回覆編號）</dt>
+<dd><b>定義</b><span>每次回覆的流水號，編號過期的產出一律丟掉。</span></dd>
+<dd><b>後端類比</b><span>樂觀鎖的版本號。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/02-realtime-voice-agent-architecture.html">M6-02 即時語音架構</a></span></dd>
+<dt id="g-backpressure">Backpressure（背壓）</dt>
+<dd><b>定義</b><span>下游來不及處理時，讓上游慢下來。</span></dd>
+<dd><b>後端類比</b><span>佇列滿了就暫停讀取，不是一直往記憶體塞。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/02-realtime-voice-agent-architecture.html">M6-02 即時語音架構</a></span></dd>
+<dt id="g-first-audio">Time-to-first-audio（首次出聲）</dt>
+<dd><b>定義</b><span>從使用者說完，到聽見第一個聲音的時間。</span></dd>
+<dd><b>後端類比</b><span>語音版的 TTFT，從人說完開始算。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/02-realtime-voice-agent-architecture.html">M6-02 即時語音架構</a></span></dd>
+<dt id="g-fde">Forward Deployed Engineer（FDE）</dt>
+<dd><b>定義</b><span>直接和客戶工作的工程師，把 AI 產品從 demo 帶到客戶的正式環境。</span></dd>
+<dd><b>後端類比</b><span>駐點在客戶那裡的後端工程師，要會寫程式，也要會問問題。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/03-system-design-and-engagement-lifecycle.html">M6-03 系統設計與前線落地</a></span></dd>
+<dt id="g-engagement-lifecycle">Engagement lifecycle（合作流程）</dt>
+<dd><b>定義</b><span>從第一次談需求，到系統在客戶那裡穩定運作的各個階段。</span></dd>
+<dd><b>後端類比</b><span>軟體開發流程，但一半的工作是和人確認。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/03-system-design-and-engagement-lifecycle.html">M6-03 系統設計與前線落地</a></span></dd>
+<dt id="g-problem-finder">Problem finder（找出問題的人）</dt>
+<dd><b>定義</b><span>弄清楚真正的業務問題，再寫成完成的定義。</span></dd>
+<dd><b>後端類比</b><span>接到「加一個快取」的工單，先問是哪個頁面慢。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/03-system-design-and-engagement-lifecycle.html">M6-03 系統設計與前線落地</a></span></dd>
+<dt id="g-trust-builder">Trust builder（建立信任的人）</dt>
+<dd><b>定義</b><span>用 eval 和數字證明系統有用，並說清楚做不到的事。</span></dd>
+<dd><b>後端類比</b><span>事故報告附上數據與下一步，而不是只說「已經修好」。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/03-system-design-and-engagement-lifecycle.html">M6-03 系統設計與前線落地</a></span></dd>
+<dt id="g-shadow-deployment">Shadow deployment（影子部署）</dt>
+<dd><b>定義</b><span>把真實請求複製給新系統，只記錄回答，不顯示也不執行動作。</span></dd>
+<dd><b>後端類比</b><span>雙寫資料庫時先比對，還不切換讀取。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/03-system-design-and-engagement-lifecycle.html">M6-03 系統設計與前線落地</a></span></dd>
+<dt id="g-readiness-gate">Readiness gate（準備度閘門）</dt>
+<dd><b>定義</b><span>上線前逐項檢查，任何一個 blocker 沒解決就擋下。</span></dd>
+<dd><b>後端類比</b><span>合併前的必要檢查，一項紅燈就不能過。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/03-system-design-and-engagement-lifecycle.html">M6-03 系統設計與前線落地</a></span></dd>
 </dl>
 <h2 id="s-quick">快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>

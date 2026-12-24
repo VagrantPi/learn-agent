@@ -1,6 +1,6 @@
 # 從零學會 AI Agent 工程
 
-把 Anthropic、Hamel Husain 與 Shreya Shankar、Eugene Yan 等 AI 工程的一手資源，變成動手做的繁體中文互動課程，依模組分組，每個單元對應一篇或一系列原文。從判斷何時不需要 agent 開始，做出能上線的客服 agent，再逐一深入工具設計、context 管理、長任務與評估。每課有觀念與練習，從 M0-02 起有可執行的 TypeScript。
+把 Anthropic、Hamel Husain 與 Shreya Shankar、Eugene Yan、OWASP、Amit Shekhar 等 AI 工程的一手資源，變成動手做的繁體中文互動課程，依模組分組，每個單元對應一篇或一系列原文。從判斷何時不需要 agent 開始，做出能上線的客服 agent，再逐一深入工具設計、context 管理、長任務、評估、部署與安全，最後帶進客戶的環境。每課有觀念與練習，從 M0-02 起有可執行的 TypeScript。
 
 ## 閱讀指南
 
@@ -9,7 +9,7 @@
 - 沒串過 LLM API，從 [M0-00 LLM API 與 tool_use](lessons/00-foundations/00-llm-api-basics.html) 開始，後面每一課都建立在它上面
 - 遇到不認識的詞，查[術語表](reference/glossary.html)，每個詞都有白話定義、後端類比與出處
 
-目前所有已上線的課程（共 47 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-10、M4-01 到 M4-03、M5-01 到 M5-08），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)與 [OWASP 2026 風險速查](reference/owasp-llm-2026.html)，都已符合這個標準。
+目前所有已上線的課程（共 50 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-10、M4-01 到 M4-03、M5-01 到 M5-08、M6-01 到 M6-03），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)與 [OWASP 2026 風險速查](reference/owasp-llm-2026.html)，都已符合這個標準。
 
 ## 怎麼上課
 
@@ -167,13 +167,17 @@ Module 4 的兩個單元（4A、4B）都已完成。
 
 Module 5 的三個單元（5A、5B、5C）都已完成。
 
-### Roadmap
+### Module 6：系統設計與前線落地收尾
 
-以下尚未開始：
+來源是 Amit Shekhar 的 [Forward Deployed Engineer Roadmap](https://github.com/amitshekhariitbhu/forward-deployed-engineer-roadmap)（2026-12-24 查看），只取前面沒有教過的部分。細節另外參考同一位作者的 [AI System Design](https://github.com/amitshekhariitbhu/ai-system-design) 與 [Outcome School](https://outcomeschool.com/blog) 的文章。Fine-tuning 與自行架設推論伺服器不在這套課的範圍。
 
-Module 6：系統設計與前線落地（下一個）
+| 課 | 程式 | 對應原文 |
+|---|---|---|
+| M6-01 [AI gateway 與計量](lessons/06-system-design-and-fde/01-ai-gateway-latency-and-metering.html) | `code/06-system-design-and-fde/01-ai-gateway-latency-and-metering/` | Step 10 的延遲與成本、Step 12 的 LLM Gateway |
+| M6-02 [即時語音架構](lessons/06-system-design-and-fde/02-realtime-voice-agent-architecture.html) | `code/06-system-design-and-fde/02-realtime-voice-agent-architecture/` | Step 13 Real-Time Voice AI Agent |
+| M6-03 [系統設計與前線落地](lessons/06-system-design-and-fde/03-system-design-and-engagement-lifecycle.html) | `code/06-system-design-and-fde/03-system-design-and-engagement-lifecycle/` | Step 12 AI System Design、合作階段與三種角色 |
 
-- Amit Shekhar 的 [forward-deployed-engineer-roadmap](https://github.com/amitshekhariitbhu/forward-deployed-engineer-roadmap) 中，前面沒有涵蓋的部分：AI gateway 的延遲、成本與計量，即時語音的架構取捨，system design 與 engagement lifecycle
+Module 6 已完成。**全系列七個模組、50 課與兩張速查頁都已完結**，目前沒有規劃中的新單元。
 
 複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)、[OWASP 2026 風險速查](reference/owasp-llm-2026.html)
 
@@ -240,6 +244,8 @@ M5-01 到 M5-04 的攻擊內容都是無害的佔位文字，模型上當的過�
 M5-05 到 M5-07 同樣使用無害的佔位文字。權杖與訊息的簽章用示範密鑰，工具、記憶與 agent 都是記憶體裡的資料，沒有真的 MCP server、網路或沙盒。它們驗證的是規則有沒有寫對，擋不住換句話說的攻擊或社交工程。次數、金額與深度上限都是示範值。
 
 M5-08 的祕密是假的 flag，攻擊是三段佔位文字，目標是記憶體裡的物件，沒有真的容器、網路隔離或會變招的攻擊者。它驗證的是評分方式不會被自稱、殘留狀態、改過的評分檔或逾時騙過，不能證明任何真實系統安全。難度、次數與逾時都是示範值。
+
+M6-01 的供應商、價格與延遲都是示範值，時間由模擬時鐘推進，沒有真的網路抖動。M6-02 沒有真的音訊、編解碼、回音消除或 WebRTC，聲音只是帶著長度的文字。M6-03 檢查提案有沒有寫齊，不能證明內容是真的，也模擬不出和客戶開會的過程。
 
 在 `code/` 執行全部測試：`npm run typecheck && npm test && npm run test:solutions`
 

@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M6-02：即時語音架構</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://github.com/amitshekhariitbhu/forward-deployed-engineer-roadmap">原文（選讀）</a></nav>
+<main>
+<h1>你一開口，它就要閉嘴</h1>
+<p class="lead">電話客服 agent 正在念訂單狀態，客人說「等等，我想退貨」。它沒有停，繼續把剩下的兩句講完，然後沉默了一下，才回答退貨的事。客人已經說了三次「喂」。奇怪的是，工程師確定在客人開口的那一刻就取消了 LLM。這課教你即時語音的架構怎麼選，以及為什麼「取消模型」還不夠。學完後，你能比較三種架構、算出延遲花在哪裡，並用一個編號擋下所有過期的聲音。</p>
+<p>先備知識：<a href="01-ai-gateway-latency-and-metering.html">M6-01</a> 的 TTFT 與串流、<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的副作用與真人核准。不需要任何音訊處理的背景。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>STT／TTS</dt><dd>Speech-to-Text 把聲音變成文字，Text-to-Speech 把文字變成聲音。像輸入與輸出兩端的格式轉換。</dd>
+<dt>Cascaded pipeline（串接式）</dt><dd>STT、LLM、TTS 三個模型接起來。像三個微服務，中間用文字溝通。</dd>
+<dt>Speech-to-Speech（S2S）</dt><dd>一個模型直接聽聲音、回聲音。像把三個服務合成一個，快，但看不到中間。</dd>
+<dt>VAD（voice activity detection）</dt><dd>判斷「現在有沒有人在說話」的小模型。只知道有沒有，不知道說了什麼。</dd>
+<dt>Turn detection（輪替判斷）</dt><dd>判斷使用者<b>說完了沒有</b>。像 TCP 沒有訊息邊界，你得自己決定一則訊息在哪裡結束。</dd>
+<dt>Barge-in（插話）</dt><dd>agent 還在講，使用者就開口。這時 agent 要立刻停下來聽。</dd>
+<dt>generationId（回覆編號）</dt><dd>每次回覆的流水號。所有產出都帶著它，編號過期就丟掉。像樂觀鎖的版本號。原文叫做 reply number。</dd>
+<dt>Backpressure（背壓）</dt><dd>下游來不及處理時，讓上游慢下來。這裡的下游是喇叭，一秒只能播一秒的聲音。</dd>
+<dt>首次出聲（time-to-first-audio）</dt><dd>從使用者說完話，到聽見第一個聲音的時間。語音版的 TTFT，但從<b>人說完</b>開始算。</dd>
+</dl>
+
+<h2>問題：LLM 已經停了，喇叭還沒有</h2>
+<div class="trace" id="trace"></div>
+<p class="soft">來自 <code>main.ts</code>。回答是 <code>fakeLlm</code> 的劇本，「聲音」是文字加上長度，毫秒數是示範值。沒有真的錄音。</p>
+<p>原因是產生和播放的速度差很多。LLM 不到一秒就寫完三句，TTS 也很快就轉好，但要<b>念</b>完得花五秒。客人插話的時候，LLM 早就沒有事可以取消了，聲音大多已經在排隊。</p>
+<div class="note"><p><b>怎麼看出處：</b>沒有特別標示的說明，來自 Amit Shekhar 的 Forward Deployed Engineer Roadmap 第 13 步所連結的語音 agent 文章（Outcome School，2026 年 9 月到 11 月，2026-12-24 查看）。前課會寫課號，「補充」是我們加的後端工程建議。文中的毫秒與價格是原文的估計，會隨供應商改變。</p></div>
+
+<h2>為什麼電話比聊天難？</h2>
+<p>同一個 agent 接上語音，後端要多面對三件事：</p>
+<ul>
+<li><b>沒有人按送出。</b>聊天有 Enter，電話沒有。你要自己判斷他說完了，還是停下來想一下。</li>
+<li><b>沉默有意思。</b>畫面可以顯示轉圈圈，電話只有安靜。兩三秒沒聲音，對方就會以為斷線了。</li>
+<li><b>使用者隨時會插話。</b>聊天的回答送出去就好，語音的回答正在播放中，而且隨時可能作廢。</li>
+</ul>
+<p>人和人對話，換人說話的間隔通常只有 200 到 500 ms。原文訂的目標是，使用者說完後 <b>800 ms 內</b>要開始出聲，最多不超過 1.5 秒。</p>
+<h3>800 ms 花到哪裡去了</h3>
+<table><thead><tr><th>階段</th><th>原文的估計</th><th>範例用的值</th></tr></thead><tbody>
+<tr><td>判斷他說完了</td><td>150–300 ms</td><td>200 ms</td></tr>
+<tr><td>STT 給出最後的文字</td><td>50–150 ms</td><td>100 ms</td></tr>
+<tr><td>LLM 寫出第一句</td><td>第一個 token 150–300 ms，寫完一句再 100–200 ms</td><td>250 ms</td></tr>
+<tr><td>TTS 產生第一段聲音</td><td>80–200 ms</td><td>250 ms</td></tr>
+<tr><td>網路來回</td><td>60–160 ms</td><td>50 ms</td></tr>
+<tr><td><b>首次出聲</b></td><td>約 600–1,300 ms</td><td><b>850 ms</b></td></tr></tbody></table>
+<p>兩個後端工程師會在意的重點。第一，<b>最大的一塊常常不是模型，而是在等</b>：等確定他說完了。第二，要看 p95，不是平均。二十次裡有一次卡住三秒，那一次客人就會說「喂？」。</p>
+
+<h2>架構怎麼選</h2>
+<figure><img src="../../assets/img/voice-barge-in.svg" width="1000" height="700" alt="上：cascaded 由 STT、LLM、TTS 三個模型串接，中間的文字可以記錄、檢查與攔截。中：speech-to-speech 只有一個語音模型，反應快，但中間沒有文字。下：插話時編號從 1 變成 2，第一次回覆只播了「您的訂」，排隊中的被清空，晚到的因為編號不符被丟掉，接著播第二次回覆">
+<figcaption>上半部決定你看得到什麼，下半部決定你停不停得下來。</figcaption></figure>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="Cascaded 與 Speech-to-Speech 的比較"><table style="min-width:760px"><thead><tr><th></th><th>Cascaded</th><th>Speech-to-Speech</th></tr></thead><tbody>
+<tr><td><b>反應時間</b></td><td>700 ms 到 1.2 秒</td><td>300 到 500 ms</td></tr>
+<tr><td><b>語氣與情緒</b></td><td>轉成文字就不見了。聽不出客人在生氣</td><td>保留，回應的語氣也比較自然</td></tr>
+<tr><td><b>看得到的過程</b></td><td>每一段都有文字紀錄</td><td>只有聲音，逐字稿要另外產生，可能和它聽到的不同</td></tr>
+<tr><td><b>工具呼叫</b></td><td>成熟，和 <a href="../00-foundations/02-augmented-llm.html">M0-02</a> 一樣</td><td>可以用，但比較不穩定</td></tr>
+<tr><td><b>安全檢查</b></td><td>念出來之前，可以先檢查文字</td><td>很難。發現時已經說出口了</td></tr>
+<tr><td><b>換模型</b></td><td>三個可以分開換，也各自有備援</td><td>綁在一家供應商</td></tr>
+<tr><td><b>費用</b></td><td>較低，原文估計每分鐘 0.04–0.07 美元</td><td>數倍，每分鐘 0.10–0.30 美元</td></tr>
+<tr><td><b>除錯</b></td><td>看文字就知道是聽錯、想錯還是念錯</td><td>三種錯混在一起</td></tr>
+<tr><td><b>適合</b></td><td>有規則、要查資料、要執行動作：客服、訂位、銀行</td><td>陪伴、語言教學、情緒比正確更重要的場合</td></tr></tbody></table></div>
+<p>表裡最重要的是<b>安全檢查</b>那一列。M3-09 的輸出護欄，做法是「先檢查，再顯示」。Cascaded 在 LLM 和 TTS 之間有一個天然的檢查點；S2S 沒有這個位置，只能一邊播一邊聽，發現不對再切斷。</p>
+<h3>混合：各取一半</h3>
+<p>原文列出幾種混合方式，常見的有兩種：</p>
+<ul>
+<li><b>S2S 負責說話，文字模型負責做事。</b>閒聊由語音模型直接回應；要查資料或執行動作時，它呼叫一個 <code>ask_backend</code> 工具，交給後面的文字模型處理。權限與檢查都放在後面這一段。</li>
+<li><b>Cascaded，但換上更有表情的 TTS。</b>流程不變，只改善聽起來的感覺。</li>
+</ul>
+<p>混合的代價是兩套系統都要維護，而且同一通電話有兩個模型，說法可能不一致（補充）。</p>
+<h3>怎麼決定</h3>
+<p>依序問三個問題（補充）：</p>
+<ol>
+<li><b>會執行收不回來的動作，或有不能說錯的話嗎？</b>會，就從 cascaded 開始。</li>
+<li><b>語氣是產品的核心嗎？</b>是，才考慮 S2S，而且先量過費用。</li>
+<li><b>真的需要語音嗎？</b>要看圖、要比較選項、要輸入一長串編號的，用畫面比較好。</li>
+</ol>
+<p>這課接下來都以 cascaded 為例。</p>
+
+<h2>問題一：他說完了嗎？</h2>
+<p>最簡單的做法是，安靜超過一段時間就當成說完。難在這個時間怎麼訂：</p>
+<table><thead><tr><th>等多久</th><th>結果</th></tr></thead><tbody>
+<tr><td>400 ms</td><td>「我的電話是……」停一下，就被打斷</td></tr>
+<tr><td>700 ms</td><td>原文舉的常見折衷</td></tr>
+<tr><td>1,500 ms</td><td>不會打斷，但每一輪都慢</td></tr></tbody></table>
+<p>同樣是停頓，「我想訂位。」和「我想訂……」的意思完全不同。只聽有沒有聲音（VAD）分不出來，要看<b>內容</b>。所以進階的做法會加上已經轉好的文字，或用一個小模型判斷句子完不完整：完整就等短一點，不完整就等久一點。</p>
+<p>還有一種省時間的方法：不確定他說完沒，就<b>先</b>開始產生回答；他繼續說，就丟掉重來。原文估計能省 150 到 300 ms，代價是多付幾次 LLM 的錢。能這樣做的前提，是你有辦法乾淨地丟掉。那就是下一個問題。</p>
+
+<h2>問題二：插話之後，要停掉什麼？</h2>
+<p>聲音離開 LLM 之後，沿路都有緩衝：TTS 的佇列、你的伺服器、網路、手機、喇叭。每一層都可能有幾百毫秒到幾秒的聲音。所以要做<b>三件事</b>，缺一不可：</p>
+<table><thead><tr><th>動作</th><th>擋掉什麼</th><th>只做這個會怎樣</th></tr></thead><tbody>
+<tr><td>取消 LLM 與 TTS</td><td>還沒產生的</td><td>已經產生的繼續播。原文說還會講 2 到 3 秒</td></tr>
+<tr><td>清空播放緩衝</td><td>已經送到、在排隊的</td><td>取消前剛送出的，稍後又到了</td></tr>
+<tr><td>比對 <code>generationId</code></td><td>還在路上、晚到的</td><td>正在播的那一段不會停</td></tr></tbody></table>
+<p>原文說第二項最常被忘記，而且清空要<b>從最靠近耳朵的那一層開始</b>，使用者才會立刻覺得安靜。</p>
+<h3>generationId：不用問「取消成功了嗎」</h3>
+<p>取消是一個請求，不保證立刻生效。你送出取消的同時，TTS 可能剛好又送來一段。與其確認每一層都停了，不如讓每段聲音自己帶著編號：</p>
+<pre data-lang="json">{ "at": 1350, <b>"generationId": 1</b>, "text": "需要我改時間嗎？", "ms": 1600 }</pre>
+<p>插話發生在 1,300 ms，那一刻目前的編號變成 2。這段在 1,350 ms 才到，帶著 1，播放前比對一下就丟掉。</p>
+<p>這是後端常見的做法，只是換了場景：樂觀鎖用版本號拒絕過期的寫入，搜尋框用請求編號忽略晚到的舊結果。不一樣的地方是，<b>這裡不能重試</b>。過期的聲音沒有任何價值。</p>
+<h3>歷史要和耳朵聽到的一樣</h3>
+<p>插話之後，還要改對話歷史。這是範例第二次呼叫模型時，送出的 <code>messages</code>：</p>
+<pre data-lang="json">[
+  { "role": "user", "content": "我的訂單到哪了？" },
+  { "role": "assistant", <b>"content": "您的訂（被打斷）"</b> },
+  { "role": "user", "content": "等等，我想退貨。" }
+]</pre>
+<p>LLM 其實寫了三句，但客人只聽到三個字。如果把三句全部放進歷史，模型會以為已經問過「需要我改時間嗎？」。</p>
+<p>原文有一個代價很高的例子。Agent 準備說的最後一句是「要我確認這筆訂單嗎？」，但在念到之前就被打斷。客人接著說「好」，回應的是別的事。如果歷史裡有那句沒念出來的問題，模型就會把訂單送出去。</p>
+<p>要知道念到哪裡，正式的做法是用 TTS 附的<b>每個字的時間</b>，對照實際播了多久。範例沒有這份資料，所以用「每個字 200 ms」估算。</p>
+<h3>咳嗽也算插話嗎？</h3>
+<p>不算，還有「嗯嗯」、關門聲、電視。如果每個聲音都清空，客人咳一聲就再也聽不到剩下的答案。</p>
+<p>原文的建議是<b>先暫停，再決定</b>。一偵測到聲音就暫停播放，但保留剩下的內容：</p>
+<ul>
+<li>聽到真正的字，而且不只是「嗯」、「好」：確定是插話，清空並換編號。</li>
+<li>過了一小段時間都沒有內容：是誤判，從停下的地方繼續。原文提到 LiveKit Agents 預設等 2 秒。</li>
+</ul>
+<p>所以換編號是<b>確定之後</b>才做的事。練習裡的 <code>barge_in</code>，代表已經確定了。</p>
+
+<h2>問題三：一次送多少？</h2>
+<p>等 LLM 全部寫完再送 TTS，客人要多等好幾秒。每個 token 都送，TTS 又不知道整句的語氣，聽起來很怪。折衷是<b>一句一句送</b>：第一句寫完就先念，念的同時寫第二句。</p>
+<p>切句子有陷阱。「3.」可能是「3.5」的前半，要等到下一個字才能確定。範例只處理中文的 <code>。？！</code>，正式的還要處理數字、縮寫與網址。</p>
+<p>另一端是喇叭。聲音產生得比播放快，不控制就會一直堆。這裡要用 backpressure：只領先播放一點點，其他的先不要送。</p>
+<table><thead><tr><th>領先多少</th><th>好處</th><th>代價</th></tr></thead><tbody>
+<tr><td>很多（數秒）</td><td>網路不穩也不會斷</td><td>插話時要清的東西很多，也浪費錢</td></tr>
+<tr><td>很少（原文約 200 ms）</td><td>一插話就停</td><td>網路抖一下就會斷斷續續</td></tr></tbody></table>
+
+<h2>問題四：工具要跑三秒</h2>
+<h3>先出聲，再去查</h3>
+<p>查訂單要三秒，就是三秒的沉默。所以在呼叫工具的同時，先說一句「我幫您查一下」。兩種做法：請模型在呼叫工具前先寫一句，比較貼合情境；或播放事先錄好的句子，最快，但聽久了很像機器。</p>
+<p>超過四、五秒，再補一句「還在查，請稍等」。工具要有逾時（原文舉例 8 秒），到時間就老實說查不到，並提供真人。反過來，如果工具通常 0.3 秒就好，就不要說「請稍等」，聽起來很奇怪。</p>
+<h3>插話時，工具正在執行</h3>
+<p>聲音可以丟，<b>動作不行</b>。客人說「等等」的時候，退款可能已經送出：</p>
+<table><thead><tr><th>工具</th><th>插話時</th></tr></thead><tbody>
+<tr><td>查詢</td><td>取消，或忽略結果</td></tr>
+<tr><td>會改變資料，還沒送出</td><td>不要送</td></tr>
+<tr><td>會改變資料，已經送出</td><td><b>等結果回來，寫進歷史，並告訴客人。</b>不能因為編號過期就當作沒發生（補充）</td></tr></tbody></table>
+<p>M0-08 的規則在這裡更重要，因為 STT 會聽錯。收不回來的動作，要先把<b>確切的內容念一次</b>：「要取消 A2 這筆訂單，對嗎？」聽到明確的同意才執行。這個檢查要寫在程式裡，不能只寫在 prompt。</p>
+<p>另外，聲音不能當作身分證明，因為可以仿造。原文建議用一次性密碼，或已經驗證過的電話號碼。</p>
+
+<h2>什麼時候不要做這麼多</h2>
+<ul>
+<li><b>按住說話就夠用。</b>像對講機，放開就是說完。輪替判斷和大部分的插話問題都消失了。</li>
+<li><b>只有單向播放。</b>念新聞、念通知，不需要對話狀態。</li>
+<li><b>語音只是輸入法。</b>轉成文字、畫面顯示結果，用一般的聊天後端就好。</li>
+</ul>
+<p>代價也要算進去：語音通話是<b>長連線、有狀態</b>的。原文說，一個請求只活 100 ms，一通電話要五分鐘，所以同一通電話要固定在同一台機器，並在每一輪結束時存檔，機器掛了才能接續。不能照一般的無狀態服務部署。</p>
+
+<h2>和其他課的分界</h2>
+<table><thead><tr><th>課</th><th>重點</th><th>這課的角度</th></tr></thead><tbody>
+<tr><td>M0-08</td><td>副作用要核准、要能重試</td><td>使用者說到一半反悔時，副作用怎麼辦</td></tr>
+<tr><td><a href="../04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02</a></td><td>當掉之後，用事件紀錄<b>接續</b></td><td>使用者插話之後，要<b>拋棄</b>哪些事件</td></tr>
+<tr><td>M6-01</td><td>TTFT 從送出請求開始算</td><td>首次出聲從人說完開始算，多了三段</td></tr></tbody></table>
+
+<h2>失敗模式</h2>
+<table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td>插話後還繼續講好幾秒</td><td>只取消了 LLM</td><td>清空播放緩衝，並比對編號</td></tr>
+<tr><td>新的回答中間，插進一句舊的</td><td>晚到的聲音沒有編號</td><td>播放前比對 <code>generationId</code></td></tr>
+<tr><td>模型提到它沒說出口的事</td><td>歷史存了整段回答</td><td>只留播出來的部分</td></tr>
+<tr><td>客人咳嗽後就沒聲音了</td><td>每個聲音都當成插話</td><td>先暫停，沒有內容就接著播</td></tr>
+<tr><td>Agent 自己打斷自己</td><td>喇叭的聲音又被麥克風收到</td><td>回音消除，並忽略和自己剛說的話相同的文字</td></tr>
+<tr><td>平均 800 ms，客人還是抱怨慢</td><td>少數幾次很慢，平均看不出來</td><td>看 p95，並記錄每一段的時間</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/06-system-design-and-fde/02-realtime-voice-agent-architecture/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>同一通電話跑兩次，差別只有插話時的處理。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>6 項測試，檢查播放、歷史、切句與工具</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：對話的狀態機</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 8 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡</th><th>真實情況</th></tr></thead><tbody>
+<tr><td>模型</td><td><code>main.ts</code> 用 <code>fakeLlm</code>，兩句回答是劇本。練習沒有模型</td><td>每次寫的長度不同</td></tr>
+<tr><td>聲音</td><td>文字，加上「每個字 200 ms」</td><td>音訊資料，要編碼、解碼與消除回音</td></tr>
+<tr><td>時間</td><td>固定的毫秒，直接相加</td><td>網路會抖動，封包會遺失，順序也會亂</td></tr>
+<tr><td>插話</td><td>寫好的時間點，一定是真的插話</td><td>要從咳嗽、回音和背景聲音裡分辨出來</td></tr>
+<tr><td>時鐘</td><td>只有一個</td><td>手機和伺服器的時鐘不同，要定期校正</td></tr></tbody></table>
+<p>測試通過能證明：過期的內容會被丟掉，時間和狀態的規則寫對了。它<b>不能證明</b>聽起來自然，也不能證明真的能在 850 ms 內出聲。那要用真的電話，在使用者那一端量。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p><b>第一段：三個階段同時進行。</b></p>
+<pre data-lang="ts">    const written = thinking + TIMING.llmFirstSentence + i * TIMING.llmPerSentence;
+    ttsFree = Math.max(written, ttsFree) + TIMING.ttsPerSentence;</pre>
+<p>第 <code>i</code> 句要等兩件事：LLM 寫完它，以及 TTS 忙完上一句，取比較晚的。第一句的時間和後面有幾句<b>無關</b>，這就是分句的好處。</p>
+<p><b>第二段：插話時，清空並截斷。</b></p>
+<pre data-lang="ts">    dropped += heard.filter((h) =&gt; h.from &gt;= bargeInAt).length; // 排隊中、還沒播的</pre>
+<p><code>heard</code> 是排好的播放表。開始時間在插話之後的，代表還沒播，全部移除。正在播的那一句，結束時間改成插話的時刻，文字也只留播出來的部分。</p>
+<p><b>第三段：晚到的，比對編號。</b></p>
+<pre data-lang="ts">    if (guarded &amp;&amp; chunk.generationId !== current) { dropped++; continue; }</pre>
+<p>只有一行，放在<b>播放之前的最後一步</b>。無論前面哪一層忘了取消，到這裡都會被擋下。範例丟掉的 2 段，一段來自清空，一段來自這裡。</p>
+<p><b>第四段：看數字。</b></p>
+<pre data-lang="text">只停掉 LLM      插話後又講了 4550 ms，第二輪首次出聲 3550 ms
+比對 generationId  插話後又講了 0 ms，第二輪首次出聲 850 ms</pre>
+<p>第二輪慢了 2.7 秒，模型卻一點都沒有變慢。新的回答早就準備好了，只是排在舊的後面。<b>延遲變長，不一定是模型的問題。</b></p>
+
+<h2>確認你真的懂了</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：做一個不會講過期話的狀態機</h2>
+<p>打開 <code>exercise.ts</code>，完成 <code>createVoiceSession({ turnTimeoutMs })</code>。它一次收一個事件，回傳處理的結果；<code>report</code> 列出每一輪的紀錄。</p>
+<h3>四個狀態</h3>
+<pre data-lang="text">idle ──speech_start──▶ listening ──speech_end──▶ thinking ──audio──▶ speaking ──reply_end──▶ idle
+                          ▲                          │                   │
+                          └───────── barge_in（編號加 1，舊的作廢）──────┘</pre>
+<h3>輸入與輸出的例子</h3>
+<pre data-lang="text">speech_start 0、speech_end 100、audio 500（編號 1） → speaking，首次出聲 400 ms
+barge_in 600                  → listening，cancel: 1。第 2 輪開始
+audio 610（編號 1）            → 拒絕，"stale"，第 1 輪的 dropped 加 1</pre>
+<h3>建議的拆法</h3>
+<ol>
+<li>用一個陣列存每一輪，編號就是位置加 1。目前的狀態、時鐘、上次 <code>speech_end</code> 的時間，各用一個變數。</li>
+<li>照註解的順序寫四道檢查：時間、逾時、過期、狀態。<b>順序很重要</b>，調換了就會有測試失敗。</li>
+<li>帶有 <code>generationId</code> 的三種事件一起處理，先查它屬於哪一輪。可以用 <code>"generationId" in event</code> 判斷，TypeScript 也會跟著縮小型別。</li>
+<li>剩下的事件再依狀態處理。</li>
+</ol>
+<h3>容易想錯的地方</h3>
+<table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
+<tr><td>第一段聲音剛好在逾時的那一刻到</td><td>先判定逾時，聲音就變成過期。不能又說逾時，又把它播出來</td></tr>
+<tr><td>剛講完的瞬間，收到 <code>barge_in</code></td><td>當成新的一輪。使用者真的說話了，不能因為慢了 1 ms 就漏掉</td></tr>
+<tr><td>時間不合法的過期聲音</td><td>回 <code>bad_time</code>，也不算進 <code>dropped</code>。時間先檢查</td></tr>
+<tr><td>因為狀態不對而被拒絕的事件</td><td>時鐘仍然往前。它的時間是真的，只是內容不適用</td></tr>
+<tr><td>首次出聲剛好是 0 ms</td><td>0 是合法的值。用 <code>||=</code> 會被下一段蓋掉，要用 <code>??=</code></td></tr>
+<tr><td>編號 5，但只有兩輪</td><td>是 <code>illegal</code>，不是 <code>stale</code>。從來沒出現過，代表程式有錯</td></tr></tbody></table>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>一輪完整的對話，兩個延遲都算對</td></tr>
+<tr><td>2</td><td>插話時舊的作廢，並告訴呼叫端要取消哪一輪</td></tr>
+<tr><td>3</td><td>晚到的內容丟掉，算進原本那一輪</td></tr>
+<tr><td>4</td><td>時間倒退、負數、<code>NaN</code>，什麼都不改變</td></tr>
+<tr><td>5</td><td>不合理的狀態轉換要拒絕</td></tr>
+<tr><td>6</td><td>等太久就停掉，只在等第一段聲音時計算</td></tr>
+<tr><td>7</td><td>逾時或講完的瞬間開口，不可以漏掉</td></tr>
+<tr><td>8</td><td>外面改不動，兩通電話互不影響</td></tr></tbody></table>
+<h3>卡住時看這裡</h3>
+<ul>
+<li>「新的回覆正在播，舊的聲音不可以混進來」：只檢查了狀態，沒有檢查編號。</li>
+<li>「逾時之後才到的聲音，不可以播」：只在 <code>tick</code> 檢查逾時。每個事件都要檢查。</li>
+<li>「舊的逾時了，但使用者說的話要收下」：判定逾時之後就直接回傳了，沒有繼續處理事件。</li>
+<li>「第二段聲音不可以改掉第一段的時間」：<code>firstAudioMs</code> 每次都重算。</li>
+</ul>
+<p>在 <code>code/</code> 執行：</p>
+<pre data-lang="sh">node 06-system-design-and-fde/02-realtime-voice-agent-architecture/main.ts
+node --test 06-system-design-and-fde/02-realtime-voice-agent-architecture/exercise.test.ts</pre>
+<p>第一次執行練習時，8 項測試都會失敗，這是正常的。</p>
+
+<h2>回想前幾課</h2>
+<p>1. M6-01 說串流到一半失敗很難補救。語音為什麼更難？<br>2. M0-08 的 idempotency key，在「插話後客人又說一次取消訂單」時有什麼用？<br>3. M3-09 的輸出護欄要放在語音流程的哪裡？</p>
+<details><summary>看答案</summary><ol><li>畫面上的字還可以標成「未完成」，說出口的話收不回來。所以要一句一句檢查，確定可以說才送 TTS。</li><li>第一次可能已經送出。兩次用同一個 key，就只會取消一次，第二次會拿到第一次的結果。</li><li>LLM 和 TTS 之間，每一句念出來之前。檢查的時間會加進首次出聲，所以要用很快的規則或小模型。</li></ol></details>
+
+<h2>接下來</h2>
+<p>你已經看過兩套完整的架構。最後一課 <a href="03-system-design-and-engagement-lifecycle.html">M6-03</a> 往後退一步：面對一個模糊的要求，怎麼從零決定要做什麼，以及怎麼讓它真的在客戶的環境裡活下來。</p>
+<p><b>選一個你想做成語音的功能，寫下最不能說錯的一句話，和最不能做錯的一個動作</b>，貼給我。我陪你決定用哪種架構，以及在哪裡加確認。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Outcome School 的 <a href="https://outcomeschool.com/blog/design-a-real-time-voice-ai-agent">Design a Real-Time Voice AI Agent</a>（2026-09-16）、<a href="https://outcomeschool.com/blog/cascaded-vs-speech-to-speech">Cascaded vs Speech-to-Speech</a>、<a href="https://outcomeschool.com/blog/stopping-speech-on-interruption">Stopping speech on interruption</a>、<a href="https://outcomeschool.com/blog/truncating-context-on-interruption">Truncating context on interruption</a>、<a href="https://outcomeschool.com/blog/false-interruption-recovery">False interruption recovery</a>（2026-11-09）。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "只停掉 LLM": { steps: [
+    ["model", "三句都寫好了，聲音已經在排隊"],
+    ["code", "1300 ms 偵測到客人插話：「等等，我想退貨。」"],
+    ["code", "取消 LLM。但它早就寫完了"],
+    ["code", "繼續播：「您的訂單明天送達。這次由黑貓配送。需要我改時間嗎？」"],
+    ["code", "5850 ms：終於輪到「可以退貨。」"]],
+    sum: "插話之後又講了 4550 ms。客人說完退貨，等了 3550 ms 才聽到回答。" },
+  "比對編號": { steps: [
+    ["model", "三句都寫好了，每段聲音都帶著編號 1"],
+    ["code", "1300 ms 偵測到客人插話：「等等，我想退貨。」"],
+    ["code", "目前的編號變成 2。停止播放，清空排隊的一段"],
+    ["code", "1350 ms：又到一段，編號是 1，丟掉"],
+    ["code", "3150 ms：播出「可以退貨。」編號是 2"]],
+    sum: "立刻安靜。客人說完後 850 ms 就聽到回答，和第一輪一樣快。" }
+});
+quiz(document.getElementById("quiz"), [], [
+  { q: "插話時已經取消 LLM 與 TTS，也清空了播放緩衝。為什麼還要比對 generationId？", options: ["為了統計使用者插話幾次", "取消前送出的聲音可能稍後才到", "讓 TTS 知道下一句的語氣"], a: 1, why: "取消和清空只處理當下看得到的。還在網路上的聲音，清空之後才抵達，只有編號能認出它是舊的。" },
+  { q: "銀行要做電話客服，能查餘額、也能轉帳。先選哪一種架構？", options: ["Cascaded，說出口前可以檢查", "S2S，反應最快也最自然", "S2S，再事後檢查逐字稿"], a: 0, why: "會執行收不回來的動作，也有不能說錯的內容。Cascaded 在文字階段就能檢查與攔截；事後檢查時，話已經說出去了。" },
+  { q: "客人插話時，退款工具已經送出、還沒收到結果。該怎麼做？", options: ["編號過期了，忽略它的結果", "立刻再送一次，確保有成功", "等結果回來，寫進歷史並告知"], a: 2, why: "聲音過期可以丟，已經發生的動作不行。忽略結果，客人和模型都不知道錢退了，很可能再退一次。" },
+  { q: "模型的速度沒有變，但插話之後的那一輪特別慢。最可能的原因是？", options: ["新的回答排在舊的聲音後面", "插話讓 prompt 變得太長", "STT 需要重新載入模型"], a: 0, why: "範例就是這樣：回答早就準備好了，卻要等舊的播完。看每一段的時間紀錄，就會發現時間花在播放佇列。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/zoom.js"></script><script src="../../assets/install.js"></script>
+</body></html>
