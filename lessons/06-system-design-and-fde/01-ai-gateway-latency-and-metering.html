@@ -6,8 +6,8 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://github.com/amitshekhariitbhu/forward-deployed-engineer-roadmap">原文（選讀）</a></nav>
 <main>
 <h1>所有呼叫，走同一個門口</h1>
-<p class="lead">公司裡有五個服務在呼叫模型，各自保管 API key，各自寫重試。某天下午主要的供應商限流，客服停擺了四十分鐘，但其實備用的那家一直好好的。月底帳單多了三倍，沒有人說得出是哪個功能花的。這課教你在應用和供應商之間放一層 gateway。學完後，你能依任務選模型、判斷哪些錯誤該換備援、守住合約允許的範圍，並記出一本不會重複、算得出整數的帳。</p>
-<p>先備知識：<a href="../00-foundations/04-routing.html">M0-04</a> 的分類與路由、<a href="../03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08</a> 的快取，以及 <a href="../05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04</a> 的預算與熔斷器。</p>
+<p class="lead">公司裡有五個服務在呼叫模型，各自保管 API key，各自寫重試。某天下午主要的供應商限流，客服停擺了四十分鐘，但其實備用的那家一直好好的。月底帳單多了三倍，沒有人說得出是哪個功能花的。這課教你在應用和供應商之間放一層 <a href="../../reference/glossary.html#g-ai-gateway">gateway</a>。學完後，你能依任務選模型、判斷哪些錯誤該換備援、守住合約允許的範圍，並記出一本不會重複、算得出整數的帳。</p>
+<p>先備知識：<a href="../00-foundations/04-routing.html">M0-04</a> 的分類與路由、<a href="../03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08</a> 的快取，以及 <a href="../05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04</a> 的預算與<a href="../../reference/glossary.html#g-circuit-breaker">熔斷器</a>。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -21,15 +21,15 @@
 </dl>
 
 <h2>問題：每個服務都自己來</h2>
-<p>先看沒有 gateway 時，同一個下午發生的事，再看有 gateway 的版本。</p>
+<p>先看沒有 <a href="../../reference/glossary.html#g-ai-gateway">gateway</a> 時，同一個下午發生的事，再看有 gateway 的版本。</p>
 <div class="trace" id="trace"></div>
 <p class="soft">右邊的路徑、毫秒與費用來自 <code>main.ts</code> 的輸出。左邊是用來對照的情境。都是示範值，不是任何供應商的實際表現。</p>
-<div class="note"><p><b>怎麼看出處：</b>沒有特別標示的說明，來自 Amit Shekhar 的 Forward Deployed Engineer Roadmap（2026-12-24 查看）與它連結的文章，以及同一位作者的 AI System Design 指南。前課會寫課號，「補充」是我們加的後端工程建議。</p></div>
+<div class="note"><p><b>怎麼看出處：</b>沒有特別標示的說明，來自 Amit Shekhar 的 <a href="../../reference/glossary.html#g-fde">Forward Deployed Engineer</a> Roadmap（2026-12-24 查看）與它連結的文章，以及同一位作者的 AI System Design 指南。前課會寫課號，「補充」是我們加的後端工程建議。</p></div>
 <p>沒有這一層時，問題會一起出現：每家供應商的 API 格式不同；key 散落在各個服務；一家故障就全部停擺；沒有人知道錢花在哪裡；限流、快取、過濾，每個團隊都重寫一次。</p>
 <p>原文把 gateway 比喻成公司的櫃台：訪客不用知道每個部門在幾樓，櫃台會確認身分、指路、登記。比喻不同的地方是，櫃台不會替你重跑一趟，gateway 會。</p>
 
 <h2>一個請求會經過什麼</h2>
-<p>應用送出的請求和直接呼叫模型很像，只是多了幾個欄位。這幾個欄位<b>不會送給模型</b>，是給 gateway 用的：</p>
+<p>應用送出的請求和直接呼叫模型很像，只是多了幾個欄位。這幾個欄位<b>不會送給模型</b>，是給 <a href="../../reference/glossary.html#g-ai-gateway">gateway</a> 用的：</p>
 <pre data-lang="json">{
   <b>"requestId": "r2",
   "tenantId": "shop-a",
@@ -39,9 +39,9 @@
 }</pre>
 <p>Gateway 依序做八件事。前面的課教過一大半，這課只展開粗體的三項：</p>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="請求經過 gateway 的步驟"><table style="min-width:700px"><thead><tr><th>步驟</th><th>做什麼</th><th>在哪一課</th></tr></thead><tbody>
-<tr><td>1 確認身分</td><td>應用拿的是 gateway 發的虛擬 key，真的 key 只有 gateway 有</td><td><a href="../04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02</a> 的憑證代理</td></tr>
-<tr><td>2 檢查用量</td><td>每分鐘的請求數、token 數與預算</td><td>M5-04</td></tr>
-<tr><td>3 檢查輸入</td><td>遮掉個資、擋下可疑內容</td><td><a href="../03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09</a></td></tr>
+<tr><td>1 確認身分</td><td>應用拿的是 gateway 發的虛擬 key，真的 key 只有 gateway 有</td><td><a href="../04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02</a> 的<a href="../../reference/glossary.html#g-credential-proxy">憑證代理</a></td></tr>
+<tr><td>2 檢查用量</td><td>每分鐘的請求數、<a href="../../reference/glossary.html#g-token">token</a> 數與預算</td><td>M5-04</td></tr>
+<tr><td>3 檢查輸入</td><td>遮掉<a href="../../reference/glossary.html#g-pii">個資</a>、擋下可疑內容</td><td><a href="../03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09</a></td></tr>
 <tr><td>4 查快取</td><td>問過的問題直接回覆</td><td>M3-08</td></tr>
 <tr><td><b>5 路由</b></td><td>選模型</td><td>這課</td></tr>
 <tr><td><b>6 呼叫</b></td><td>轉成該供應商的格式，失敗時重試或換一家</td><td>這課</td></tr>
@@ -51,7 +51,7 @@
 <figcaption>先篩合約，再談備援。順序反過來，就可能在最忙的時候把資料送錯地方。</figcaption></figure>
 
 <h2>先看懂三個時間</h2>
-<p>一般 API 只有一個延遲。模型的回答是一個 token 一個 token 產生的，所以要分開看：</p>
+<p>一般 API 只有一個延遲。模型的回答是一個 <a href="../../reference/glossary.html#g-token">token</a> 一個 token 產生的，所以要分開看：</p>
 <table><thead><tr><th>數字</th><th>從哪裡到哪裡</th><th>主要受什麼影響</th></tr></thead><tbody>
 <tr><td><b>TTFT</b></td><td>送出 → 第一個 token</td><td>輸入有多長。模型要先讀完整個 prompt</td></tr>
 <tr><td><b>TPOT</b></td><td>第一個之後，每個 token 的間隔</td><td>模型大小與供應商的負載</td></tr>
@@ -59,7 +59,7 @@
 <p>算法是：總延遲 = TTFT +（輸出 token 數 − 1）× TPOT。減一是因為第一個 token 已經算在 TTFT 裡。原文的例子：TTFT 400 ms、每個 token 25 ms、回答 200 個 token，總共大約 5.4 秒。</p>
 <p>三個時間各有不同的解法，所以要先知道是哪一個慢：</p>
 <table><thead><tr><th>症狀</th><th>有用</th><th>沒有用</th></tr></thead><tbody>
-<tr><td>按下去很久沒反應</td><td>縮短輸入、prompt cache（M3-08）</td><td>限制輸出長度</td></tr>
+<tr><td>按下去很久沒反應</td><td>縮短輸入、<a href="../../reference/glossary.html#g-prompt-cache">prompt cache</a>（M3-08）</td><td>限制輸出長度</td></tr>
 <tr><td>字一個一個慢慢冒</td><td>換小一點的模型</td><td>縮短輸入</td></tr>
 <tr><td>整體太久</td><td>要求回答簡短</td><td>串流。它不會讓總時間變短</td></tr></tbody></table>
 <h3>串流：感覺變快，失敗變麻煩</h3>
@@ -70,14 +70,14 @@
 <li><b>已經送出一半：</b>HTTP 狀態碼早就回了 200，不能改成 500。換一家重新產生，開頭又和畫面上的不同。</li>
 </ul>
 <p>所以備援只在<b>第一個字送出之前</b>有效。之後失敗，就誠實地告訴使用者「回答中斷了」，提供重試，並把那半段標成未完成，不要存進對話歷史當成完整的回答。</p>
-<p>Gateway 自己也不能拖慢串流。原文提醒，如果 gateway 先收完整個回答再轉送，串流就白做了；它增加的時間最好在 10 ms 以內。</p>
+<p><a href="../../reference/glossary.html#g-ai-gateway">Gateway</a> 自己也不能拖慢串流。原文提醒，如果 gateway 先收完整個回答再轉送，串流就白做了；它增加的時間最好在 10 ms 以內。</p>
 
 <h2>路由：不是每題都要用最貴的</h2>
-<p>原文用的示範價格是，大模型每百萬輸出 token 約 15 美元，小模型約 0.5 美元，相差 30 倍。如果多數請求只是分類或簡單問答，全部交給大模型就是浪費。</p>
+<p>原文用的示範價格是，大模型每百萬輸出 <a href="../../reference/glossary.html#g-token">token</a> 約 15 美元，小模型約 0.5 美元，相差 30 倍。如果多數請求只是分類或簡單問答，全部交給大模型就是浪費。</p>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="五種路由方式"><table style="min-width:700px"><thead><tr><th>方式</th><th>怎麼選</th><th>優點</th><th>代價</th></tr></thead><tbody>
 <tr><td><b>規則</b></td><td>依功能或關鍵字，寫成 if</td><td>不花時間，看得懂</td><td>說法一變就選錯</td></tr>
-<tr><td><b>分類器</b></td><td>訓練一個小模型判斷難度</td><td>快，也比規則準</td><td>要有標註資料</td></tr>
-<tr><td><b>Embedding</b></td><td>找出最像的範例問題，用它的模型</td><td>加範例就能調整</td><td>像不代表一樣難</td></tr>
+<tr><td><b><a href="../../reference/glossary.html#g-router">分類器</a></b></td><td>訓練一個小模型判斷難度</td><td>快，也比規則準</td><td>要有標註資料</td></tr>
+<tr><td><b><a href="../../reference/glossary.html#g-embedding">Embedding</a></b></td><td>找出最像的範例問題，用它的模型</td><td>加範例就能調整</td><td>像不代表一樣難</td></tr>
 <tr><td><b>LLM 判斷</b></td><td>請便宜的模型決定</td><td>最有彈性</td><td>每個請求多一次呼叫</td></tr>
 <tr><td><b>逐級處理</b></td><td>先問最便宜的，沒把握再往上</td><td>簡單的題目很省</td><td>難題要等兩次</td></tr></tbody></table></div>
 <p>最後一種就是 <a href="../03-evals-and-patterns/10-judge-biases-and-llm-patterns.html">M3-10</a> 的 cascade。</p>
@@ -87,7 +87,7 @@
 <li><b>只看長度。</b>「證明黎曼猜想」很短，但一點也不簡單。</li>
 <li><b>路由本身太慢。</b>原文建議，選擇的時間不要超過模型回答時間的一成。</li>
 <li><b>沒有記錄選了誰。</b>品質下降時，查不出是模型變差，還是選錯了。</li>
-<li><b>省了錢，沒有量品質。</b>改路由和改 prompt 一樣，要先跑過 eval（M3-07，補充）。</li>
+<li><b>省了錢，沒有量品質。</b>改路由和改 prompt 一樣，要先跑過 <a href="../../reference/glossary.html#g-eval">eval</a>（M3-07，補充）。</li>
 </ul>
 
 <h2>Fallback：哪些錯誤該換一家</h2>
@@ -99,7 +99,7 @@
 <tr><td><code>400</code></td><td>請求的格式或長度不對</td><td>停</td><td>錯在我們的程式，換誰都會失敗</td></tr>
 <tr><td><code>401</code>、<code>403</code></td><td>Key 失效或沒有權限</td><td>停</td><td>換一家也許會成功，但會<b>蓋掉</b>設定錯誤，沒有人去修</td></tr>
 <tr><td>政策拒絕</td><td>供應商認為內容違規</td><td>停</td><td>拿同樣的內容一家一家問，是在繞過規則</td></tr></tbody></table></div>
-<p>判斷的原則是：<b>暫時的問題才換，其他的要讓人看見。</b>沒列在表裡的錯誤也當成要停，和 M3-09 的 fail-closed 一樣。</p>
+<p>判斷的原則是：<b>暫時的問題才換，其他的要讓人看見。</b>沒列在表裡的錯誤也當成要停，和 M3-09 的 <a href="../../reference/glossary.html#g-fail-closed">fail-closed</a> 一樣。</p>
 <h3>備援也要符合同樣的條件</h3>
 <p>這是最容易漏掉的地方。平常每個請求都送到合約裡的供應商，審查也過了。只有在主力故障的那十分鐘，資料才會流到備援。如果沒有人檢查備援，問題就藏在那裡。</p>
 <p>換過去之前，至少確認這幾項：</p>
@@ -108,24 +108,24 @@
 <tr><td>不拿資料訓練的條款</td><td>客戶的內容進了別人的模型</td><td>AI System Design</td></tr>
 <tr><td>產業需要的合約，例如醫療資料的 BAA</td><td>違法</td><td>AI System Design</td></tr>
 <tr><td>工具與輸出格式的支援</td><td>回覆成功，但程式解析失敗</td><td>補充</td></tr>
-<tr><td>跑過同一份 eval</td><td>故障時的回答品質沒有人知道</td><td>補充</td></tr></tbody></table>
-<p>所以清單要<b>跟著租戶走</b>。範例裡，<code>shop-a</code> 可以用三家，<code>bank-b</code> 沒有和 <code>large-b</code> 簽約。主力逾時的時候，銀行的請求寧可轉給真人，也不送過去。這個決定要在故障<b>之前</b>就寫進設定，不能在半夜由值班的人判斷。</p>
+<tr><td>跑過同一份 <a href="../../reference/glossary.html#g-eval">eval</a></td><td>故障時的回答品質沒有人知道</td><td>補充</td></tr></tbody></table>
+<p>所以清單要<b>跟著<a href="../../reference/glossary.html#g-tenant">租戶</a>走</b>。範例裡，<code>shop-a</code> 可以用三家，<code>bank-b</code> 沒有和 <code>large-b</code> 簽約。主力逾時的時候，銀行的請求寧可轉給真人，也不送過去。這個決定要在故障<b>之前</b>就寫進設定，不能在半夜由值班的人判斷。</p>
 <h3>重試也有上限</h3>
 <ul>
-<li><b>時間會累加。</b>主力等了 3 秒才逾時，再換備援，使用者的 TTFT 就是 3 秒加上備援的時間。逾時要訂得比使用者的耐心短。</li>
-<li><b>一家連續失敗，就先不要再試。</b>這是 M5-04 的熔斷器，不然每個請求都要先浪費 3 秒。</li>
-<li><b>每一層都重試，次數會相乘。</b>應用重試 3 次，gateway 重試 3 次，一個請求就變成 9 次。只在一層重試（補充）。</li>
+<li><b>時間會累加。</b>主力等了 3 秒才逾時，再換備援，使用者的 <a href="../../reference/glossary.html#g-ttft">TTFT</a> 就是 3 秒加上備援的時間。逾時要訂得比使用者的耐心短。</li>
+<li><b>一家連續失敗，就先不要再試。</b>這是 M5-04 的<a href="../../reference/glossary.html#g-circuit-breaker">熔斷器</a>，不然每個請求都要先浪費 3 秒。</li>
+<li><b>每一層都重試，次數會相乘。</b>應用重試 3 次，<a href="../../reference/glossary.html#g-ai-gateway">gateway</a> 重試 3 次，一個請求就變成 9 次。只在一層重試（補充）。</li>
 </ul>
 
 <h2>計量：一本不會算錯的帳</h2>
-<p>原文說，gateway 要在每次呼叫記下應用、團隊、模型、token、時間與費用，才能回答「哪個團隊花最多」。怎麼記才不會錯，以下是補充。</p>
+<p>原文說，<a href="../../reference/glossary.html#g-ai-gateway">gateway</a> 要在每次呼叫記下應用、團隊、模型、<a href="../../reference/glossary.html#g-token">token</a>、時間與費用，才能回答「哪個團隊花最多」。怎麼記才不會錯，以下是補充。</p>
 <h3>第一件事：分清楚三種 token</h3>
 <p>這是範例第二個請求的帳：</p>
 <pre data-lang="json">{ "requestId": "r2", "tenantId": "shop-a", "feature": "客服回覆", "provider": "large-b",
   "input": 1000, "cached": 4000, "output": 101, <b>"costMicro": 5715</b> }</pre>
 <table><thead><tr><th>種類</th><th>數量</th><th>示範單價（每百萬 token）</th><th>費用（micro-USD）</th></tr></thead><tbody>
 <tr><td>一般輸入</td><td>1,000</td><td>3 美元</td><td>3,000</td></tr>
-<tr><td>從 prompt cache 讀取</td><td>4,000</td><td>0.3 美元</td><td>1,200</td></tr>
+<tr><td>從 <a href="../../reference/glossary.html#g-prompt-cache">prompt cache</a> 讀取</td><td>4,000</td><td>0.3 美元</td><td>1,200</td></tr>
 <tr><td>輸出</td><td>101</td><td>15 美元</td><td>1,515</td></tr></tbody></table>
 <p>如果把快取的 4,000 也用一般輸入計價，會變成 16,515，將近三倍。反過來，只記一個總數，就永遠不知道快取有沒有效果。</p>
 <p>各家回報的方式不同，要先對齊。有的供應商把快取的部分<b>分開</b>列，有的把它<b>包含</b>在輸入總數裡。直接相加，就會重複計算。範例規定三個數字不重疊，由轉換格式的那一層負責。</p>
@@ -134,7 +134,7 @@
 <p>一次呼叫常常不到一分錢，用小數累加會有誤差。改用 micro-USD，也就是一百萬分之一美元，5715 就是 0.005715 美元。單價也用整數：每百萬 token 多少 micro-USD。</p>
 <p>進位要規定<b>什麼時候做、做幾次</b>。三種 token 各自進位再相加，每筆可能多出 2。先加總，最後進位一次，誤差最多 1。金額很小，但每天一百萬筆就看得出來，而且會和供應商的帳單對不起來。</p>
 <h3>第三件事：同一個請求只記一次</h3>
-<p>應用等不到回覆，就會重送。如果第一次其實成功了，沒有防護就會呼叫兩次、記兩筆。這和 <a href="../00-foundations/08-agent-loop.html">M0-08</a> 的 idempotency 是同一件事，做法也一樣：呼叫端產生 <code>requestId</code>，重送時用<b>同一個</b>。</p>
+<p>應用等不到回覆，就會重送。如果第一次其實成功了，沒有防護就會呼叫兩次、記兩筆。這和 <a href="../00-foundations/08-agent-loop.html">M0-08</a> 的 <a href="../../reference/glossary.html#g-idempotency">idempotency</a> 是同一件事，做法也一樣：呼叫端產生 <code>requestId</code>，重送時用<b>同一個</b>。</p>
 <p>Gateway 要處理三種情況：</p>
 <table><thead><tr><th>情況</th><th>怎麼做</th></tr></thead><tbody>
 <tr><td>已經成功，又送來</td><td>回傳之前的結果，不呼叫、不記帳</td></tr>
@@ -148,27 +148,27 @@
 
 <h2>什麼時候不要用</h2>
 <ul>
-<li><b>只有一個小應用、一家供應商、流量不大。</b>原文說這時不需要 gateway。寫一個共用的函式就夠了，把呼叫集中在一個地方，以後要抽出來也容易。</li>
+<li><b>只有一個小應用、一家供應商、流量不大。</b>原文說這時不需要 <a href="../../reference/glossary.html#g-ai-gateway">gateway</a>。寫一個共用的函式就夠了，把呼叫集中在一個地方，以後要抽出來也容易。</li>
 <li><b>路由省下的錢，不夠付維護的時間。</b>原文認為，每天幾千次請求很少值得做；每天幾百萬次、難易差很多，才划算。</li>
-<li><b>沒有第二家通過審查。</b>先簽約、先跑 eval，再談備援。</li>
+<li><b>沒有第二家通過審查。</b>先簽約、先跑 <a href="../../reference/glossary.html#g-eval">eval</a>，再談備援。</li>
 </ul>
-<p>它也有自己的風險：<b>所有呼叫都經過它，它壞了就全部停擺</b>。原文建議至少跑兩份以上。它還握有所有的 key，以及每個租戶的 prompt，所以是最需要保護的服務之一。記錄 prompt 之前要先遮罩個資（M3-09）。</p>
+<p>它也有自己的風險：<b>所有呼叫都經過它，它壞了就全部停擺</b>。原文建議至少跑兩份以上。它還握有所有的 key，以及每個<a href="../../reference/glossary.html#g-tenant">租戶</a>的 prompt，所以是最需要保護的服務之一。記錄 prompt 之前要先<a href="../../reference/glossary.html#g-redaction">遮罩</a><a href="../../reference/glossary.html#g-pii">個資</a>（M3-09）。</p>
 <p>需要的時候，不一定要自己寫。原文提到的現成工具有 LiteLLM 與 Portkey 等。但即使用現成的，<b>備援清單、哪些錯誤要停、費用怎麼歸屬</b>，還是要你決定。</p>
 
 <h2>和其他課的分界</h2>
 <table><thead><tr><th>課</th><th>重點</th><th>這課的角度</th></tr></thead><tbody>
 <tr><td>M0-04</td><td>依問題的<b>種類</b>選流程</td><td>依難度與合約選<b>模型</b></td></tr>
 <tr><td>M3-08</td><td>同樣的問題不要重複呼叫；出錯時畫面怎麼呈現</td><td>一定要呼叫時，呼叫誰、失敗怎麼辦</td></tr>
-<tr><td>M4-01</td><td>把<b>執行動作</b>的環境和 harness 拆開</td><td>把<b>呼叫模型</b>的部分和應用拆開</td></tr>
-<tr><td>M5-04</td><td>一個租戶用太多，要擋下</td><td>正常使用時，也要知道誰用了多少</td></tr></tbody></table>
+<tr><td>M4-01</td><td>把<b>執行動作</b>的環境和 <a href="../../reference/glossary.html#g-harness">harness</a> 拆開</td><td>把<b>呼叫模型</b>的部分和應用拆開</td></tr>
+<tr><td>M5-04</td><td>一個<a href="../../reference/glossary.html#g-tenant">租戶</a>用太多，要擋下</td><td>正常使用時，也要知道誰用了多少</td></tr></tbody></table>
 
 <h2>失敗模式</h2>
 <table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
-<tr><td>主力故障時，延遲變成好幾倍</td><td>每個請求都先等主力逾時</td><td>縮短逾時，加上熔斷器</td></tr>
-<tr><td>帳本比帳單多</td><td>重送被記了兩次，或快取用原價計算</td><td>檢查 <code>requestId</code> 與三種 token</td></tr>
+<tr><td>主力故障時，延遲變成好幾倍</td><td>每個請求都先等主力逾時</td><td>縮短逾時，加上<a href="../../reference/glossary.html#g-circuit-breaker">熔斷器</a></td></tr>
+<tr><td>帳本比帳單多</td><td>重送被記了兩次，或快取用原價計算</td><td>檢查 <code>requestId</code> 與三種 <a href="../../reference/glossary.html#g-token">token</a></td></tr>
 <tr><td>帳本比帳單少</td><td>逾時的呼叫也被收費</td><td>記下逾時的次數，和帳單對照</td></tr>
 <tr><td>Key 過期一週才發現</td><td>401 也換了備援，看起來一切正常</td><td>401 立刻停止並發警報</td></tr>
-<tr><td>稽核發現資料送到沒簽約的供應商</td><td>備援清單沒有依租戶區分</td><td>先篩合約，再依序嘗試</td></tr></tbody></table>
+<tr><td>稽核發現資料送到沒簽約的供應商</td><td>備援清單沒有依<a href="../../reference/glossary.html#g-tenant">租戶</a>區分</td><td>先篩合約，再依序嘗試</td></tr></tbody></table>
 
 <h2>對照程式碼</h2>
 <h3>檔案導覽</h3>
@@ -182,10 +182,10 @@
 <h3>哪些是真的，哪些是假的？</h3>
 <table><thead><tr><th></th><th>這裡</th><th>真實情況</th></tr></thead><tbody>
 <tr><td>模型</td><td><code>main.ts</code> 用 <code>fakeLlm</code>，回答是劇本。練習沒有模型，供應商是函式</td><td>同一題換一家，回答會不同</td></tr>
-<tr><td>時間</td><td>把寫好的毫秒加起來，沒有真的等待</td><td>每次都不同，要看 p95</td></tr>
+<tr><td>時間</td><td>把寫好的毫秒加起來，沒有真的等待</td><td>每次都不同，要看 <a href="../../reference/glossary.html#g-p95">p95</a></td></tr>
 <tr><td>錯誤</td><td>依序發生，內容固定</td><td>會突然大量出現，也會時好時壞</td></tr>
-<tr><td>Token 與價格</td><td>示範值，不是 tokenizer 算出來的</td><td>用供應商回報的用量與當天的價目表</td></tr>
-<tr><td>帳本</td><td>記憶體裡的 <code>Map</code></td><td>資料庫，<code>requestId</code> 設唯一索引，多份 gateway 才不會重複記</td></tr></tbody></table>
+<tr><td><a href="../../reference/glossary.html#g-token">Token</a> 與價格</td><td>示範值，不是 tokenizer 算出來的</td><td>用供應商回報的用量與當天的價目表</td></tr>
+<tr><td>帳本</td><td>記憶體裡的 <code>Map</code></td><td>資料庫，<code>requestId</code> 設唯一索引，多份 <a href="../../reference/glossary.html#g-ai-gateway">gateway</a> 才不會重複記</td></tr></tbody></table>
 <p>測試通過能證明：路由、停止、去除重複與計價的規則寫對了。它<b>不能證明</b>備援真的比較可靠，也不能證明省了多少錢，因為沒有真的供應商、網路抖動或流量。</p>
 
 <h3>逐段解析 main.ts</h3>
@@ -195,11 +195,11 @@
 <p>寫的是「可以換的清單」，而不是「不能換的清單」。以後出現沒看過的錯誤，預設是停止。</p>
 <p><b>第二段：先篩合約，再開始嘗試。</b></p>
 <pre data-lang="ts">    const candidates = this.#routes[request.tier].filter((p) =&gt; this.#allowed[request.tenantId]?.includes(p.id));</pre>
-<p>篩選放在迴圈之前，後面的程式就碰不到不合規的供應商。如果寫在備援的分支裡，很容易只檢查第一家。租戶不存在時，<code>?.</code> 得到 <code>undefined</code>，一家都不留。</p>
+<p>篩選放在迴圈之前，後面的程式就碰不到不合規的供應商。如果寫在備援的分支裡，很容易只檢查第一家。<a href="../../reference/glossary.html#g-tenant">租戶</a>不存在時，<code>?.</code> 得到 <code>undefined</code>，一家都不留。</p>
 <p><b>第三段：失敗的時間也算進去。</b></p>
 <pre data-lang="ts">        waited += outcome.afterMs;
         if (canFallback(outcome.error)) continue;</pre>
-<p>第二個請求的 TTFT 是 650 ms：主力花 50 ms 回 429，備援花 600 ms。如果只記備援那一段，監控會說一切正常，使用者卻覺得變慢了。</p>
+<p>第二個請求的 <a href="../../reference/glossary.html#g-ttft">TTFT</a> 是 650 ms：主力花 50 ms 回 <a href="../../reference/glossary.html#g-rate-limit">429</a>，備援花 600 ms。如果只記備援那一段，監控會說一切正常，使用者卻覺得變慢了。</p>
 <p><b>第四段：費用最後才進位。</b></p>
 <pre data-lang="ts">  Math.ceil((usage.input * price.input + usage.cached * price.cached + usage.output * price.output) / 1_000_000);</pre>
 <p>括號裡全是整數相加，除法和進位各只有一次。</p>
@@ -228,17 +228,17 @@ b 從頭到尾沒有被呼叫</pre>
 <h3>容易想錯的地方</h3>
 <table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
 <tr><td>供應商成功了，但回報的用量是 <code>NaN</code></td><td>拒絕，而且不換下一家。已經有回答了，再問一次只是多花錢</td></tr>
-<tr><td>主力 429，備援回 400</td><td>停止，狀態是 <code>stopped</code>。不是 <code>exhausted</code></td></tr>
+<tr><td>主力 <a href="../../reference/glossary.html#g-rate-limit">429</a>，備援回 400</td><td>停止，狀態是 <code>stopped</code>。不是 <code>exhausted</code></td></tr>
 <tr><td>一家都不允許，和全部都失敗</td><td>前者是 <code>not_allowed</code>，要找業務；後者是 <code>exhausted</code>，要找供應商</td></tr>
-<tr><td>租戶叫做 <code>constructor</code></td><td>要拒絕。物件天生就有這個屬性，用 <code>Object.hasOwn</code> 檢查才不會誤認</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-tenant">租戶</a>叫做 <code>constructor</code></td><td>要拒絕。物件天生就有這個屬性，用 <code>Object.hasOwn</code> 檢查才不會誤認</td></tr>
 <tr><td>呼叫端在等待時改了請求物件</td><td>不影響。進來的第一件事就是複製</td></tr></tbody></table>
 <h3>每項測試在檢查什麼</h3>
 <table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
 <tr><td>1</td><td>依 <code>tier</code> 選供應商，成功就停</td></tr>
 <tr><td>2</td><td>429、5xx、逾時依序換下一家；全部失敗不記帳</td></tr>
 <tr><td>3</td><td>400、401、政策拒絕與沒列出的錯誤，立刻停止</td></tr>
-<tr><td>4</td><td>備援也要在允許清單裡；空白欄位與未知租戶要拒絕</td></tr>
-<tr><td>5</td><td>三種 token 分開計價，費用是整數，只進位一次</td></tr>
+<tr><td>4</td><td>備援也要在<a href="../../reference/glossary.html#g-allowlist">允許清單</a>裡；空白欄位與未知租戶要拒絕</td></tr>
+<tr><td>5</td><td>三種 <a href="../../reference/glossary.html#g-token">token</a> 分開計價，費用是整數，只進位一次</td></tr>
 <tr><td>6</td><td>不合法的用量、價格與路由都要拒絕</td></tr>
 <tr><td>7</td><td>重送只記一筆，包括同時送出的；內容不同要拒絕</td></tr>
 <tr><td>8</td><td>沒有成功的可以重試</td></tr>
@@ -256,11 +256,11 @@ node --test 06-system-design-and-fde/01-ai-gateway-latency-and-metering/exercise
 <p>第一次執行練習時，9 項測試都會失敗，這是正常的。</p>
 
 <h2>回想前幾課</h2>
-<p>1. M3-08 說，會改變答案的都要放進 cache key。放在 gateway 的快取，至少要加上哪個欄位？<br>2. M4-02 把憑證交給代理保管。Gateway 的虛擬 key 解決了同樣的什麼問題？<br>3. M5-04 的熔斷器打開時，gateway 應該做什麼？</p>
-<details><summary>看答案</summary><ol><li>租戶。不然 A 店的答案會給 B 店的客人。模型和 prompt 的版本也要，因為 gateway 會換模型。</li><li>應用拿不到真的 key，外洩了也不能直接呼叫供應商。Gateway 可以單獨停用某一把虛擬 key，不影響其他服務。</li><li>跳過那一家，直接試下一家，不要再等它逾時。過一段時間再放一個請求去試，成功才恢復。</li></ol></details>
+<p>1. M3-08 說，會改變答案的都要放進 <a href="../../reference/glossary.html#g-cache-key">cache key</a>。放在 <a href="../../reference/glossary.html#g-ai-gateway">gateway</a> 的快取，至少要加上哪個欄位？<br>2. M4-02 把憑證交給代理保管。Gateway 的虛擬 key 解決了同樣的什麼問題？<br>3. M5-04 的<a href="../../reference/glossary.html#g-circuit-breaker">熔斷器</a>打開時，gateway 應該做什麼？</p>
+<details><summary>看答案</summary><ol><li><a href="../../reference/glossary.html#g-tenant">租戶</a>。不然 A 店的答案會給 B 店的客人。模型和 prompt 的版本也要，因為 gateway 會換模型。</li><li>應用拿不到真的 key，外洩了也不能直接呼叫供應商。Gateway 可以單獨停用某一把虛擬 key，不影響其他服務。</li><li>跳過那一家，直接試下一家，不要再等它逾時。過一段時間再放一個請求去試，成功才恢復。</li></ol></details>
 
 <h2>接下來</h2>
-<p>這課的延遲以「讀文字」為準，等一秒多還可以接受。下一課 <a href="02-realtime-voice-agent-architecture.html">M6-02</a> 換成講電話：超過一秒的沉默就會讓人說「喂？」，而且使用者隨時會插話。</p>
+<p>這課的延遲以「讀文字」為準，等一秒多還可以接受。下一課 <a href="02-realtime-voice-agent-architecture.html">M6-02</a> 換成講電話：超過一秒的沉默就會讓人說「喂？」，而且使用者隨時會<a href="../../reference/glossary.html#g-barge-in">插話</a>。</p>
 <p><b>列出你的系統裡呼叫模型的每一個地方，寫下它失敗時會怎樣</b>，貼給我。我陪你決定哪些值得有備援、哪些停下來就好。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：Outcome School 的 <a href="https://outcomeschool.com/blog/llm-gateway">How does an LLM Gateway work?</a>（2026-11-27）、<a href="https://outcomeschool.com/blog/llm-routing">LLM Routing</a>、<a href="https://outcomeschool.com/blog/prefill-vs-decode-llm-inference-optimization">Prefill vs Decode</a>；Amit Shekhar 的 <a href="https://github.com/amitshekhariitbhu/ai-system-design">AI System Design</a> 的 AI Gateway、Cost 與 Data Privacy 段落。</p>
 </main>

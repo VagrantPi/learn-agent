@@ -7,7 +7,7 @@
 <main>
 <h1>能展示，不等於能上線</h1>
 <p class="lead">客戶說：「我們想用 AI 讓大家更有效率。」兩週後你做出 demo，會議室裡掌聲不斷。三個月後，專案停在「等資安審查」，沒有人記得當初要改善什麼。這是全系列的最後一課，教你把前面 49 課組合起來：用六步把模糊的要求變成可以審查的設計，再看怎麼陪客戶從第一次開會走到真的上線。學完後，你能寫出一份擋得住「看起來很棒」的提案，也能說清楚還缺什麼。</p>
-<p>先備知識：<a href="../00-foundations/01-workflow-vs-agent.html">M0-01</a> 的「什麼時候不該用 agent」，以及 <a href="../03-evals-and-patterns/01-eval-anatomy-and-types.html">M3-01</a> 的 eval。其他課用到時會附連結，忘了再回去看。</p>
+<p>先備知識：<a href="../00-foundations/01-workflow-vs-agent.html">M0-01</a> 的「什麼時候不該用 agent」，以及 <a href="../03-evals-and-patterns/01-eval-anatomy-and-types.html">M3-01</a> 的 <a href="../../reference/glossary.html#g-eval">eval</a>。其他課用到時會附連結，忘了再回去看。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -25,7 +25,7 @@
 <div class="trace" id="trace"></div>
 <p class="soft">來自 <code>main.ts</code>。兩份提案、公司與所有數字都是虛構的示範值，模型的意見是 <code>fakeLlm</code> 的劇本。</p>
 <p>兩份提案的 demo 可能一模一樣。差別在 demo <b>看不到</b>的地方：要改善多少、出錯會怎樣、誰有權限、壞了怎麼退回去。模型只看了示範影片，當然找不到這些缺口。人看完 demo 也一樣。</p>
-<div class="note"><p><b>怎麼看出處：</b>沒有特別標示的說明，來自 Amit Shekhar 的 <b>Forward Deployed Engineer Roadmap</b>（以下稱 Roadmap，2026-12-24 查看）與同一位作者的 <b>AI System Design</b> 指南。前課會寫課號。Roadmap 對「怎麼和客戶合作」只有簡短的說明，沒有專門的文章，所以這部分的細節大多是「補充」。</p></div>
+<div class="note"><p><b>怎麼看出處：</b>沒有特別標示的說明，來自 Amit Shekhar 的 <b><a href="../../reference/glossary.html#g-fde">Forward Deployed Engineer</a> Roadmap</b>（以下稱 Roadmap，2026-12-24 查看）與同一位作者的 <b>AI System Design</b> 指南。前課會寫課號。Roadmap 對「怎麼和客戶合作」只有簡短的說明，沒有專門的文章，所以這部分的細節大多是「補充」。</p></div>
 
 <h2>第一部分：六步設計一個 AI 系統</h2>
 <p>AI System Design 指南用八個步驟設計系統。這課重組成六步（補充），把後端審查時一定會問的「權限」和「退路」獨立出來：</p>
@@ -33,27 +33,27 @@
 <tr><td><b>1 目標</b></td><td>要改善什麼？真的需要 AI 嗎？</td><td>Requirements、AI Objective</td></tr>
 <tr><td><b>2 上限</b></td><td>最慢多久？最多花多少？</td><td>Requirements 的延遲與預算</td></tr>
 <tr><td><b>3 架構</b></td><td>最簡單、又夠用的做法是什麼？</td><td>Architecture Design、Model Selection and Prompting</td></tr>
-<tr><td><b>4 邊界</b></td><td>誰的資料？誰的權限？哪些要真人核准？</td><td>Data Preparation，加上部署的 guardrail 與隱私</td></tr>
+<tr><td><b>4 邊界</b></td><td>誰的資料？誰的權限？哪些要<a href="../../reference/glossary.html#g-human-approval">真人核准</a>？</td><td>Data Preparation，加上部署的 <a href="../../reference/glossary.html#g-guardrail">guardrail</a> 與隱私</td></tr>
 <tr><td><b>5 評估</b></td><td>怎麼知道它夠好？上線後怎麼看？</td><td>Evaluation、Monitoring</td></tr>
-<tr><td><b>6 退路</b></td><td>壞掉時怎麼辦？怎麼還原？</td><td>Deployment and Serving 的 fallback 與 rollout</td></tr></tbody></table></div>
+<tr><td><b>6 退路</b></td><td>壞掉時怎麼辦？怎麼<a href="../../reference/glossary.html#g-rollback">還原</a>？</td><td>Deployment and Serving 的 <a href="../../reference/glossary.html#g-fallback">fallback</a> 與 rollout</td></tr></tbody></table></div>
 <figure><img src="../../assets/img/design-and-engagement.svg" width="1000" height="640" alt="上排是設計六步：目標、上限、架構、邊界、評估、退路，每一步留下一項文件，匯入準備度閘門，任何一個 blocker 沒解決就不上線。下排是合作階段：Discover、Prototype、Prove value、Harden、Deploy、真實使用，最後把學到的帶回產品團隊。最下面是三種角色：Problem finder、工程師、Trust builder">
 <figcaption>上排是要寫出來的東西，下排是和客戶一起完成它們的過程。</figcaption></figure>
 <p>接下來用同一個例子走完：<b>內部工單知識助理</b>。公司有 300 名員工，每天開 200 張內部工單。客戶說的第一句話是「我們想要一個 AI 助理」。</p>
 
 <h3>第 1 步：目標，以及需不需要 AI</h3>
 <p>「AI 助理」是做法，不是問題。先往回問：現在怎麼做？哪一段最花時間？誰受影響？問完得到的是：客服人員處理一張工單，要花 12 分鐘找相關的內部文件。</p>
-<p>完成的定義要有<b>現況</b>和<b>目標</b>兩個數字：</p>
+<p><a href="../../reference/glossary.html#g-definition-of-done">完成的定義</a>要有<b>現況</b>和<b>目標</b>兩個數字：</p>
 <table><thead><tr><th>不能用</th><th>可以用</th></tr></thead><tbody>
 <tr><td>讓大家更有效率</td><td>找到相關文件的中位時間，從 12 分鐘降到 4 分鐘</td></tr>
 <tr><td>回答要準確</td><td>40 題代表性問題，至少 36 題引用到正確的文件</td></tr>
 <tr><td>大家要喜歡用</td><td>上線四週後，每週有 150 人使用（現在是 0）</td></tr></tbody></table>
 <p>沒有現況，就算做完也不知道有沒有變好。如果客戶答不出現況，<b>第一件工作就是去量</b>，而不是開始寫程式。</p>
-<p>接著問：不用 AI 行不行？先試最便宜的做法，並記下為什麼不夠。這個例子試過改善關鍵字搜尋，40 題只找到 17 題，因為員工說「電腦連不上印表機」，文件寫的是「列印服務設定」。這就是需要語意搜尋的證據。如果關鍵字搜尋就找到 38 題，專案應該在這裡結束，這也是一種成功。</p>
+<p>接著問：不用 AI 行不行？先試最便宜的做法，並記下為什麼不夠。這個例子試過改善關鍵字搜尋，40 題只找到 17 題，因為員工說「電腦連不上印表機」，文件寫的是「列印服務設定」。這就是需要<a href="../../reference/glossary.html#g-semantic-search">語意搜尋</a>的證據。如果關鍵字搜尋就找到 38 題，專案應該在這裡結束，這也是一種成功。</p>
 
 <h3>第 2 步：上限</h3>
 <p>Roadmap 有一句話值得貼在牆上：一個回答要等十秒、或每個使用者花太多錢的 demo，永遠不會進到正式環境。所以要在選模型<b>之前</b>就訂好。</p>
 <table><thead><tr><th>項目</th><th>示範值</th><th>怎麼來的</th></tr></thead><tbody>
-<tr><td>p95 延遲</td><td>5 秒</td><td>超過這個時間，員工會回去用舊的搜尋</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-p95">p95</a> 延遲</td><td>5 秒</td><td>超過這個時間，員工會回去用舊的搜尋</td></tr>
 <tr><td>每次費用</td><td>0.02 美元（20,000 micro-USD）</td><td>每天 1,000 次，一天 20 美元。和省下的工時比較</td></tr></tbody></table>
 <p>這兩個數字會直接刪掉一些設計。5 秒之內，做不了五個 agent 輪流討論。</p>
 
@@ -61,11 +61,11 @@
 <p>原文特別提醒，太早變複雜是最常見的錯誤，要從單一次呼叫開始。從上往下走，<b>停在第一個夠用的地方</b>：</p>
 <table><thead><tr><th>做法</th><th>什麼時候夠用</th><th>課</th></tr></thead><tbody>
 <tr><td>不用 AI</td><td>規則寫得出來</td><td>M0-01</td></tr>
-<tr><td>單次呼叫，加上檢索</td><td>找資料、回答、附來源</td><td><a href="../00-foundations/02-augmented-llm.html">M0-02</a></td></tr>
-<tr><td>固定步驟的 workflow</td><td>步驟事先知道</td><td><a href="../00-foundations/03-prompt-chaining.html">M0-03</a> 到 M0-07</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-single-call">單次呼叫</a>，加上<a href="../../reference/glossary.html#g-retrieval">檢索</a></td><td>找資料、回答、附來源</td><td><a href="../00-foundations/02-augmented-llm.html">M0-02</a></td></tr>
+<tr><td>固定步驟的 <a href="../../reference/glossary.html#g-workflow">workflow</a></td><td>步驟事先知道</td><td><a href="../00-foundations/03-prompt-chaining.html">M0-03</a> 到 M0-07</td></tr>
 <tr><td>一個 agent</td><td>步驟要看過資料才知道</td><td><a href="../00-foundations/08-agent-loop.html">M0-08</a></td></tr>
-<tr><td>多個 agent、長任務</td><td>一個 context 裝不下，或要做好幾小時</td><td><a href="../01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06</a>、<a href="../02-harnesses-and-memory/03-planner-generator-evaluator.html">M2-03</a></td></tr></tbody></table>
-<p>工單助理停在第二列：檢索，加上一次回答，並附上文件連結。關閉工單是另外一個工具，由員工按下確認。不需要 agent 迴圈。</p>
+<tr><td>多個 agent、長任務</td><td>一個 <a href="../../reference/glossary.html#g-context">context</a> 裝不下，或要做好幾小時</td><td><a href="../01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06</a>、<a href="../02-harnesses-and-memory/03-planner-generator-evaluator.html">M2-03</a></td></tr></tbody></table>
+<p>工單助理停在第二列：檢索，加上一次回答，並附上文件連結。關閉工單是另外一個工具，由員工按下確認。不需要 <a href="../../reference/glossary.html#g-agent-loop">agent 迴圈</a>。</p>
 
 <h3>第 4 步：資料與權限的邊界</h3>
 <p>這是企業專案最常卡住的地方。逐項寫出答案：</p>
@@ -97,10 +97,10 @@
 <tr><td>意思</td><td>沒解決就不上線</td><td>要有人看過，不擋上線</td></tr>
 <tr><td>例子</td><td>高風險動作沒有核准</td><td>提案說沒有任何動作，請再確認一次</td></tr>
 <tr><td>太多會怎樣</td><td>什麼都不能上線，大家開始找方法繞過</td><td>沒有人看</td></tr></tbody></table>
-<p>閘門只能檢查<b>有沒有寫、數字合不合理</b>。目標訂得有沒有意義、還原步驟是不是真的有效，仍然要人來問。</p>
+<p>閘門只能檢查<b>有沒有寫、數字合不合理</b>。目標訂得有沒有意義、<a href="../../reference/glossary.html#g-rollback">還原</a>步驟是不是真的有效，仍然要人來問。</p>
 
 <h2>第二部分：把系統帶進客戶的環境</h2>
-<p>Roadmap 說，AI Engineer 主要是打造產品，FDE 則讓產品在<b>某一個客戶</b>那裡真的能用，再把學到的帶回產品團隊。一個 FDE 同時是三種人：工程師、problem finder、trust builder。</p>
+<p>Roadmap 說，AI Engineer 主要是打造產品，<a href="../../reference/glossary.html#g-fde">FDE</a> 則讓產品在<b>某一個客戶</b>那裡真的能用，再把學到的帶回產品團隊。一個 FDE 同時是三種人：工程師、<a href="../../reference/glossary.html#g-problem-finder">problem finder</a>、<a href="../../reference/glossary.html#g-trust-builder">trust builder</a>。</p>
 <p>就算你的職稱不是 FDE，只要做過內部系統，就遇過同樣的事。和一般後端工作的差別（後兩列是補充）：</p>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="產品與平台後端和 FDE 的差別"><table style="min-width:700px"><thead><tr><th></th><th>產品或平台後端</th><th>FDE</th></tr></thead><tbody>
 <tr><td><b>服務對象</b></td><td>很多使用者，或內部的其他團隊</td><td>一個客戶</td></tr>
@@ -112,8 +112,8 @@
 <p>以下是 Roadmap 的階段。它還有一個「認識工具」的階段，是你自己的學習，這裡省略。最右欄是補充：</p>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="合作的階段"><table style="min-width:760px"><thead><tr><th>階段</th><th>做什麼</th><th>結束時手上要有</th><th>最常漏掉的</th></tr></thead><tbody>
 <tr><td><b>Discover</b></td><td>弄懂客戶的問題，定義怎樣算成功</td><td>第 1、2 步的數字</td><td>沒問到真正使用的人，只問了主管</td></tr>
-<tr><td><b>Prototype</b></td><td>用客戶的資料，幾天內做出能動的 demo</td><td>第 3 步的架構</td><td>用整理好的假資料，沒看過真的有多亂</td></tr>
-<tr><td><b>Prove value</b></td><td>用 eval 量品質，拿出數字</td><td>第 5 步的門檻與結果，客戶簽名同意</td><td>題目是自己出的，客戶沒看過</td></tr>
+<tr><td><b><a href="../../reference/glossary.html#g-prototype">Prototype</a></b></td><td>用客戶的資料，幾天內做出能動的 demo</td><td>第 3 步的架構</td><td>用整理好的假資料，沒看過真的有多亂</td></tr>
+<tr><td><b>Prove value</b></td><td>用 <a href="../../reference/glossary.html#g-eval">eval</a> 量品質，拿出數字</td><td>第 5 步的門檻與結果，客戶簽名同意</td><td>題目是自己出的，客戶沒看過</td></tr>
 <tr><td><b>Harden</b></td><td>變得安全、夠快、付得起</td><td>第 4 步的邊界，第 6 步的退路</td><td>到這時才第一次找資安團隊</td></tr>
 <tr><td><b>Deploy</b></td><td>完成整體設計，決定在哪裡執行</td><td>部署與監控，值班的人</td><td>維護的人沒有參與</td></tr>
 <tr><td><b>真實使用</b></td><td>一個完整的案例在正式環境運作</td><td>第一個月的實際數字</td><td>沒有把學到的帶回產品</td></tr></tbody></table></div>
@@ -129,25 +129,25 @@
 <h2>專案為什麼死在 demo 和上線之間？</h2>
 <p>Demo 用十筆挑過的資料，在你的電腦上跑。以下是常見的死因與預防（補充，除了標示的課號）：</p>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="專案失敗的原因"><table style="min-width:760px"><thead><tr><th>種類</th><th>發生什麼事</th><th>早一點可以怎麼做</th></tr></thead><tbody>
-<tr><td><b>目標</b></td><td>沒有完成的定義，每次開會都多一個要求</td><td>第一週就寫下現況與目標，改了要重新同意</td></tr>
+<tr><td><b>目標</b></td><td>沒有<a href="../../reference/glossary.html#g-definition-of-done">完成的定義</a>，每次開會都多一個要求</td><td>第一週就寫下現況與目標，改了要重新同意</td></tr>
 <tr><td><b>資料</b></td><td>文件過期、互相矛盾，或根本不存在</td><td>第一週就看 50 筆真實資料</td></tr>
-<tr><td><b>舊系統</b></td><td>API 沒有文件，常常逾時，重送會重複建立</td><td>先寫一層轉接，加上逾時與 idempotency（M0-08）。最壞的情況先做出來</td></tr>
+<tr><td><b>舊系統</b></td><td>API 沒有文件，常常逾時，重送會重複建立</td><td>先寫一層轉接，加上逾時與 <a href="../../reference/glossary.html#g-idempotency">idempotency</a>（M0-08）。最壞的情況先做出來</td></tr>
 <tr><td><b>權限</b></td><td>權限散在三個系統，沒有人說得出誰能看什麼</td><td>找出最後決定的人。查不到權限就當成沒有</td></tr>
 <tr><td><b>品質</b></td><td>Demo 的十題都對，真的使用只對六成</td><td>題目從真實工單抽樣，並先看錯誤分布（<a href="../03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a>）</td></tr>
 <tr><td><b>信任</b></td><td>第一週答錯一次，大家就不用了</td><td>附上來源、說明限制，讓人容易回報（<a href="../03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08</a>）</td></tr>
-<tr><td><b>交接</b></td><td>你離開之後，沒有人會改 prompt、會跑 eval</td><td>從第二週起，讓客戶的工程師一起改</td></tr></tbody></table></div>
+<tr><td><b>交接</b></td><td>你離開之後，沒有人會改 prompt、會跑 <a href="../../reference/glossary.html#g-eval">eval</a></td><td>從第二週起，讓客戶的工程師一起改</td></tr></tbody></table></div>
 <p>七項裡只有「品質」和模型有關。換一個更強的模型，救不了其他六項。</p>
 
 <h2>用數字談，不用形容詞</h2>
-<p>Trust builder 要對工程師和主管說明同一件事。兩邊要的細節不同，但數字要一樣（句子是補充）：</p>
+<p><a href="../../reference/glossary.html#g-trust-builder">Trust builder</a> 要對工程師和主管說明同一件事。兩邊要的細節不同，但數字要一樣（句子是補充）：</p>
 <table><thead><tr><th>情況</th><th>不要說</th><th>可以說</th></tr></thead><tbody>
 <tr><td>報告品質</td><td>「準確率很高」</td><td>「40 題裡 37 題找到正確的文件。錯的 3 題都是上個月剛改過的規定」</td></tr>
-<tr><td>說明風險</td><td>「AI 都會有幻覺」</td><td>「找不到文件時，它會說不知道。40 題裡有 2 題應該說不知道，它都做到了」</td></tr>
+<tr><td>說明風險</td><td>「AI 都會有<a href="../../reference/glossary.html#g-hallucination">幻覺</a>」</td><td>「找不到文件時，它會說不知道。40 題裡有 2 題應該說不知道，它都做到了」</td></tr>
 <tr><td>談費用</td><td>「不會很貴」</td><td>「每次最多 0.02 美元。每天 1,000 次，一天最多 20 美元，超過會停」</td></tr>
 <tr><td>被要求加功能</td><td>「應該可以」</td><td>「可以，但它會改資料，要多做核准流程，也要重跑安全檢查。先上線，還是先加？」</td></tr>
 <tr><td>還不能上線</td><td>「快好了」</td><td>「還差一項：跨部門讀取沒過。修好並重跑之前，不能開放」</td></tr></tbody></table>
 <p>主動說出<b>做不到的事</b>，比等客戶發現更能建立信任。壞消息要附上下一步，以及需要對方決定什麼。</p>
-<p>也要能說「不」。以下情況，現在停下來比較好：沒有人能提供現況的數字；決定的人不願意訂門檻；出錯的代價很高，卻不願意加真人核准。這些問題，再多工程也補不起來。</p>
+<p>也要能說「不」。以下情況，現在停下來比較好：沒有人能提供現況的數字；決定的人不願意訂門檻；出錯的代價很高，卻不願意加<a href="../../reference/glossary.html#g-human-approval">真人核准</a>。這些問題，再多工程也補不起來。</p>
 
 <h2>什麼時候不用走完整流程</h2>
 <ul>
@@ -163,7 +163,7 @@
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
 <tr><td><code>main.ts</code></td><td>兩份提案，走過六個問題。先讀這份</td></tr>
 <tr><td><code>main.test.ts</code></td><td>5 項測試，檢查擋下、通過與共用帳號</td></tr>
-<tr><td><code>exercise.ts</code></td><td>你要完成的練習：更嚴格的準備度閘門</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：更嚴格的<a href="../../reference/glossary.html#g-readiness-gate">準備度閘門</a></td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 10 項驗收條件</td></tr>
 <tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
 <h3>哪些是真的，哪些是假的？</h3>
@@ -221,7 +221,7 @@
 <tr><td>5</td><td>要寫非 AI 的做法，以及為什麼不夠</td></tr>
 <tr><td>6</td><td>高風險動作要核准，每個動作都要有權限</td></tr>
 <tr><td>7</td><td>評估要達標，安全檢查一項都不能少</td></tr>
-<tr><td>8</td><td>降級、還原與負責人都要寫</td></tr>
+<tr><td>8</td><td><a href="../../reference/glossary.html#g-fallback">降級</a>、<a href="../../reference/glossary.html#g-rollback">還原</a>與負責人都要寫</td></tr>
 <tr><td>9</td><td>五個領域滿分，也蓋不掉一個 blocker</td></tr>
 <tr><td>10</td><td>不改到輸入，每次的結果都是新的</td></tr></tbody></table>
 <h3>卡住時看這裡</h3>
@@ -237,8 +237,8 @@ node --test 06-system-design-and-fde/03-system-design-and-engagement-lifecycle/e
 <p>第一次執行練習時，10 項測試都會失敗，這是正常的。</p>
 
 <h2>回想前幾課</h2>
-<p>1. M2-02 的功能清單，和這課的完成定義有什麼關係？<br>2. 影子部署不能執行動作。用 M4-03 的哪個機制可以做到？<br>3. M3-01 的 capability eval 和 regression eval，在合作的哪個階段各用一次？</p>
-<details><summary>看答案</summary><ol><li>完成的定義是客戶看的結果，功能清單是把它拆成一項一項能驗證的工作。每一項功能都要能說出它幫助了哪個數字，說不出來就可能不用做。</li><li>工具執行前的 hook。影子模式下，所有會改變資料的工具都拒絕，只記錄「本來想做什麼」。</li><li>Prove value 用 capability eval，看做不做得到。上線之後，把通過的題目變成 regression eval，每次修改都跑，確認沒有退步。</li></ol></details>
+<p>1. M2-02 的<a href="../../reference/glossary.html#g-feature-list">功能清單</a>，和這課的完成定義有什麼關係？<br>2. <a href="../../reference/glossary.html#g-shadow-deployment">影子部署</a>不能執行動作。用 M4-03 的哪個機制可以做到？<br>3. M3-01 的 <a href="../../reference/glossary.html#g-capability-eval">capability eval</a> 和 <a href="../../reference/glossary.html#g-regression-eval">regression eval</a>，在合作的哪個階段各用一次？</p>
+<details><summary>看答案</summary><ol><li><a href="../../reference/glossary.html#g-definition-of-done">完成的定義</a>是客戶看的結果，功能清單是把它拆成一項一項能驗證的工作。每一項功能都要能說出它幫助了哪個數字，說不出來就可能不用做。</li><li><a href="../../reference/glossary.html#g-pre-tool-hook">工具執行前的 hook</a>。影子模式下，所有會改變資料的工具都拒絕，只記錄「本來想做什麼」。</li><li>Prove value 用 capability eval，看做不做得到。上線之後，把通過的題目變成 regression eval，每次修改都跑，確認沒有退步。</li></ol></details>
 
 <h2>全系列地圖</h2>
 <p>七個模組，50 課，其實在回答同一串問題：</p>
@@ -254,12 +254,12 @@ node --test 06-system-design-and-fde/03-system-design-and-engagement-lifecycle/e
 
 <h2>接下來</h2>
 <p>課程到這裡全部結束。接下來最有用的，是<b>拿一個真實的問題走一次六步</b>。不用很大，你每週都要手動做的一件事就可以。</p>
-<p>這套課為了能離線練習，全部使用假模型。開始接真的模型時，你會需要這些工具（補充），官方文件都列在 <a href="https://github.com/VagrantPi/learn-agent/blob/main/RESOURCES.md">RESOURCES.md</a>：</p>
+<p>這套課為了能離線練習，全部使用<a href="../../reference/glossary.html#g-fake-llm">假模型</a>。開始接真的模型時，你會需要這些工具（補充），官方文件都列在 <a href="https://github.com/VagrantPi/learn-agent/blob/main/RESOURCES.md">RESOURCES.md</a>：</p>
 <table><thead><tr><th>工具</th><th>拿來做什麼</th><th>先讀過哪一課</th></tr></thead><tbody>
-<tr><td>Promptfoo</td><td>把題目寫成設定檔，批次跑 eval 與紅隊測試</td><td>M3-01、M5-08</td></tr>
-<tr><td>OpenTelemetry 的 GenAI 語意慣例</td><td>統一 trace 欄位的名稱，換觀測平台也不用改程式</td><td><a href="../00-foundations/10-support-agent.html">M0-10</a></td></tr>
+<tr><td>Promptfoo</td><td>把題目寫成設定檔，批次跑 <a href="../../reference/glossary.html#g-eval">eval</a> 與<a href="../../reference/glossary.html#g-red-teaming">紅隊測試</a></td><td>M3-01、M5-08</td></tr>
+<tr><td>OpenTelemetry 的 GenAI 語意慣例</td><td>統一 <a href="../../reference/glossary.html#g-trace">trace</a> 欄位的名稱，換觀測平台也不用改程式</td><td><a href="../00-foundations/10-support-agent.html">M0-10</a></td></tr>
 <tr><td>Arize Phoenix</td><td>看 trace、標註錯誤</td><td>M3-05</td></tr></tbody></table>
-<p>還有兩個主題，這套課沒有教：<b>微調模型</b>，以及<b>自己架設推論伺服器</b>。Roadmap 的第 10、11 步有整理好的文章，等 prompt、檢索和 gateway 都用過、確定還不夠時再看。</p>
+<p>還有兩個主題，這套課沒有教：<b><a href="../../reference/glossary.html#g-fine-tuning">微調</a>模型</b>，以及<b>自己架設推論伺服器</b>。Roadmap 的第 10、11 步有整理好的文章，等 prompt、<a href="../../reference/glossary.html#g-retrieval">檢索</a>和 <a href="../../reference/glossary.html#g-ai-gateway">gateway</a> 都用過、確定還不夠時再看。</p>
 <p><b>寫下你想做的系統，以及它要把哪個數字從多少變成多少</b>，貼給我。我扮演審查委員，陪你走完六步，找出第一個 blocker。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：Amit Shekhar 的 <a href="https://github.com/amitshekhariitbhu/forward-deployed-engineer-roadmap">Forward Deployed Engineer Roadmap</a> 與 <a href="https://github.com/amitshekhariitbhu/ai-system-design">AI System Design</a> 的「How to Solve Any AI System Design Problem」；Outcome School 的 <a href="https://outcomeschool.com/blog/shadow-deployment">Shadow Deployment</a>（2026-12-08）。</p>
 </main>

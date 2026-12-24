@@ -7,7 +7,7 @@
 <main>
 <h1>容器掛了，為什麼整個工作都不見？</h1>
 <p class="lead">你把 agent 的迴圈、對話紀錄和執行程式的環境，全部放在同一個容器裡。簡單、快，也跑得好好的。直到某天容器掛掉，做了兩小時的工作跟著消失。這課把 agent 拆成三個可以各自替換的部分：紀錄、大腦、雙手。學完後，你能做出隨時可以被關掉、換一台機器就能接續的 agent，也知道什麼時候不值得拆。</p>
-<p>先備知識：<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的 agent 迴圈，以及 <a href="../02-harnesses-and-memory/01-cross-session-handoff.html">M2-01</a> 的跨 session 交接。</p>
+<p>先備知識：<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的 <a href="../../reference/glossary.html#g-agent-loop">agent 迴圈</a>，以及 <a href="../02-harnesses-and-memory/01-cross-session-handoff.html">M2-01</a> 的<a href="../../reference/glossary.html#g-handoff">跨 session 交接</a>。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -25,7 +25,7 @@
 <p>M2-01 的 session 是「一段 context 的執行期間」，結束後就空了。這課的原文用 session 指「<b>整份工作的持久紀錄</b>」，中間可以換很多次 harness 和 sandbox。同一個字，兩種意思。Module 4 都用後面這一種。</p></div>
 
 <h2>問題：全部放在一起，就變成寵物</h2>
-<p>Anthropic 的 Managed Agents 是代管的服務，替客戶執行長時間的 agent。第一版把 session、harness、sandbox 全放在同一個容器。這個選擇有道理：改檔案只是一次系統呼叫，不必設計服務之間的介面。</p>
+<p>Anthropic 的 Managed Agents 是代管的服務，替客戶執行長時間的 agent。第一版把 session、<a href="../../reference/glossary.html#g-harness">harness</a>、<a href="../../reference/glossary.html#g-sandbox">sandbox</a> 全放在同一個容器。這個選擇有道理：改檔案只是一次系統呼叫，不必設計服務之間的介面。</p>
 <p>代價是，這個容器變成了寵物。它有自己的狀態，掛了不能直接換一台。切換看看兩種架構遇到同樣的故障：</p>
 <div class="trace" id="trace"></div>
 <p class="soft">三種都來自 <code>main.ts</code> 的執行結果。故障是我們安排的，不是真的當機。</p>
@@ -35,14 +35,14 @@
 <tr><td>容器沒有回應，工程師要想辦法把它救回來</td><td>不能直接丟掉，因為裡面有唯一的一份狀態</td></tr>
 <tr><td>分不出是哪裡壞了</td><td>對外只有一條 WebSocket（持續連線的雙向通道）事件流。harness 有 bug、網路掉封包、容器離線，從外面看都是「沒有新訊息」</td></tr>
 <tr><td>很難進去除錯</td><td>要進容器開 shell 才看得到狀況，但裡面也有使用者的資料，等於不能進去</td></tr>
-<tr><td>客戶想連自己 VPC 裡的服務，很難接</td><td>harness 假設所有資源都在自己旁邊。客戶只好把網路和 Anthropic 打通，或自己架一套 harness</td></tr></tbody></table>
+<tr><td>客戶想連自己 <a href="../../reference/glossary.html#g-vpc">VPC</a> 裡的服務，很難接</td><td>harness 假設所有資源都在自己旁邊。客戶只好把網路和 Anthropic 打通，或自己架一套 harness</td></tr></tbody></table>
 <p>五個問題的根源相同：<b>生命週期不同的東西，被綁在一起</b>。紀錄要永遠留著，harness 常常改版重啟，sandbox 隨時可能被模型寫的程式弄壞。放在一起，就只能一起死。</p>
 
 <h2>拆成三個部分</h2>
 <figure><img src="../../assets/img/harness-sandbox-decoupled.svg" width="1000" height="560" alt="上半部：session、harness、sandbox 都在同一個容器，容器掛掉就全部消失。下半部：harness 在中間，左邊讀寫獨立的 session 紀錄，右邊透過 execute 呼叫多個 sandbox，harness 與 sandbox 都可以直接換新">
 <figcaption>上：一個壞，全部壞。下：只有左邊的紀錄需要好好保護。</figcaption></figure>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="三個部分的職責"><table style="min-width:720px"><thead><tr><th>部分</th><th>負責什麼</th><th>壞了怎麼辦</th><th>像後端的什麼</th></tr></thead><tbody>
-<tr><td><b>Session</b></td><td>只能新增的紀錄，存每一件發生過的事</td><td><b>不能壞</b>，要備份</td><td>外部的 event store</td></tr>
+<tr><td><b>Session</b></td><td><a href="../../reference/glossary.html#g-append-only">只能新增</a>的紀錄，存每一件發生過的事</td><td><b>不能壞</b>，要備份</td><td>外部的 event store</td></tr>
 <tr><td><b>Harness</b>（大腦）</td><td>讀紀錄、呼叫模型、把工具要求送出去</td><td>開新的，用 session id 接續</td><td>無狀態的 API server</td></tr>
 <tr><td><b>Sandbox</b>（雙手）</td><td>執行程式碼、修改檔案</td><td>丟掉，用同一份設定再開一個</td><td>用完就丟的 worker</td></tr></tbody></table></div>
 <p>類比有一點不像：一般的 API server 執行固定的程式，同樣的輸入會走同樣的路。這裡決定下一步的是模型，重新問一次，答案可能不同。所以<b>已經決定的事，一定要先寫進紀錄</b>，不能靠「再算一次」還原。</p>
@@ -52,7 +52,7 @@
 <pre data-lang="text">execute(name, input) → string
 provision({ resources })</pre>
 <p>給名稱與參數，回傳一段文字。這和你在 M0-02 寫的工具完全相同。也就是說，<b>sandbox 對 harness 來說只是另一個工具</b>。</p>
-<p>這帶來一個漂亮的結果：sandbox 掛掉，就是一次工具失敗。harness 把錯誤寫成 <code>tool_result</code> 交給模型，由<b>模型</b>決定要不要再試。真的要再試，就用 <code>provision</code> 開一個新的。</p>
+<p>這帶來一個漂亮的結果：sandbox 掛掉，就是一次工具失敗。harness 把錯誤寫成 <a href="../../reference/glossary.html#g-tool-result"><code>tool_result</code></a> 交給模型，由<b>模型</b>決定要不要再試。真的要再試，就用 <code>provision</code> 開一個新的。</p>
 <p>來看接手的 harness B 實際送給模型的請求（省略 <code>tools</code>）。它剛啟動，沒有任何記憶，全部內容都是從紀錄組出來的：</p>
 <pre data-lang="json">{ "messages": [
   { "role": "user", "content": "這批訂單總共多少錢？" },
@@ -67,7 +67,7 @@ provision({ resources })</pre>
 ] }</pre>
 <p>模型看到的是「第一次失敗，第二次成功」。它不知道中間換過 sandbox，也不知道和它說話的 harness 已經是另一台機器。</p>
 <div class="note"><p><b>為什麼不讓 harness 自動重跑？</b></p>
-<p>因為 harness 不知道那個動作<b>做了沒</b>。加總檔案，重跑沒關係；寄信、退款，重跑可能就多一次。模型至少知道自己要求了什麼，可以先查一下再決定。模型也可能判斷錯，所以有副作用的工具還需要另一層保護，那是 <a href="02-event-log-recovery-and-credentials.html">M4-02</a> 的主題。</p></div>
+<p>因為 harness 不知道那個動作<b>做了沒</b>。加總檔案，重跑沒關係；寄信、退款，重跑可能就多一次。模型至少知道自己要求了什麼，可以先查一下再決定。模型也可能判斷錯，所以有<a href="../../reference/glossary.html#g-side-effect">副作用</a>的工具還需要另一層保護，那是 <a href="02-event-log-recovery-and-credentials.html">M4-02</a> 的主題。</p></div>
 
 <h3>介面二：新的大腦怎麼接手</h3>
 <pre data-lang="text">wake(sessionId)          叫醒：在任何一台機器上啟動 harness
@@ -83,8 +83,8 @@ emitEvent(id, event)     發生一件事，就寫一筆</pre>
 <h2>拆開之後，多了什麼好處？</h2>
 <h3>一、不必等雙手準備好</h3>
 <p>以前每個 session 一開始都要先付出完整的準備時間：開容器、下載程式碼、啟動程序。就算使用者只是問一句「你能做什麼」，也要等。</p>
-<p>拆開之後，harness 讀完紀錄就能呼叫模型，<b>等模型真的需要雙手，才開 sandbox</b>。範例裡，只是聊天的 session 建立了 0 個。</p>
-<p>原文公布的效果是，p50 的 TTFT 降低約 60%，p95 降低超過 90%。怎麼讀這兩個數字：</p>
+<p>拆開之後，<a href="../../reference/glossary.html#g-harness">harness</a> 讀完紀錄就能呼叫模型，<b>等模型真的需要雙手，才開 <a href="../../reference/glossary.html#g-sandbox">sandbox</a></b>。範例裡，只是聊天的 session 建立了 0 個。</p>
+<p>原文公布的效果是，p50 的 <a href="../../reference/glossary.html#g-ttft">TTFT</a> 降低約 60%，p95 降低超過 90%。怎麼讀這兩個數字：</p>
 <ul>
 <li><b>p50</b> 是排在正中間的那個人，代表「一般人」的感受。<b><a href="../../reference/glossary.html#g-p95">p95</a></b> 是 100 個人裡，等得第 5 久的那位，代表「運氣不好的人」。</li>
 <li>運氣不好的人改善最多，合理的解釋是：他們多半卡在很慢的環境準備，而現在很多工作根本不用等它。</li>
@@ -92,12 +92,12 @@ emitEvent(id, event)     發生一件事，就寫一筆</pre>
 </ul>
 
 <h3>二、一個大腦，很多雙手</h3>
-<p>既然 sandbox 只是工具，就可以有很多個：一個跑 Python，一個在客戶的 VPC 裡查資料。harness 不需要知道 <code>execute</code> 的另一端是容器、手機，還是寶可夢模擬器（原文真的這樣舉例）。大腦之間也可以把某雙手交給對方使用。</p>
+<p>既然 sandbox 只是工具，就可以有很多個：一個跑 Python，一個在客戶的 <a href="../../reference/glossary.html#g-vpc">VPC</a> 裡查資料。harness 不需要知道 <code>execute</code> 的另一端是容器、手機，還是寶可夢模擬器（原文真的這樣舉例）。大腦之間也可以把某雙手交給對方使用。</p>
 <p>這也解掉了 VPC 的問題：雙手放在客戶的網路裡，大腦不用搬過去。</p>
 <p>代價是模型要分辨「這件事該在哪個環境做」。原文提到，早期的模型做不好這件事，所以當時用單一容器是合理的。環境越多，工具說明就要寫得越清楚（<a href="../01-tool-context-mcp/01-tool-naming-and-scoping.html">M1-01</a>）。</p>
 
 <h3>三、harness 可以放心改</h3>
-<p>Harness 裡的每個補強，都是在假設「模型自己做不到某件事」。<a href="../02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04</a> 談過，模型進步後，假設就會過期。原文的例子：Claude Sonnet 4.5 感覺 context 快用完時，會草草收尾，所以他們加了重置 context 的機制。換成 Opus 4.5 後，這個行為消失了，機制就成了累贅。</p>
+<p>Harness 裡的每個補強，都是在假設「模型自己做不到某件事」。<a href="../02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04</a> 談過，模型進步後，假設就會過期。原文的例子：Claude Sonnet 4.5 感覺 <a href="../../reference/glossary.html#g-context">context</a> 快用完時，會草草收尾，所以他們加了<a href="../../reference/glossary.html#g-context-reset">重置 context</a> 的機制。換成 Opus 4.5 後，這個行為消失了，機制就成了累贅。</p>
 <p>原文的對策，是學作業系統。<code>read()</code> 這個指令從 1970 年代的磁碟用到現在的 SSD，因為它只規定<b>介面</b>，不管底下是什麼。同樣地，把 session、harness、sandbox 的介面固定下來，裡面的實作可以一直換。</p>
 
 <h2>什麼時候不要拆？</h2>
@@ -106,31 +106,31 @@ emitEvent(id, event)     發生一件事，就寫一筆</pre>
 <li><b>單人在本機使用的 CLI。</b>掛了就重跑，沒有第二台機器要接手。</li>
 <li><b>幾秒就做完的單步工作。</b>重做一次比復原便宜。</li>
 <li><b>流量很低的內部腳本。</b>一天跑三次，為它維護 event store 不划算。</li>
-<li><b>沒有要執行程式碼。</b>只呼叫幾個 API，不需要 sandbox，也就沒有東西好拆。但紀錄還是值得存在外面。</li>
+<li><b>沒有要執行程式碼。</b>只呼叫幾個 API，不需要 <a href="../../reference/glossary.html#g-sandbox">sandbox</a>，也就沒有東西好拆。但紀錄還是值得存在外面。</li>
 </ul>
 <p>想漸進一點，就照這個順序：<b>先把紀錄搬出去</b>，這一步最便宜，好處最大；等到需要執行不信任的程式，或環境準備太慢，再把 sandbox 拆開。</p>
 
 <h2>和前面的課有什麼不同？</h2>
 <table><thead><tr><th>課</th><th>當時的重點</th><th>這課多了什麼</th></tr></thead><tbody>
 <tr><td><a href="../00-foundations/08-agent-loop.html">M0-08</a></td><td>迴圈怎麼轉、怎麼停</td><td>迴圈跑到一半，換一台機器繼續</td></tr>
-<tr><td><a href="../01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07</a></td><td>讓模型寫程式，在 sandbox 裡執行</td><td>sandbox 自己掛掉時怎麼辦</td></tr>
-<tr><td><a href="../02-harnesses-and-memory/01-cross-session-handoff.html">M2-01</a></td><td>context 用完了，<b>模型</b>靠交接筆記接續</td><td>機器掛掉了，<b>程式</b>靠事件紀錄接續。模型不會察覺</td></tr>
+<tr><td><a href="../01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07</a></td><td>讓模型寫程式，在 <a href="../../reference/glossary.html#g-sandbox">sandbox</a> 裡執行</td><td>sandbox 自己掛掉時怎麼辦</td></tr>
+<tr><td><a href="../02-harnesses-and-memory/01-cross-session-handoff.html">M2-01</a></td><td><a href="../../reference/glossary.html#g-context">context</a> 用完了，<b>模型</b>靠交接筆記接續</td><td>機器掛掉了，<b>程式</b>靠事件紀錄接續。模型不會察覺</td></tr>
 <tr><td><a href="../02-harnesses-and-memory/05-memory-layers-and-transcripts.html">M2-05</a></td><td>紀錄是記憶的原始資料，給以後的工作參考</td><td>同一份紀錄，用來恢復<b>這一份</b>工作</td></tr></tbody></table>
 <p>M2-01 和這課常常一起用。交接筆記解決「context 放不下」，事件紀錄解決「程序會死」。</p>
 
 <h2>失敗模式</h2>
 <table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
-<tr><td>換 harness 之後，重做了已經做過的步驟</td><td>進度存在變數裡，或工具結果沒有馬上寫進紀錄</td><td>每一步做完立刻寫入，下一步只看紀錄</td></tr>
-<tr><td>換了 sandbox，模型說「檔案不見了」</td><td>檔案只存在舊的 sandbox 裡（補充）</td><td>重要的產出存到外面，或告訴模型環境換新了</td></tr>
+<tr><td>換 <a href="../../reference/glossary.html#g-harness">harness</a> 之後，重做了已經做過的步驟</td><td>進度存在變數裡，或工具結果沒有馬上寫進紀錄</td><td>每一步做完立刻寫入，下一步只看紀錄</td></tr>
+<tr><td>換了 <a href="../../reference/glossary.html#g-sandbox">sandbox</a>，模型說「檔案不見了」</td><td>檔案只存在舊的 sandbox 裡（補充）</td><td>重要的產出存到外面，或告訴模型環境換新了</td></tr>
 <tr><td>費用暴增，sandbox 一直重建</td><td>某個工具每次都把環境弄壞，沒有上限</td><td>限制重建次數與工具次數</td></tr>
-<tr><td>工具錯誤讓整個 harness 掛掉</td><td>sandbox 的例外一路往外拋</td><td>轉成失敗的 <code>tool_result</code></td></tr>
+<tr><td>工具錯誤讓整個 harness 掛掉</td><td>sandbox 的例外一路往外拋</td><td>轉成失敗的 <a href="../../reference/glossary.html#g-tool-result"><code>tool_result</code></a></td></tr>
 <tr><td>兩台 harness 同時處理同一個 session</td><td>以為舊的死了，其實只是慢（補充）</td><td>用鎖或租約，確保同時只有一台。這課的範例沒有處理</td></tr></tbody></table>
 
 <h2>對照程式碼</h2>
 <h3>檔案導覽</h3>
 <p>都在 <code>code/04-scaling-and-deployment/01-decoupling-harness-and-sandbox/</code>，建議照這個順序讀：</p>
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
-<tr><td><code>main.ts</code></td><td>三個部分的最小版本，示範 sandbox 掛掉與 harness 換人。先讀這份</td></tr>
+<tr><td><code>main.ts</code></td><td>三個部分的最小版本，示範 <a href="../../reference/glossary.html#g-sandbox">sandbox</a> 掛掉與 <a href="../../reference/glossary.html#g-harness">harness</a> 換人。先讀這份</td></tr>
 <tr><td><code>main.test.ts</code></td><td>5 項測試，包含「用不到就不建立」</td></tr>
 <tr><td><code>exercise.ts</code></td><td>你要完成的練習：紀錄、雙手、推進一步、叫醒</td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
@@ -138,8 +138,8 @@ emitEvent(id, event)     發生一件事，就寫一筆</pre>
 <h3>哪些是真的，哪些是假的？</h3>
 <table><thead><tr><th></th><th>這裡怎麼做</th><th>真實環境</th></tr></thead><tbody>
 <tr><td>模型</td><td><code>fakeLlm</code> 照劇本回覆，「失敗後再試一次」是寫好的</td><td>模型可能放棄、換方法，或一直重試</td></tr>
-<tr><td>Sandbox</td><td>一般的函式，<b>沒有任何隔離</b>。掛掉是拋出一個錯誤</td><td>容器或 microVM，還會有逾時、卡住、執行到一半</td></tr>
-<tr><td>Session 紀錄</td><td>記憶體裡的陣列，程式結束就沒了</td><td>資料庫或 event store，寫入也可能失敗</td></tr>
+<tr><td>Sandbox</td><td>一般的函式，<b>沒有任何隔離</b>。掛掉是拋出一個錯誤</td><td>容器或 <a href="../../reference/glossary.html#g-microvm">microVM</a>，還會有逾時、卡住、執行到一半</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-session-log">Session 紀錄</a></td><td>記憶體裡的陣列，程式結束就沒了</td><td>資料庫或 event store，寫入也可能失敗</td></tr>
 <tr><td>換一台機器</td><td>同一個程式裡，換一組新的物件</td><td>不同機器，還要排除兩台同時處理</td></tr>
 <tr><td>從紀錄接續的規則</td><td>真的執行</td><td>一樣</td></tr></tbody></table>
 <p>所以測試通過，能證明「接續的邏輯正確」，不能證明隔離安全，也不能證明速度會變快。</p>
@@ -172,7 +172,7 @@ emitEvent(id, event)     發生一件事，就寫一筆</pre>
       store.emitEvent(sessionId, { type: "tool_result", callId: call.id, text: String(error), isError: true });
     }</pre>
 <p>sandbox 掛掉，在紀錄裡就是一筆失敗的結果。harness 繼續活著，下一步輪到模型決定。</p>
-<p class="soft">範例為了簡單，每次只處理一個 <code>tool_use</code>。真的模型一次可能要求好幾個，每一個都要有對應的結果（M0-00）。</p>
+<p class="soft">範例為了簡單，每次只處理一個 <a href="../../reference/glossary.html#g-tool-use"><code>tool_use</code></a>。真的模型一次可能要求好幾個，每一個都要有對應的結果（M0-00）。</p>
 
 <h2>確認你真的懂了</h2>
 <p>前四題判斷：這個東西應該放在哪裡？</p>
@@ -181,8 +181,8 @@ emitEvent(id, event)     發生一件事，就寫一筆</pre>
 <h2>動手：做一個隨時可以被關掉的 harness</h2>
 <p>打開 <code>exercise.ts</code>，完成四個函式：</p>
 <table><thead><tr><th>函式</th><th>做什麼</th></tr></thead><tbody>
-<tr><td><code>createLog</code></td><td>只能新增的紀錄，外面怎麼改都不受影響</td></tr>
-<tr><td><code>createHands</code></td><td>管理 sandbox：用到才建立、掛了換新、有上限</td></tr>
+<tr><td><code>createLog</code></td><td><a href="../../reference/glossary.html#g-append-only">只能新增</a>的紀錄，外面怎麼改都不受影響</td></tr>
+<tr><td><code>createHands</code></td><td>管理 <a href="../../reference/glossary.html#g-sandbox">sandbox</a>：用到才建立、掛了換新、有上限</td></tr>
 <tr><td><code>step</code></td><td>看紀錄的最後一筆，推進一步</td></tr>
 <tr><td><code>wake</code></td><td>重複 <code>step</code>，直到做完或走完指定的步數</td></tr></tbody></table>
 <p>事件比 <code>main.ts</code> 簡單：<code>call</code> 是模型要求工具，<code>result</code> 是結果，<code>answer</code> 是回答，<code>stopped</code> 是達到上限。一份正常的紀錄長這樣：</p>
@@ -230,11 +230,11 @@ emitEvent(id, event)     發生一件事，就寫一筆</pre>
 <pre data-lang="sh">node 04-scaling-and-deployment/01-decoupling-harness-and-sandbox/main.ts</pre>
 
 <h2>回想前幾課</h2>
-<p>1. M1-02 說工具失敗時，錯誤訊息要怎麼寫？「Error: sandbox-1 沒有回應」合格嗎？<br>2. M2-01 的「開工檢查」，在這課的架構下還需要嗎？<br>3. M0-08 的迴圈有哪幾種停止條件？哪一種在這課要改成從紀錄計算？</p>
-<details><summary>看答案</summary><ol><li>要讓模型知道下一步能做什麼。這一句只說壞了，沒說可以再試。範例把「可以再呼叫一次」寫在工具說明裡，練習則直接寫在錯誤訊息裡，後者更好。</li><li>需要。事件紀錄只保證「對話接得上」，不保證 sandbox 裡的檔案和程式是正常的。換了新的 sandbox，更該先檢查環境。</li><li>做完了、達到步數或次數上限、超過預算、需要真人。會累計的那些，例如次數和預算，都要從紀錄計算，否則重啟一次就歸零。</li></ol></details>
+<p>1. M1-02 說工具失敗時，錯誤訊息要怎麼寫？「Error: sandbox-1 沒有回應」合格嗎？<br>2. M2-01 的「<a href="../../reference/glossary.html#g-startup-routine">開工檢查</a>」，在這課的架構下還需要嗎？<br>3. M0-08 的迴圈有哪幾種<a href="../../reference/glossary.html#g-stop-condition">停止條件</a>？哪一種在這課要改成從紀錄計算？</p>
+<details><summary>看答案</summary><ol><li>要讓模型知道下一步能做什麼。這一句只說壞了，沒說可以再試。範例把「可以再呼叫一次」寫在工具說明裡，練習則直接寫在錯誤訊息裡，後者更好。</li><li>需要。事件紀錄只保證「對話接得上」，不保證 <a href="../../reference/glossary.html#g-sandbox">sandbox</a> 裡的檔案和程式是正常的。換了新的 sandbox，更該先檢查環境。</li><li>做完了、達到步數或次數上限、超過預算、需要真人。會累計的那些，例如次數和預算，都要從紀錄計算，否則重啟一次就歸零。</li></ol></details>
 
 <h2>接下來</h2>
-<p>現在，三個部分都可以替換了。但有兩個洞還沒補：如果退款已經送出，<b>還沒寫進紀錄就當機</b>，新的 harness 會再退一次；而 sandbox 要連外部服務，<b>金鑰放在哪裡</b>？下一課 <a href="02-event-log-recovery-and-credentials.html">M4-02</a> 處理這兩件事。</p>
+<p>現在，三個部分都可以替換了。但有兩個洞還沒補：如果退款已經送出，<b>還沒寫進紀錄就當機</b>，新的 <a href="../../reference/glossary.html#g-harness">harness</a> 會再退一次；而 <a href="../../reference/glossary.html#g-sandbox">sandbox</a> 要連外部服務，<b>金鑰放在哪裡</b>？下一課 <a href="02-event-log-recovery-and-credentials.html">M4-02</a> 處理這兩件事。</p>
 <p><b>挑一個你維護過的服務，列出它「存在記憶體或本機磁碟」的東西</b>，貼給我。我來跟你一起判斷：機器現在消失，哪些補得回來，哪些補不回來。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/managed-agents">Scaling Managed Agents: Decoupling the brain from the hands</a>〉（2026-04-08）的 Don't adopt a pet、Decouple the brain from the hands、Many brains, many hands；<a href="https://platform.claude.com/docs/en/managed-agents/overview">Claude Managed Agents 官方文件</a>。</p>
 </main>

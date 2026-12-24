@@ -7,7 +7,7 @@
 <main>
 <h1>你一開口，它就要閉嘴</h1>
 <p class="lead">電話客服 agent 正在念訂單狀態，客人說「等等，我想退貨」。它沒有停，繼續把剩下的兩句講完，然後沉默了一下，才回答退貨的事。客人已經說了三次「喂」。奇怪的是，工程師確定在客人開口的那一刻就取消了 LLM。這課教你即時語音的架構怎麼選，以及為什麼「取消模型」還不夠。學完後，你能比較三種架構、算出延遲花在哪裡，並用一個編號擋下所有過期的聲音。</p>
-<p>先備知識：<a href="01-ai-gateway-latency-and-metering.html">M6-01</a> 的 TTFT 與串流、<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的副作用與真人核准。不需要任何音訊處理的背景。</p>
+<p>先備知識：<a href="01-ai-gateway-latency-and-metering.html">M6-01</a> 的 <a href="../../reference/glossary.html#g-ttft">TTFT</a> 與串流、<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的<a href="../../reference/glossary.html#g-side-effect">副作用</a>與<a href="../../reference/glossary.html#g-human-approval">真人核准</a>。不需要任何音訊處理的背景。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -25,26 +25,26 @@
 <h2>問題：LLM 已經停了，喇叭還沒有</h2>
 <div class="trace" id="trace"></div>
 <p class="soft">來自 <code>main.ts</code>。回答是 <code>fakeLlm</code> 的劇本，「聲音」是文字加上長度，毫秒數是示範值。沒有真的錄音。</p>
-<p>原因是產生和播放的速度差很多。LLM 不到一秒就寫完三句，TTS 也很快就轉好，但要<b>念</b>完得花五秒。客人插話的時候，LLM 早就沒有事可以取消了，聲音大多已經在排隊。</p>
-<div class="note"><p><b>怎麼看出處：</b>沒有特別標示的說明，來自 Amit Shekhar 的 Forward Deployed Engineer Roadmap 第 13 步所連結的語音 agent 文章（Outcome School，2026 年 9 月到 11 月，2026-12-24 查看）。前課會寫課號，「補充」是我們加的後端工程建議。文中的毫秒與價格是原文的估計，會隨供應商改變。</p></div>
+<p>原因是產生和播放的速度差很多。LLM 不到一秒就寫完三句，<a href="../../reference/glossary.html#g-stt-tts">TTS</a> 也很快就轉好，但要<b>念</b>完得花五秒。客人<a href="../../reference/glossary.html#g-barge-in">插話</a>的時候，LLM 早就沒有事可以取消了，聲音大多已經在排隊。</p>
+<div class="note"><p><b>怎麼看出處：</b>沒有特別標示的說明，來自 Amit Shekhar 的 <a href="../../reference/glossary.html#g-fde">Forward Deployed Engineer</a> Roadmap 第 13 步所連結的語音 agent 文章（Outcome School，2026 年 9 月到 11 月，2026-12-24 查看）。前課會寫課號，「補充」是我們加的後端工程建議。文中的毫秒與價格是原文的估計，會隨供應商改變。</p></div>
 
 <h2>為什麼電話比聊天難？</h2>
 <p>同一個 agent 接上語音，後端要多面對三件事：</p>
 <ul>
 <li><b>沒有人按送出。</b>聊天有 Enter，電話沒有。你要自己判斷他說完了，還是停下來想一下。</li>
 <li><b>沉默有意思。</b>畫面可以顯示轉圈圈，電話只有安靜。兩三秒沒聲音，對方就會以為斷線了。</li>
-<li><b>使用者隨時會插話。</b>聊天的回答送出去就好，語音的回答正在播放中，而且隨時可能作廢。</li>
+<li><b>使用者隨時會<a href="../../reference/glossary.html#g-barge-in">插話</a>。</b>聊天的回答送出去就好，語音的回答正在播放中，而且隨時可能作廢。</li>
 </ul>
 <p>人和人對話，換人說話的間隔通常只有 200 到 500 ms。原文訂的目標是，使用者說完後 <b>800 ms 內</b>要開始出聲，最多不超過 1.5 秒。</p>
 <h3>800 ms 花到哪裡去了</h3>
 <table><thead><tr><th>階段</th><th>原文的估計</th><th>範例用的值</th></tr></thead><tbody>
 <tr><td>判斷他說完了</td><td>150–300 ms</td><td>200 ms</td></tr>
-<tr><td>STT 給出最後的文字</td><td>50–150 ms</td><td>100 ms</td></tr>
-<tr><td>LLM 寫出第一句</td><td>第一個 token 150–300 ms，寫完一句再 100–200 ms</td><td>250 ms</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-stt-tts">STT</a> 給出最後的文字</td><td>50–150 ms</td><td>100 ms</td></tr>
+<tr><td>LLM 寫出第一句</td><td>第一個 <a href="../../reference/glossary.html#g-token">token</a> 150–300 ms，寫完一句再 100–200 ms</td><td>250 ms</td></tr>
 <tr><td>TTS 產生第一段聲音</td><td>80–200 ms</td><td>250 ms</td></tr>
 <tr><td>網路來回</td><td>60–160 ms</td><td>50 ms</td></tr>
-<tr><td><b>首次出聲</b></td><td>約 600–1,300 ms</td><td><b>850 ms</b></td></tr></tbody></table>
-<p>兩個後端工程師會在意的重點。第一，<b>最大的一塊常常不是模型，而是在等</b>：等確定他說完了。第二，要看 p95，不是平均。二十次裡有一次卡住三秒，那一次客人就會說「喂？」。</p>
+<tr><td><b><a href="../../reference/glossary.html#g-first-audio">首次出聲</a></b></td><td>約 600–1,300 ms</td><td><b>850 ms</b></td></tr></tbody></table>
+<p>兩個後端工程師會在意的重點。第一，<b>最大的一塊常常不是模型，而是在等</b>：等確定他說完了。第二，要看 <a href="../../reference/glossary.html#g-p95">p95</a>，不是平均。二十次裡有一次卡住三秒，那一次客人就會說「喂？」。</p>
 
 <h2>架構怎麼選</h2>
 <figure><img src="../../assets/img/voice-barge-in.svg" width="1000" height="700" alt="上：cascaded 由 STT、LLM、TTS 三個模型串接，中間的文字可以記錄、檢查與攔截。中：speech-to-speech 只有一個語音模型，反應快，但中間沒有文字。下：插話時編號從 1 變成 2，第一次回覆只播了「您的訂」，排隊中的被清空，晚到的因為編號不符被丟掉，接著播第二次回覆">
@@ -59,7 +59,7 @@
 <tr><td><b>費用</b></td><td>較低，原文估計每分鐘 0.04–0.07 美元</td><td>數倍，每分鐘 0.10–0.30 美元</td></tr>
 <tr><td><b>除錯</b></td><td>看文字就知道是聽錯、想錯還是念錯</td><td>三種錯混在一起</td></tr>
 <tr><td><b>適合</b></td><td>有規則、要查資料、要執行動作：客服、訂位、銀行</td><td>陪伴、語言教學、情緒比正確更重要的場合</td></tr></tbody></table></div>
-<p>表裡最重要的是<b>安全檢查</b>那一列。M3-09 的輸出護欄，做法是「先檢查，再顯示」。Cascaded 在 LLM 和 TTS 之間有一個天然的檢查點；S2S 沒有這個位置，只能一邊播一邊聽，發現不對再切斷。</p>
+<p>表裡最重要的是<b>安全檢查</b>那一列。M3-09 的<a href="../../reference/glossary.html#g-output-guardrail">輸出護欄</a>，做法是「先檢查，再顯示」。<a href="../../reference/glossary.html#g-cascaded-pipeline">Cascaded</a> 在 LLM 和 <a href="../../reference/glossary.html#g-stt-tts">TTS</a> 之間有一個天然的檢查點；<a href="../../reference/glossary.html#g-s2s">S2S</a> 沒有這個位置，只能一邊播一邊聽，發現不對再切斷。</p>
 <h3>混合：各取一半</h3>
 <p>原文列出幾種混合方式，常見的有兩種：</p>
 <ul>
@@ -86,7 +86,7 @@
 <p>還有一種省時間的方法：不確定他說完沒，就<b>先</b>開始產生回答；他繼續說，就丟掉重來。原文估計能省 150 到 300 ms，代價是多付幾次 LLM 的錢。能這樣做的前提，是你有辦法乾淨地丟掉。那就是下一個問題。</p>
 
 <h2>問題二：插話之後，要停掉什麼？</h2>
-<p>聲音離開 LLM 之後，沿路都有緩衝：TTS 的佇列、你的伺服器、網路、手機、喇叭。每一層都可能有幾百毫秒到幾秒的聲音。所以要做<b>三件事</b>，缺一不可：</p>
+<p>聲音離開 LLM 之後，沿路都有緩衝：<a href="../../reference/glossary.html#g-stt-tts">TTS</a> 的佇列、你的伺服器、網路、手機、喇叭。每一層都可能有幾百毫秒到幾秒的聲音。所以要做<b>三件事</b>，缺一不可：</p>
 <table><thead><tr><th>動作</th><th>擋掉什麼</th><th>只做這個會怎樣</th></tr></thead><tbody>
 <tr><td>取消 LLM 與 TTS</td><td>還沒產生的</td><td>已經產生的繼續播。原文說還會講 2 到 3 秒</td></tr>
 <tr><td>清空播放緩衝</td><td>已經送到、在排隊的</td><td>取消前剛送出的，稍後又到了</td></tr>
@@ -117,11 +117,11 @@
 <p>所以換編號是<b>確定之後</b>才做的事。練習裡的 <code>barge_in</code>，代表已經確定了。</p>
 
 <h2>問題三：一次送多少？</h2>
-<p>等 LLM 全部寫完再送 TTS，客人要多等好幾秒。每個 token 都送，TTS 又不知道整句的語氣，聽起來很怪。折衷是<b>一句一句送</b>：第一句寫完就先念，念的同時寫第二句。</p>
+<p>等 LLM 全部寫完再送 <a href="../../reference/glossary.html#g-stt-tts">TTS</a>，客人要多等好幾秒。每個 <a href="../../reference/glossary.html#g-token">token</a> 都送，TTS 又不知道整句的語氣，聽起來很怪。折衷是<b>一句一句送</b>：第一句寫完就先念，念的同時寫第二句。</p>
 <p>切句子有陷阱。「3.」可能是「3.5」的前半，要等到下一個字才能確定。範例只處理中文的 <code>。？！</code>，正式的還要處理數字、縮寫與網址。</p>
 <p>另一端是喇叭。聲音產生得比播放快，不控制就會一直堆。這裡要用 backpressure：只領先播放一點點，其他的先不要送。</p>
 <table><thead><tr><th>領先多少</th><th>好處</th><th>代價</th></tr></thead><tbody>
-<tr><td>很多（數秒）</td><td>網路不穩也不會斷</td><td>插話時要清的東西很多，也浪費錢</td></tr>
+<tr><td>很多（數秒）</td><td>網路不穩也不會斷</td><td><a href="../../reference/glossary.html#g-barge-in">插話</a>時要清的東西很多，也浪費錢</td></tr>
 <tr><td>很少（原文約 200 ms）</td><td>一插話就停</td><td>網路抖一下就會斷斷續續</td></tr></tbody></table>
 
 <h2>問題四：工具要跑三秒</h2>
@@ -134,12 +134,12 @@
 <tr><td>查詢</td><td>取消，或忽略結果</td></tr>
 <tr><td>會改變資料，還沒送出</td><td>不要送</td></tr>
 <tr><td>會改變資料，已經送出</td><td><b>等結果回來，寫進歷史，並告訴客人。</b>不能因為編號過期就當作沒發生（補充）</td></tr></tbody></table>
-<p>M0-08 的規則在這裡更重要，因為 STT 會聽錯。收不回來的動作，要先把<b>確切的內容念一次</b>：「要取消 A2 這筆訂單，對嗎？」聽到明確的同意才執行。這個檢查要寫在程式裡，不能只寫在 prompt。</p>
+<p>M0-08 的規則在這裡更重要，因為 <a href="../../reference/glossary.html#g-stt-tts">STT</a> 會聽錯。收不回來的動作，要先把<b>確切的內容念一次</b>：「要取消 A2 這筆訂單，對嗎？」聽到明確的同意才執行。這個檢查要寫在程式裡，不能只寫在 prompt。</p>
 <p>另外，聲音不能當作身分證明，因為可以仿造。原文建議用一次性密碼，或已經驗證過的電話號碼。</p>
 
 <h2>什麼時候不要做這麼多</h2>
 <ul>
-<li><b>按住說話就夠用。</b>像對講機，放開就是說完。輪替判斷和大部分的插話問題都消失了。</li>
+<li><b>按住說話就夠用。</b>像對講機，放開就是說完。<a href="../../reference/glossary.html#g-turn-detection">輪替判斷</a>和大部分的<a href="../../reference/glossary.html#g-barge-in">插話</a>問題都消失了。</li>
 <li><b>只有單向播放。</b>念新聞、念通知，不需要對話狀態。</li>
 <li><b>語音只是輸入法。</b>轉成文字、畫面顯示結果，用一般的聊天後端就好。</li>
 </ul>
@@ -147,24 +147,24 @@
 
 <h2>和其他課的分界</h2>
 <table><thead><tr><th>課</th><th>重點</th><th>這課的角度</th></tr></thead><tbody>
-<tr><td>M0-08</td><td>副作用要核准、要能重試</td><td>使用者說到一半反悔時，副作用怎麼辦</td></tr>
-<tr><td><a href="../04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02</a></td><td>當掉之後，用事件紀錄<b>接續</b></td><td>使用者插話之後，要<b>拋棄</b>哪些事件</td></tr>
-<tr><td>M6-01</td><td>TTFT 從送出請求開始算</td><td>首次出聲從人說完開始算，多了三段</td></tr></tbody></table>
+<tr><td>M0-08</td><td><a href="../../reference/glossary.html#g-side-effect">副作用</a>要核准、要能重試</td><td>使用者說到一半反悔時，副作用怎麼辦</td></tr>
+<tr><td><a href="../04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02</a></td><td>當掉之後，用事件紀錄<b>接續</b></td><td>使用者<a href="../../reference/glossary.html#g-barge-in">插話</a>之後，要<b>拋棄</b>哪些事件</td></tr>
+<tr><td>M6-01</td><td><a href="../../reference/glossary.html#g-ttft">TTFT</a> 從送出請求開始算</td><td><a href="../../reference/glossary.html#g-first-audio">首次出聲</a>從人說完開始算，多了三段</td></tr></tbody></table>
 
 <h2>失敗模式</h2>
 <table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
-<tr><td>插話後還繼續講好幾秒</td><td>只取消了 LLM</td><td>清空播放緩衝，並比對編號</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-barge-in">插話</a>後還繼續講好幾秒</td><td>只取消了 LLM</td><td>清空播放緩衝，並比對編號</td></tr>
 <tr><td>新的回答中間，插進一句舊的</td><td>晚到的聲音沒有編號</td><td>播放前比對 <code>generationId</code></td></tr>
 <tr><td>模型提到它沒說出口的事</td><td>歷史存了整段回答</td><td>只留播出來的部分</td></tr>
 <tr><td>客人咳嗽後就沒聲音了</td><td>每個聲音都當成插話</td><td>先暫停，沒有內容就接著播</td></tr>
 <tr><td>Agent 自己打斷自己</td><td>喇叭的聲音又被麥克風收到</td><td>回音消除，並忽略和自己剛說的話相同的文字</td></tr>
-<tr><td>平均 800 ms，客人還是抱怨慢</td><td>少數幾次很慢，平均看不出來</td><td>看 p95，並記錄每一段的時間</td></tr></tbody></table>
+<tr><td>平均 800 ms，客人還是抱怨慢</td><td>少數幾次很慢，平均看不出來</td><td>看 <a href="../../reference/glossary.html#g-p95">p95</a>，並記錄每一段的時間</td></tr></tbody></table>
 
 <h2>對照程式碼</h2>
 <h3>檔案導覽</h3>
 <p>都在 <code>code/06-system-design-and-fde/02-realtime-voice-agent-architecture/</code>，建議照這個順序讀：</p>
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
-<tr><td><code>main.ts</code></td><td>同一通電話跑兩次，差別只有插話時的處理。先讀這份</td></tr>
+<tr><td><code>main.ts</code></td><td>同一通電話跑兩次，差別只有<a href="../../reference/glossary.html#g-barge-in">插話</a>時的處理。先讀這份</td></tr>
 <tr><td><code>main.test.ts</code></td><td>6 項測試，檢查播放、歷史、切句與工具</td></tr>
 <tr><td><code>exercise.ts</code></td><td>你要完成的練習：對話的狀態機</td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 8 項驗收條件</td></tr>
@@ -182,7 +182,7 @@
 <p><b>第一段：三個階段同時進行。</b></p>
 <pre data-lang="ts">    const written = thinking + TIMING.llmFirstSentence + i * TIMING.llmPerSentence;
     ttsFree = Math.max(written, ttsFree) + TIMING.ttsPerSentence;</pre>
-<p>第 <code>i</code> 句要等兩件事：LLM 寫完它，以及 TTS 忙完上一句，取比較晚的。第一句的時間和後面有幾句<b>無關</b>，這就是分句的好處。</p>
+<p>第 <code>i</code> 句要等兩件事：LLM 寫完它，以及 <a href="../../reference/glossary.html#g-stt-tts">TTS</a> 忙完上一句，取比較晚的。第一句的時間和後面有幾句<b>無關</b>，這就是分句的好處。</p>
 <p><b>第二段：插話時，清空並截斷。</b></p>
 <pre data-lang="ts">    dropped += heard.filter((h) =&gt; h.from &gt;= bargeInAt).length; // 排隊中、還沒播的</pre>
 <p><code>heard</code> 是排好的播放表。開始時間在插話之後的，代表還沒播，全部移除。正在播的那一句，結束時間改成插話的時刻，文字也只留播出來的部分。</p>
@@ -220,12 +220,12 @@ audio 610（編號 1）            → 拒絕，"stale"，第 1 輪的 dropped �
 <tr><td>剛講完的瞬間，收到 <code>barge_in</code></td><td>當成新的一輪。使用者真的說話了，不能因為慢了 1 ms 就漏掉</td></tr>
 <tr><td>時間不合法的過期聲音</td><td>回 <code>bad_time</code>，也不算進 <code>dropped</code>。時間先檢查</td></tr>
 <tr><td>因為狀態不對而被拒絕的事件</td><td>時鐘仍然往前。它的時間是真的，只是內容不適用</td></tr>
-<tr><td>首次出聲剛好是 0 ms</td><td>0 是合法的值。用 <code>||=</code> 會被下一段蓋掉，要用 <code>??=</code></td></tr>
+<tr><td><a href="../../reference/glossary.html#g-first-audio">首次出聲</a>剛好是 0 ms</td><td>0 是合法的值。用 <code>||=</code> 會被下一段蓋掉，要用 <code>??=</code></td></tr>
 <tr><td>編號 5，但只有兩輪</td><td>是 <code>illegal</code>，不是 <code>stale</code>。從來沒出現過，代表程式有錯</td></tr></tbody></table>
 <h3>每項測試在檢查什麼</h3>
 <table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
 <tr><td>1</td><td>一輪完整的對話，兩個延遲都算對</td></tr>
-<tr><td>2</td><td>插話時舊的作廢，並告訴呼叫端要取消哪一輪</td></tr>
+<tr><td>2</td><td><a href="../../reference/glossary.html#g-barge-in">插話</a>時舊的作廢，並告訴呼叫端要取消哪一輪</td></tr>
 <tr><td>3</td><td>晚到的內容丟掉，算進原本那一輪</td></tr>
 <tr><td>4</td><td>時間倒退、負數、<code>NaN</code>，什麼都不改變</td></tr>
 <tr><td>5</td><td>不合理的狀態轉換要拒絕</td></tr>
@@ -245,8 +245,8 @@ node --test 06-system-design-and-fde/02-realtime-voice-agent-architecture/exerci
 <p>第一次執行練習時，8 項測試都會失敗，這是正常的。</p>
 
 <h2>回想前幾課</h2>
-<p>1. M6-01 說串流到一半失敗很難補救。語音為什麼更難？<br>2. M0-08 的 idempotency key，在「插話後客人又說一次取消訂單」時有什麼用？<br>3. M3-09 的輸出護欄要放在語音流程的哪裡？</p>
-<details><summary>看答案</summary><ol><li>畫面上的字還可以標成「未完成」，說出口的話收不回來。所以要一句一句檢查，確定可以說才送 TTS。</li><li>第一次可能已經送出。兩次用同一個 key，就只會取消一次，第二次會拿到第一次的結果。</li><li>LLM 和 TTS 之間，每一句念出來之前。檢查的時間會加進首次出聲，所以要用很快的規則或小模型。</li></ol></details>
+<p>1. M6-01 說串流到一半失敗很難補救。語音為什麼更難？<br>2. M0-08 的 <a href="../../reference/glossary.html#g-idempotency">idempotency key</a>，在「<a href="../../reference/glossary.html#g-barge-in">插話</a>後客人又說一次取消訂單」時有什麼用？<br>3. M3-09 的<a href="../../reference/glossary.html#g-output-guardrail">輸出護欄</a>要放在語音流程的哪裡？</p>
+<details><summary>看答案</summary><ol><li>畫面上的字還可以標成「未完成」，說出口的話收不回來。所以要一句一句檢查，確定可以說才送 <a href="../../reference/glossary.html#g-stt-tts">TTS</a>。</li><li>第一次可能已經送出。兩次用同一個 key，就只會取消一次，第二次會拿到第一次的結果。</li><li>LLM 和 TTS 之間，每一句念出來之前。檢查的時間會加進<a href="../../reference/glossary.html#g-first-audio">首次出聲</a>，所以要用很快的規則或小模型。</li></ol></details>
 
 <h2>接下來</h2>
 <p>你已經看過兩套完整的架構。最後一課 <a href="03-system-design-and-engagement-lifecycle.html">M6-03</a> 往後退一步：面對一個模糊的要求，怎麼從零決定要做什麼，以及怎麼讓它真的在客戶的環境裡活下來。</p>
