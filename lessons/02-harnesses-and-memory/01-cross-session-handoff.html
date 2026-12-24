@@ -6,8 +6,8 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents#the-long-running-agent-problem">原文（選讀）</a></nav>
 <main>
 <h1>下一個接手的，什麼都不記得</h1>
-<p class="lead">一個 context 做不完的工作，要分成很多個 session。每個 session 都從空白開始，就像輪班的工程師，對上一班發生的事毫無記憶。學完後，你能設計一套交接流程，讓新的 session 不用猜，就知道做到哪裡、環境是否正常、接下來做什麼，而且這套流程由程式執行，agent 跳不過去。</p>
-<p>先備知識：<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的 agent 迴圈、<a href="../01-tool-context-mcp/05-compaction-and-tool-clearing.html">M1-05</a> 的壓縮，以及 <a href="../01-tool-context-mcp/08-state-and-skills.html">M1-08</a> 的存檔點。</p>
+<p class="lead">一個 <a href="../../reference/glossary.html#g-context">context</a> 做不完的工作，要分成很多個 session。每個 session 都從空白開始，就像輪班的工程師，對上一班發生的事毫無記憶。學完後，你能設計一套交接流程，讓新的 session 不用猜，就知道做到哪裡、環境是否正常、接下來做什麼，而且這套流程由程式執行，agent 跳不過去。</p>
+<p>先備知識：<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的 <a href="../../reference/glossary.html#g-agent-loop">agent 迴圈</a>、<a href="../01-tool-context-mcp/05-compaction-and-tool-clearing.html">M1-05</a> 的<a href="../../reference/glossary.html#g-compaction">壓縮</a>，以及 <a href="../01-tool-context-mcp/08-state-and-skills.html">M1-08</a> 的存檔點。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -24,9 +24,9 @@
 </dl>
 
 <h2>問題：三個 session 接力，結果是零</h2>
-<p>任務是「做一個訂單匯出服務」，有建立、查詢、下載三項功能。你把這句話交給 agent，context 用完就開新的 session，再給同一句話。切換看看有沒有交接的差別：</p>
+<p>任務是「做一個訂單匯出服務」，有建立、查詢、下載三項功能。你把這句話交給 agent，<a href="../../reference/glossary.html#g-context">context</a> 用完就開新的 session，再給同一句話。切換看看有沒有交接的差別：</p>
 <div class="trace" id="trace"></div>
-<p class="soft">前兩個過程來自 <code>main.ts</code>，由假模型照劇本重現原文描述的失敗，不代表 Claude 每次都會這樣。</p>
+<p class="soft">前兩個過程來自 <code>main.ts</code>，由<a href="../../reference/glossary.html#g-fake-llm">假模型</a>照劇本重現原文描述的失敗，不代表 Claude 每次都會這樣。</p>
 <p>「沒有交接」的三個 session 都做了合理的事，合起來卻是零。每個新 session 能看到的只有檔案，而<b>檔案存在，不代表功能完成</b>。它只好用猜的：</p>
 <ul>
 <li><b>重複開工。</b>不知道「建立」已經做好，又重寫一次，還把好的版本蓋掉。</li>
@@ -34,7 +34,7 @@
 <li><b>在壞掉的環境上繼續做。</b>服務早就啟動不了，卻沒人先檢查。</li>
 </ul>
 <h3>壓縮不能解決嗎？</h3>
-<p>M1-05 的壓縮（compaction）能讓 agent 一直跑下去，但 Anthropic 的經驗是這樣還不夠。只給一句「做一個 claude.ai 的複製品」，即使有壓縮，結果仍達不到可以上線的品質。他們看到兩種主要的失敗：</p>
+<p>M1-05 的<a href="../../reference/glossary.html#g-compaction">壓縮</a>（compaction）能讓 agent 一直跑下去，但 Anthropic 的經驗是這樣還不夠。只給一句「做一個 claude.ai 的複製品」，即使有壓縮，結果仍達不到可以上線的品質。他們看到兩種主要的失敗：</p>
 <ul>
 <li><b>一次想做完。</b>做到一半 context 就用完，留下沒有紀錄的半成品。下一個 session 要花很多時間，才能讓程式恢復正常。</li>
 <li><b>太早宣布完成。</b>後來的 session 看到已經有不少成果，就認為工作結束了。</li>
@@ -48,7 +48,7 @@
 <tr><td>什麼時候</td><td>只有第一個 session</td><td>之後的每一個 session</td></tr>
 <tr><td>工作</td><td>建立環境與交接檔案</td><td>推進一小步，再留下交接</td></tr>
 <tr><td>不做什麼</td><td>不急著實作功能</td><td>不重新規劃整個專案</td></tr></tbody></table>
-<p>名稱像是兩個不同的 agent，但它們的 system prompt、工具和 harness 都一樣，<b>只有第一則使用者訊息不同</b>。換句話說，你的程式只要多一個判斷：工作區還沒初始化，就送初始化的 prompt；否則送接手的 prompt。</p>
+<p>名稱像是兩個不同的 agent，但它們的 <a href="../../reference/glossary.html#g-system-prompt">system prompt</a>、工具和 <a href="../../reference/glossary.html#g-harness">harness</a> 都一樣，<b>只有第一則使用者訊息不同</b>。換句話說，你的程式只要多一個判斷：工作區還沒初始化，就送初始化的 prompt；否則送接手的 prompt。</p>
 
 <h3>Initializer 留下的四樣東西</h3>
 <p>每一樣都回答新 session 的一個問題：</p>
@@ -69,7 +69,7 @@ git log
   #3 完成 status：可以用工作編號查詢進度
   #2 完成 create：可以建立匯出工作，並取得工作編號
   #1 初始化：功能清單、init.sh、進度檔</pre>
-<p>為什麼進度檔和 git 都要？Git 記錄<b>改了什麼</b>，而且能還原；進度檔記錄<b>為什麼這樣做、接下來呢</b>，也包括沒寫進程式的事，例如「試過 A 套件，不支援中文檔名」。</p>
+<p>為什麼<a href="../../reference/glossary.html#g-progress-log">進度檔</a>和 git 都要？Git 記錄<b>改了什麼</b>，而且能<a href="../../reference/glossary.html#g-rollback">還原</a>；進度檔記錄<b>為什麼這樣做、接下來呢</b>，也包括沒寫進程式的事，例如「試過 A 套件，不支援中文檔名」。</p>
 
 <h3>每個 session 的固定流程</h3>
 <pre data-lang="text">開工  1. 確認所在目錄，讀進度檔與 git log
@@ -79,9 +79,9 @@ git log
 執行  4. 只做這一項，並完整測試
 收工  5. commit，寫清楚的訊息
       6. 更新進度檔：做了什麼、下一步是什麼</pre>
-<p class="soft">這是依文章整理的順序。範例程式先更新進度檔再 commit，讓進度檔也包含在同一個 checkpoint 裡。</p>
+<p class="soft">這是依文章整理的順序。範例程式先更新進度檔再 commit，讓進度檔也包含在同一個 <a href="../../reference/glossary.html#g-checkpoint">checkpoint</a> 裡。</p>
 <p>（<b>端到端測試</b>：像使用者一樣，從入口走完整個流程，例如真的建立一個匯出工作再下載。）</p>
-<p>第 3 步最容易被省略。假設登入已經壞了，agent 卻直接開始做下載功能：測試下載時失敗，它以為是自己剛寫的程式有錯，改了又改，<b>讓問題更嚴重</b>。先測試，就能分清楚「本來就壞」和「我弄壞的」。<code>init.sh</code> 也省 token，因為每個 session 不必重新摸索怎麼啟動和測試。</p>
+<p>第 3 步最容易被省略。假設登入已經壞了，agent 卻直接開始做下載功能：測試下載時失敗，它以為是自己剛寫的程式有錯，改了又改，<b>讓問題更嚴重</b>。先測試，就能分清楚「本來就壞」和「我弄壞的」。<code>init.sh</code> 也省 <a href="../../reference/glossary.html#g-token">token</a>，因為每個 session 不必重新摸索怎麼啟動和測試。</p>
 <p>從 API 來看，一個接手的 session 是這樣開始的。<code>messages</code> 只有一則，沒有任何之前的對話：</p>
 <pre data-lang="json">{
   "system": "你是 coding agent。",
@@ -90,7 +90,7 @@ git log
   ],
   "tools": [ … ]
 }</pre>
-<p>接著模型依序要求 <code>read_file</code>（進度檔）、<code>git_log</code>、<code>read_file</code>（清單）、<code>run_init</code>。讀完這四個 <code>tool_result</code>，它知道的就和上一班一樣多。</p>
+<p>接著模型依序要求 <code>read_file</code>（進度檔）、<code>git_log</code>、<code>read_file</code>（清單）、<code>run_init</code>。讀完這四個 <a href="../../reference/glossary.html#g-tool-result"><code>tool_result</code></a>，它知道的就和上一班一樣多。</p>
 
 <h3>收工的標準：乾淨的狀態</h3>
 <p>標準是<b>可以合併到 main 的程度</b>：沒有重大 bug、程式有條理、有文件，下一個人不必先收拾無關的混亂。做到一半的功能，不算乾淨。</p>
@@ -105,8 +105,8 @@ git log
 <figure><img src="../../assets/img/session-startup.svg" width="1000" height="400" alt="開工檢查流程：還沒初始化就停下來先初始化；有未提交的變更就還原；已通過的功能重新測試，壞掉就改回未通過並先修；都正常才選下一項開始做">
 <figcaption>練習要做的開工流程。每一關都由程式判斷，不靠模型回憶。</figcaption></figure>
 <table><thead><tr><th>發現</th><th>代表</th><th>處理</th></tr></thead><tbody>
-<tr><td>沒有功能清單或任何 commit</td><td>還沒初始化</td><td>停下來，先執行 initializer</td></tr>
-<tr><td>有未提交的變更</td><td>上一個 session 中途斷了</td><td>還原到上一個 checkpoint</td></tr>
+<tr><td>沒有<a href="../../reference/glossary.html#g-feature-list">功能清單</a>或任何 commit</td><td>還沒初始化</td><td>停下來，先執行 <a href="../../reference/glossary.html#g-initializer-agent">initializer</a></td></tr>
+<tr><td>有未提交的變更</td><td>上一個 session 中途斷了</td><td><a href="../../reference/glossary.html#g-rollback">還原</a>到上一個 <a href="../../reference/glossary.html#g-checkpoint">checkpoint</a></td></tr>
 <tr><td>紀錄說通過，實測失敗</td><td>後來被弄壞，或當初沒測好</td><td>改回未通過，優先修好</td></tr>
 <tr><td>全部通過</td><td>真的完成</td><td>結束，不要再找事做</td></tr></tbody></table>
 <p>第二列值得多想一下：直接還原，可能丟掉已經做了 90% 的工作。換來的是狀態一定正確，不必花時間猜那 90% 能不能用。所以<b>每一步要夠小，還原的損失才小</b>。</p>
@@ -114,27 +114,27 @@ git log
 
 <h2>和前面幾課的分界</h2>
 <table><thead><tr><th></th><th>留下什麼</th><th>回答的問題</th></tr></thead><tbody>
-<tr><td>M1-05 壓縮</td><td>同一段對話的摘要</td><td>剛才談到哪裡？</td></tr>
-<tr><td>M1-06 外部筆記</td><td>同一個任務的結論與待辦</td><td>我查到了什麼？</td></tr>
-<tr><td>M1-08 狀態與 skill</td><td>資料，以及可以重用的程式</td><td>這件事怎麼做？</td></tr>
+<tr><td>M1-05 <a href="../../reference/glossary.html#g-compaction">壓縮</a></td><td>同一段對話的摘要</td><td>剛才談到哪裡？</td></tr>
+<tr><td>M1-06 <a href="../../reference/glossary.html#g-structured-notes">外部筆記</a></td><td>同一個任務的結論與待辦</td><td>我查到了什麼？</td></tr>
+<tr><td>M1-08 狀態與 <a href="../../reference/glossary.html#g-skill">skill</a></td><td>資料，以及可以重用的程式</td><td>這件事怎麼做？</td></tr>
 <tr><td>M2-01 交接</td><td>整個專案的狀態，加上重新驗證環境</td><td>現在可以安全地接著做什麼？</td></tr></tbody></table>
 <p>和 M1-06 最像，差別在<b>信任</b>。M1-06 的筆記讀回來就直接使用；這課的紀錄只是線索，要先用測試確認，才能在上面繼續。</p>
 
 <h2>什麼時候不要用？</h2>
 <ul>
-<li><b>一個 context 就做得完。</b>改一個函式、修一個 bug，不需要功能清單和進度檔。</li>
-<li><b>沒辦法用程式確認「正常」。</b>開工檢查的價值來自實際測試。如果成果只能靠人看，例如文案風格，流程就只剩寫日誌，要在交接點加上真人審查。</li>
+<li><b>一個 <a href="../../reference/glossary.html#g-context">context</a> 就做得完。</b>改一個函式、修一個 bug，不需要<a href="../../reference/glossary.html#g-feature-list">功能清單</a>和<a href="../../reference/glossary.html#g-progress-log">進度檔</a>。</li>
+<li><b>沒辦法用程式確認「正常」。</b><a href="../../reference/glossary.html#g-startup-routine">開工檢查</a>的價值來自實際測試。如果成果只能靠人看，例如文案風格，流程就只剩寫日誌，要在交接點加上真人審查。</li>
 <li><b>工作之間沒有關係。</b>翻譯 500 篇獨立的文章，用 M1-08 的進度檔加批次工作就好，不需要讓後一棒了解前一棒。</li>
-<li><b>需求還在大幅變動。</b>清單每天重寫，initializer 的規劃就沒有意義。先和人把範圍談清楚。</li>
+<li><b>需求還在大幅變動。</b>清單每天重寫，<a href="../../reference/glossary.html#g-initializer-agent">initializer</a> 的規劃就沒有意義。先和人把範圍談清楚。</li>
 </ul>
 <h3>代價與失敗模式</h3>
 <table><thead><tr><th>問題</th><th>處理</th></tr></thead><tbody>
-<tr><td>每個 session 開頭都要花 token 和時間讀檔、測試</td><td>基本測試保持簡短；每棒做一整項，不要切得太碎</td></tr>
+<tr><td>每個 session 開頭都要花 <a href="../../reference/glossary.html#g-token">token</a> 和時間讀檔、測試</td><td>基本測試保持簡短；每棒做一整項，不要切得太碎</td></tr>
 <tr><td>進度檔越來越長</td><td>只讀最近幾筆，舊的交給 git；或定期整理</td></tr>
 <tr><td>初始化時規劃錯了，後面每一棒都照著錯</td><td>第一個 session 之後，讓真人先看過清單</td></tr>
 <tr><td>同一項一直失敗，不停開新的 session</td><td>設定 session 總數上限，到了就停下來找人</td></tr>
 </tbody></table>
-<p>文章也留下還沒有答案的問題：一個通用的 coding agent 做到底比較好，還是分成測試、品質檢查、整理程式等專門的 agent？另外，這套方法是針對網站開發調整的，其他領域不一定能直接套用。</p>
+<p>文章也留下還沒有答案的問題：一個通用的 <a href="../../reference/glossary.html#g-coding-agent">coding agent</a> 做到底比較好，還是分成測試、品質檢查、整理程式等專門的 agent？另外，這套方法是針對網站開發調整的，其他領域不一定能直接套用。</p>
 
 <h2>對照程式碼</h2>
 <h3>檔案導覽</h3>
@@ -151,13 +151,13 @@ git log
 <h3>哪些是真的，哪些是假的？</h3>
 <table><thead><tr><th></th><th>這裡怎麼做</th><th>真實環境多了什麼</th></tr></thead><tbody>
 <tr><td>模型</td><td>每個 session 一個 <code>fakeLlm</code>，照劇本走。練習完全沒有模型，worker 是一般函式</td><td>可能跳過步驟、選錯項目、把清單改壞</td></tr>
-<tr><td>Context 用完</td><td>用 <code>maxSteps</code> 在固定步數中斷</td><td>不知道會停在哪一步</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-context">Context</a> 用完</td><td>用 <code>maxSteps</code> 在固定步數中斷</td><td>不知道會停在哪一步</td></tr>
 <tr><td>檔案</td><td>記憶體的 <code>Map</code></td><td>磁碟會滿，檔案可能只寫了一半</td></tr>
 <tr><td>Git</td><td><code>commit</code> 複製全部檔案，<code>reset</code> 換回上一份</td><td>合併衝突、未追蹤或被忽略的檔案、分支</td></tr>
 <tr><td>啟動服務</td><td><code>startServer</code> 只檢查檔案裡有沒有 <code>TODO</code></td><td>上一個伺服器還佔著 port、套件裝不起來、資料庫沒開</td></tr>
 <tr><td>測試</td><td>比對檔案內容，立刻有結果</td><td>測試跑到一半當掉，或時好時壞</td></tr>
 </tbody></table>
-<p>還原也只管檔案。真實的 <code>git reset</code> 不會還原資料庫的內容、已經寄出的信，也不會關掉還在執行的伺服器，這些要由 <code>init.sh</code> 或沙盒另外處理。</p>
+<p><a href="../../reference/glossary.html#g-rollback">還原</a>也只管檔案。真實的 <code>git reset</code> 不會還原資料庫的內容、已經寄出的信，也不會關掉還在執行的伺服器，這些要由 <code>init.sh</code> 或<a href="../../reference/glossary.html#g-sandbox">沙盒</a>另外處理。</p>
 <p>另外，範例裡的第一個 session 是由程式直接寫入檔案，沒有真的讓模型規劃。</p>
 
 <h3>逐段解析 main.ts</h3>
@@ -171,7 +171,7 @@ git log
 }</pre>
 <ol>
 <li>每一項都先標成沒通過。後來的 session 就不會因為「看起來有成果」而以為做完了。</li>
-<li>第一個 checkpoint。從這一刻起，不管怎麼弄壞，都有地方可以退回。</li>
+<li>第一個 <a href="../../reference/glossary.html#g-checkpoint">checkpoint</a>。從這一刻起，不管怎麼弄壞，都有地方可以退回。</li>
 </ol>
 <p><b>第二段：一個 session。</b></p>
 <pre data-lang="ts">export async function session(llm, ws, prompt, maxSteps = 20) {
@@ -198,7 +198,7 @@ write(FEATURES, …), write(PROGRESS, …), { tool: "git_commit", … },     // 
 <h2>動手：把交接流程寫成程式</h2>
 <p>打開 <code>exercise.ts</code>，完成三個函式。這裡沒有模型：<code>check</code> 代表實際測試一項功能，<code>worker</code> 代表一個 session 的工作。</p>
 <h3>1. <code>openSession(ws, check)</code></h3>
-<p>順序就是重點：<b>先還原，再測試，最後才讀紀錄</b>。先讀的話，會讀到上一個 session 寫到一半的內容。正常完成一項之後，它回傳的 briefing（給下一棒的簡報）長這樣：</p>
+<p>順序就是重點：<b>先<a href="../../reference/glossary.html#g-rollback">還原</a>，再測試，最後才讀紀錄</b>。先讀的話，會讀到上一個 session 寫到一半的內容。正常完成一項之後，它回傳的 briefing（給下一棒的簡報）長這樣：</p>
 <pre data-lang="json">{
   "mode": "work",
   "target": { "id": "status", "description": "可以用工作編號查詢進度", "passes": false },
@@ -209,7 +209,7 @@ write(FEATURES, …), write(PROGRESS, …), { tool: "git_commit", … },     // 
 }</pre>
 <p><code>discarded</code> 有一個檔案，代表上一棒開始做查詢，但沒做完。功能壞掉而改回 <code>false</code> 時也要 commit，否則下一次開工會把這個修改當成半成品還原掉。</p>
 <h3>2. <code>closeSession(ws, check, report)</code></h3>
-<p>把所有檢查寫在前面，<b>全部通過才開始寫入</b>。要測試的不只是這次的功能，還有其他已經通過的功能。進度檔用附加的，不要覆蓋。</p>
+<p>把所有檢查寫在前面，<b>全部通過才開始寫入</b>。要測試的不只是這次的功能，還有其他已經通過的功能。<a href="../../reference/glossary.html#g-progress-log">進度檔</a>用附加的，不要覆蓋。</p>
 <h3>3. <code>runRelay(relay)</code></h3>
 <p>每一圈先開工，再檢查是不是 <code>complete</code>，然後才看 session 用完了沒有。<code>worker</code> 和收工都可能拋出錯誤，記成 <code>failed</code> 後繼續，不用在這裡收拾，因為下一次開工會處理。</p>
 <h3>每項測試在檢查什麼</h3>
@@ -229,7 +229,7 @@ write(FEATURES, …), write(PROGRESS, …), { tool: "git_commit", … },     // 
 <li>測試 1 顯示 <code>沒有檔案 feature_list.json</code>：沒有先檢查初始化，直接讀檔。錯誤要告訴別人該怎麼做。</li>
 <li>測試 1 顯示「做完的不要重做」：收工時忘了 commit，下一次開工又把成果還原了。</li>
 <li>測試 3 得到 <code>work</code> 與 <code>download</code>，應該是 <code>repair</code> 與 <code>create</code>：相信清單，沒有實際測試。</li>
-<li>測試 3 顯示「重新開啟也要留下 checkpoint」：改回 <code>false</code> 後沒有 commit。</li>
+<li>測試 3 顯示「重新開啟也要留下 <a href="../../reference/glossary.html#g-checkpoint">checkpoint</a>」：改回 <code>false</code> 後沒有 commit。</li>
 <li>測試 4 顯示 <code>Missing expected exception</code>：收工時沒測試，或只測了自己這一項。</li>
 <li>測試 5 顯示 <code>context 用完</code>：沒有接住 <code>worker</code> 的錯誤，整個接力跟著停止。</li>
 <li>測試 6 得到 <code>paused</code>，應該是 <code>complete</code>：先檢查上限，才檢查是否完成。</li>
@@ -239,8 +239,8 @@ write(FEATURES, …), write(PROGRESS, …), { tool: "git_commit", … },     // 
 <pre data-lang="sh">node 02-harnesses-and-memory/01-cross-session-handoff/main.ts</pre>
 
 <h2>回想前幾課</h2>
-<p>1. M0-03 的 gate（步驟之間的程式檢查），在這課的哪裡出現？<br>2. M1-05 的摘要可能漏掉細節。這課的做法為什麼比較不怕？<br>3. M1-08 說「先送出再記錄」比較安全。這課的收工為什麼反過來，要先測試才記錄完成？</p>
-<details><summary>看答案</summary><ol><li>兩個地方。開工時的測試，沒通過就先修；收工時的測試，沒通過就不能提交。</li><li>狀態不靠摘要傳遞。程式與 git 紀錄是完整的，功能好不好由測試重新判斷，進度檔寫得不好，頂多多花一點時間了解。</li><li>其實是同一個原則：<b>事情真的發生了，才寫下紀錄</b>。寄信是送出後才記，功能是測試通過後才記。</li></ol></details>
+<p>1. M0-03 的 <a href="../../reference/glossary.html#g-gate">gate</a>（步驟之間的程式檢查），在這課的哪裡出現？<br>2. M1-05 的摘要可能漏掉細節。這課的做法為什麼比較不怕？<br>3. M1-08 說「先送出再記錄」比較安全。這課的收工為什麼反過來，要先測試才記錄完成？</p>
+<details><summary>看答案</summary><ol><li>兩個地方。開工時的測試，沒通過就先修；收工時的測試，沒通過就不能提交。</li><li>狀態不靠摘要傳遞。程式與 git 紀錄是完整的，功能好不好由測試重新判斷，<a href="../../reference/glossary.html#g-progress-log">進度檔</a>寫得不好，頂多多花一點時間了解。</li><li>其實是同一個原則：<b>事情真的發生了，才寫下紀錄</b>。寄信是送出後才記，功能是測試通過後才記。</li></ol></details>
 
 <h2>接下來</h2>
 <p>現在新的 session 知道從哪裡接手了。但開工流程很依賴 <code>feature_list.json</code>：如果 agent 為了交差，把沒做好的項目改成通過，或把困難的項目刪掉呢？<a href="02-feature-list-and-incremental-progress.html">M2-02</a> 會把這份清單守住。</p>

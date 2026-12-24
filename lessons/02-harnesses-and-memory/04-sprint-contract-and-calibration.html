@@ -6,8 +6,8 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/harness-design-long-running-apps#iterating-on-the-harness">原文（選讀）</a></nav>
 <main>
 <h1>動手前，先說好怎樣算完成</h1>
-<p class="lead">上一課把做的人和驗收的人分開了。但兩邊對「完成」的想像不同，就會一直退回；驗收的人太寬或太嚴，結果也不能相信。這課處理標準本身：開工前先談好，再檢查用標準的人準不準。學完後，你能寫出無法含糊過關的驗收契約、算出 evaluator 錯在哪個方向，並判斷 harness 裡哪些零件可以拿掉。</p>
-<p>先備知識：<a href="03-planner-generator-evaluator.html">M2-03</a> 的三個角色、<a href="../00-foundations/07-evaluator-optimizer.html">M0-07</a> 的評估標準，以及 <a href="../01-tool-context-mcp/03-eval-driven-tool-iteration.html">M1-03</a> 的保留任務。</p>
+<p class="lead">上一課把做的人和驗收的人分開了。但兩邊對「完成」的想像不同，就會一直退回；驗收的人太寬或太嚴，結果也不能相信。這課處理標準本身：開工前先談好，再檢查用標準的人準不準。學完後，你能寫出無法含糊過關的驗收契約、算出 <a href="../../reference/glossary.html#g-evaluator">evaluator</a> 錯在哪個方向，並判斷 <a href="../../reference/glossary.html#g-harness">harness</a> 裡哪些零件可以拿掉。</p>
+<p>先備知識：<a href="03-planner-generator-evaluator.html">M2-03</a> 的三個角色、<a href="../00-foundations/07-evaluator-optimizer.html">M0-07</a> 的<a href="../../reference/glossary.html#g-rubric">評估標準</a>，以及 <a href="../01-tool-context-mcp/03-eval-driven-tool-iteration.html">M1-03</a> 的<a href="../../reference/glossary.html#g-held-out">保留任務</a>。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -23,19 +23,19 @@
 </dl>
 
 <h2>問題：標準各說各話，驗收也不一定準</h2>
-<p>規格寫著「使用者可以下載匯出的訂單檔案」。Generator 接上下載功能，交出去。Evaluator 選了一段沒有訂單的日期，頁面當掉，退回。Generator 覺得委屈：規格沒提到這件事。修好之後，evaluator 又說缺少下載進度。<b>標準在驗收時才一條一條出現</b>，每一條都要多花一輪。</p>
+<p>規格寫著「使用者可以下載匯出的訂單檔案」。<a href="../../reference/glossary.html#g-generator">Generator</a> 接上下載功能，交出去。<a href="../../reference/glossary.html#g-evaluator">Evaluator</a> 選了一段沒有訂單的日期，頁面當掉，退回。Generator 覺得委屈：規格沒提到這件事。修好之後，evaluator 又說缺少下載進度。<b>標準在驗收時才一條一條出現</b>，每一條都要多花一輪。</p>
 <p>反過來也會出事。假設 evaluator 看到有按鈕就說通過，那麼不管跑幾輪，壞掉的功能都會上線。你看到「通過」，還以為很安全。</p>
 <div class="trace" id="trace"></div>
 <p class="soft">以上是依這課的範例整理的示意過程，不是量測真的模型。</p>
-<p>前一個問題，用<b>契約</b>解決；後一個問題，用<b>校準</b>解決。</p>
+<p>前一個問題，用<b>契約</b>解決；後一個問題，用<b><a href="../../reference/glossary.html#g-evaluator-calibration">校準</a></b>解決。</p>
 <figure><img src="../../assets/img/sprint-contract.svg" width="1000" height="470" alt="上半部：generator 提出契約，evaluator 審查，有意見就退回修改，談定後凍結，再實作並逐條驗收。下半部：真人標註的樣本交給 evaluator 判斷，比較後算出誤放行與誤攔截，調整標準，再用保留的樣本確認">
-<figcaption>上半部每個 sprint 都做一次；下半部在正式使用前做，之後定期重做。</figcaption></figure>
+<figcaption>上半部每個 <a href="../../reference/glossary.html#g-sprint">sprint</a> 都做一次；下半部在正式使用前做，之後定期重做。</figcaption></figure>
 
 <h2>做法一：Sprint contract</h2>
 <p>規格刻意寫得高階（M2-03），所以中間需要一步，把「使用者能做什麼」變成「可以測試什麼」。順序是：</p>
 <ol>
-<li>Generator 提出：這次要做什麼，以及怎麼驗證。</li>
-<li>Evaluator 審查：做的是不是對的東西？每一條能不能實際操作並判斷？</li>
+<li><a href="../../reference/glossary.html#g-generator">Generator</a> 提出：這次要做什麼，以及怎麼驗證。</li>
+<li><a href="../../reference/glossary.html#g-evaluator">Evaluator</a> 審查：做的是不是對的東西？每一條能不能實際操作並判斷？</li>
 <li>有意見就修改，直到雙方同意。<b>這時一行程式都還沒寫。</b></li>
 <li>Generator 依契約實作，evaluator 依契約逐條驗收。</li>
 </ol>
@@ -66,20 +66,20 @@
 <table><thead><tr><th>條件</th><th>不合格</th><th>為什麼</th></tr></thead><tbody>
 <tr><td>看得到結果</td><td>「運作正常」「操作順暢」</td><td>兩個人會有不同的答案，evaluator 想放行就能放行</td></tr>
 <tr><td>兩邊對得上</td><td>列了交付項目，卻沒有標準</td><td>沒有標準就沒有人檢查，做不做都會通過</td></tr>
-<tr><td>談定後不能改</td><td>實作到一半，改成比較容易的標準</td><td>這是 M2-02 的竄改規格，換了一個檔案而已</td></tr></tbody></table>
-<p>Anthropic 團隊的契約寫得很細：光是「關卡編輯器」這個 sprint 就有 27 條標準。其中一條是「矩形填滿工具可以拖曳，用選取的磚塊填滿一個矩形區域」。Evaluator 照著操作，發現只有起點和終點有磚塊，直接判定失敗，沒有討論的空間。</p>
+<tr><td>談定後不能改</td><td>實作到一半，改成比較容易的標準</td><td>這是 M2-02 的<a href="../../reference/glossary.html#g-spec-tampering">竄改規格</a>，換了一個檔案而已</td></tr></tbody></table>
+<p>Anthropic 團隊的契約寫得很細：光是「關卡編輯器」這個 <a href="../../reference/glossary.html#g-sprint">sprint</a> 就有 27 條標準。其中一條是「矩形填滿工具可以拖曳，用選取的磚塊填滿一個矩形區域」。Evaluator 照著操作，發現只有起點和終點有磚塊，直接判定失敗，沒有討論的空間。</p>
 <p>談不攏怎麼辦？同樣要有輪數上限。到了上限就請真人決定，<b>不能在沒有共識時開工</b>，否則後面每一輪都在爭論標準。</p>
 
 <h2>做法二：把「好不好」變成可以評分</h2>
 <p>契約適合有明確結果的行為。那「設計好不好看」呢？直接問「這個設計漂亮嗎」，每次答案都不同。改問「有沒有符合我們的設計原則」，模型就有具體的東西可以對照。</p>
-<p>團隊做前端設計時，把主觀的判斷拆成四個面向，而且同時寫進 generator 和 evaluator 的 prompt：</p>
+<p>團隊做前端設計時，把主觀的判斷拆成四個面向，而且同時寫進 <a href="../../reference/glossary.html#g-generator">generator</a> 和 <a href="../../reference/glossary.html#g-evaluator">evaluator</a> 的 prompt：</p>
 <table><thead><tr><th>面向</th><th>要回答的問題</th></tr></thead><tbody>
 <tr><td>設計品質</td><td>顏色、字體、版面合起來像一個整體，還是零件拼湊？</td></tr>
 <tr><td>原創性</td><td>看得出刻意的選擇，還是樣板與套件的預設值？</td></tr>
 <tr><td>工藝</td><td>字級層次、間距、對比等基本功有沒有做好？</td></tr>
 <tr><td>功能性</td><td>使用者能不能看懂並完成任務，不必猜？</td></tr></tbody></table>
 <p>前兩項加重計分，因為模型在工藝與功能上本來就不錯，設計卻容易平淡。<b>標準要強調模型不擅長的地方</b>，不是每一項都一樣重。</p>
-<p>用在完整的應用程式時，四個面向改成：產品深度、功能、視覺設計、程式品質。每一項都有<b>硬性門檻</b>，任何一項沒到，整個 sprint 就不通過。為什麼不看平均？</p>
+<p>用在完整的應用程式時，四個面向改成：產品深度、功能、視覺設計、程式品質。每一項都有<b><a href="../../reference/glossary.html#g-hard-threshold">硬性門檻</a></b>，任何一項沒到，整個 <a href="../../reference/glossary.html#g-sprint">sprint</a> 就不通過。為什麼不看平均？</p>
 <pre data-lang="text">產品深度 5　功能 <b>2</b>　視覺設計 5　程式品質 4      平均 4.0
 門檻     3　　   <b>4</b>　　　　 3　　　　 3      功能沒到門檻 → 不通過</pre>
 <p class="soft">分數與門檻是範例設定的示範值，不是文章公布的數字。</p>
@@ -93,7 +93,7 @@
 <ol>
 <li>讀 evaluator 的紀錄，看它操作了什麼、為什麼這樣判斷。</li>
 <li>找出和你的判斷不同的案例。</li>
-<li>針對那個原因修改 prompt，例如「每個輸入都要試一次空值」，或附上評分範例（few-shot，M1-04）。</li>
+<li>針對那個原因修改 prompt，例如「每個輸入都要試一次空值」，或附上評分範例（<a href="../../reference/glossary.html#g-few-shot">few-shot</a>，M1-04）。</li>
 <li>再跑一次，直到判斷合理。他們來回了好幾輪。</li>
 </ol>
 <p>要知道有沒有進步，就需要數字。準備一批<b>真人已經判斷過</b>的成果，好的、壞的都要有，讓 evaluator 評一次，再比較。這是範例的三個 evaluator，樣本是 3 個好成果和 3 個壞成果：</p>
@@ -104,45 +104,45 @@
 <p>前兩個的一致率<b>完全相同</b>，問題卻相反。只看一致率，你不知道該調嚴還是調鬆。兩種錯誤的代價也不同：</p>
 <ul>
 <li><b>誤放行</b>：壞的功能上線，而且沒有人知道。通常比較嚴重。</li>
-<li><b>誤攔截</b>：多跑幾輪，浪費錢。更糟的是 generator 會為了迎合而加上沒人要的動畫。</li>
+<li><b>誤攔截</b>：多跑幾輪，浪費錢。更糟的是 <a href="../../reference/glossary.html#g-generator">generator</a> 會為了迎合而加上沒人要的動畫。</li>
 </ul>
 <p>所以兩種錯誤要<b>分別設定上限</b>，不能加起來算。</p>
 <h3>留一批樣本不看</h3>
-<p>照著 6 個樣本一直改 prompt，很容易剛好只對這 6 個有效（M1-03 的過擬合）。所以另外留一批，調整時不看，最後才用來確認。範例的保留樣本有 3 個，校準後的版本也是 3 / 3。</p>
+<p>照著 6 個樣本一直改 prompt，很容易剛好只對這 6 個有效（M1-03 的<a href="../../reference/glossary.html#g-overfit">過擬合</a>）。所以另外留一批，調整時不看，最後才用來確認。範例的保留樣本有 3 個，校準後的版本也是 3 / 3。</p>
 <p>樣本這麼少，只能示範算法，不足以證明可靠。M0-07 提過的 30 到 50 個是起步的經驗值。模型、prompt 或產品改變之後，也要重新校準。怎麼蒐集案例、處理每次不同的結果，是 Module 3（Evals）的內容，從 <a href="../03-evals-and-patterns/01-eval-anatomy-and-types.html">M3-01</a> 開始。</p>
 <p>還有一點要誠實：校準過的 evaluator 仍會漏掉問題。團隊調整之後，成果裡還是有小的版面問題、不直覺的操作，以及深層功能裡沒被發現的 bug。</p>
 
 <h2>拿掉不再需要的零件</h2>
-<p>三個角色、契約、評分、校準，加起來很有效，但也又大、又慢、又貴。團隊的下一步不是再加東西，而是拿掉。</p>
-<p>背後的原則值得記住：<b>harness 的每個零件，都假設了一件「模型自己做不到」的事。</b>這個假設可能一開始就錯，也可能隨著模型進步而過期。</p>
+<p>三個角色、契約、評分、<a href="../../reference/glossary.html#g-evaluator-calibration">校準</a>，加起來很有效，但也又大、又慢、又貴。團隊的下一步不是再加東西，而是拿掉。</p>
+<p>背後的原則值得記住：<b><a href="../../reference/glossary.html#g-harness">harness</a> 的每個零件，都假設了一件「模型自己做不到」的事。</b>這個假設可能一開始就錯，也可能隨著模型進步而過期。</p>
 <table><thead><tr><th>零件</th><th>假設</th><th>模型變強之後，團隊的做法</th></tr></thead><tbody>
-<tr><td>重置 context</td><td>Context 快滿時，模型會草草收尾</td><td>拿掉，改用自動壓縮</td></tr>
-<tr><td>拆成 sprint</td><td>模型沒辦法連貫地做完整個應用程式</td><td>拿掉，一次連續做超過兩小時</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-context-reset">重置 context</a></td><td><a href="../../reference/glossary.html#g-context">Context</a> 快滿時，模型會草草收尾</td><td>拿掉，改用自動<a href="../../reference/glossary.html#g-compaction">壓縮</a></td></tr>
+<tr><td>拆成 <a href="../../reference/glossary.html#g-sprint">sprint</a></td><td>模型沒辦法連貫地做完整個應用程式</td><td>拿掉，一次連續做超過兩小時</td></tr>
 <tr><td>每個 sprint 都驗收</td><td>每一步都可能出錯</td><td>改成整個做完才驗收，再依意見修改</td></tr>
-<tr><td>Planner</td><td>只給一句話，模型會做得太少</td><td>保留，沒有它功能明顯變少</td></tr>
-<tr><td>Evaluator</td><td>模型會漏掉細節，或留下空殼</td><td>保留，仍然抓到沒做完的核心功能</td></tr></tbody></table>
+<tr><td><a href="../../reference/glossary.html#g-planner">Planner</a></td><td>只給一句話，模型會做得太少</td><td>保留，沒有它功能明顯變少</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-evaluator">Evaluator</a></td><td>模型會漏掉細節，或留下<a href="../../reference/glossary.html#g-stub">空殼</a></td><td>保留，仍然抓到沒做完的核心功能</td></tr></tbody></table>
 <p>簡化後，他們用一句話請它做瀏覽器裡的音樂製作工具，約 3 小時 50 分、124.70 美元。做完才驗收的第一輪，evaluator 就指出好幾個核心功能只有外觀、不能操作，例如時間軸上的片段不能拖曳。</p>
 <h3>怎麼拿掉才安全？</h3>
 <ul>
 <li><b>一次只拿掉一個，再比較結果。</b>他們第一次大幅刪減，效果變差，卻不知道是少了哪一個造成的。</li>
-<li><b>換新模型時，重新檢查一次。</b>拿掉不再承重的，也看看能不能加上以前做不到的。</li>
-<li><b>權限和安全檢查不在此列。</b>（補充）「退款要真人核准」不是因為模型不夠聰明，而是因為錯了賠不起。模型再強也不要拿掉。</li>
+<li><b>換新模型時，重新檢查一次。</b>拿掉不再<a href="../../reference/glossary.html#g-load-bearing">承重的</a>，也看看能不能加上以前做不到的。</li>
+<li><b>權限和安全檢查不在此列。</b>（補充）「退款要<a href="../../reference/glossary.html#g-human-approval">真人核准</a>」不是因為模型不夠聰明，而是因為錯了賠不起。模型再強也不要拿掉。</li>
 </ul>
-<p>Sprint 拿掉之後，契約不就沒有了？以 sprint 為單位的協商確實跟著消失。但「動手前寫下可以驗證的標準」這個想法，仍然能用在整個任務上，例如 M2-02 的功能清單。</p>
+<p>Sprint 拿掉之後，契約不就沒有了？以 sprint 為單位的協商確實跟著消失。但「動手前寫下可以驗證的標準」這個想法，仍然能用在整個任務上，例如 M2-02 的<a href="../../reference/glossary.html#g-feature-list">功能清單</a>。</p>
 
 <h2>該用哪一種 harness？</h2>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="三種 harness 的決策表"><table style="min-width:680px"><thead><tr><th></th><th>單一 agent 迴圈（M0-08）</th><th>單 worker 加功能清單（M2-02）</th><th>三個角色加契約（M2-03、M2-04）</th></tr></thead><tbody>
-<tr><td>Token 成本</td><td>低</td><td>中，多了重做與回歸檢查</td><td>高，三個角色加上協商與多輪驗收</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-token">Token</a> 成本</td><td>低</td><td>中，多了重做與<a href="../../reference/glossary.html#g-regression">回歸</a>檢查</td><td>高，三個角色加上協商與多輪驗收</td></tr>
 <tr><td>延遲</td><td>數分鐘</td><td>可跨多個 session</td><td>可能數小時</td></tr>
-<tr><td>要維護什麼</td><td>工具與停止條件</td><td>清單、測試、守門器</td><td>再加上三份 prompt、契約格式、校準樣本</td></tr>
-<tr><td>誰判斷完成</td><td>模型自己</td><td>程式</td><td>獨立的 evaluator，加上程式的規則</td></tr>
+<tr><td>要維護什麼</td><td>工具與<a href="../../reference/glossary.html#g-stop-condition">停止條件</a></td><td>清單、測試、守門器</td><td>再加上三份 prompt、契約格式、<a href="../../reference/glossary.html#g-evaluator-calibration">校準</a>樣本</td></tr>
+<tr><td>誰判斷完成</td><td>模型自己</td><td>程式</td><td>獨立的 <a href="../../reference/glossary.html#g-evaluator">evaluator</a>，加上程式的規則</td></tr>
 <tr><td>適合</td><td>範圍小，錯了容易發現</td><td>項目多，對錯能寫成測試</td><td>需求模糊、要操作與判斷，而且超出模型獨自的能力</td></tr>
 <tr><td>不適合</td><td>很長的任務</td><td>品質寫不成測試</td><td>小任務、要即時回應、沒有人能校準 evaluator</td></tr></tbody></table></div>
 <p class="soft">成本與延遲是定性的比較，實際數字依任務與模型而定。</p>
 <p><b>從左邊開始</b>，有證據證明不夠，才往右移一格。這就是 M0-01 說的：先用最簡單的做法。</p>
 <h3>契約和校準，什麼時候不要用？</h3>
 <ul>
-<li><b>還在探索方向。</b>先做原型，太早定契約只會綁住自己。</li>
+<li><b>還在探索方向。</b>先做<a href="../../reference/glossary.html#g-prototype">原型</a>，太早定契約只會綁住自己。</li>
 <li><b>一條測試就能說清楚。</b>直接寫測試，不必讓兩個模型協商。</li>
 <li><b>真人之間也沒有共識。</b>兩位主管對同一份成果判斷相反，就沒有標準答案可以校準。先統一人的標準。</li>
 <li><b>只跑一兩次。</b>準備樣本的時間，比自己看一遍還久。</li>
@@ -152,9 +152,9 @@
 <h3>檔案導覽</h3>
 <p>都在 <code>code/02-harnesses-and-memory/04-sprint-contract-and-calibration/</code>，建議照這個順序讀：</p>
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
-<tr><td><code>main.ts</code></td><td>三段示範：協商契約、門檻評分、比較三個 evaluator。先讀這份</td></tr>
+<tr><td><code>main.ts</code></td><td>三段示範：協商契約、門檻評分、比較三個 <a href="../../reference/glossary.html#g-evaluator">evaluator</a>。先讀這份</td></tr>
 <tr><td><code>main.test.ts</code></td><td>5 項測試，確認三段示範的結果</td></tr>
-<tr><td><code>exercise.ts</code></td><td>你要完成的練習：檢查與凍結契約、逐條驗收、校準</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：檢查與凍結契約、逐條驗收、<a href="../../reference/glossary.html#g-evaluator-calibration">校準</a></td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
 <tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
 
@@ -164,7 +164,7 @@
 <li><b>三個 evaluator 是一般函式</b>，不是模型。成果也只是四個 <code>true</code>／<code>false</code>，例如「按了有沒有反應」。這樣結果固定，才看得清楚校準在量什麼。真的模型，同一份成果評兩次可能不同，每個樣本要跑很多次。</li>
 <li><b>「校準後」的版本是我們直接寫對的</b>。沒有示範調整 prompt 的過程，也不能證明調得好。</li>
 <li><b>練習完全沒有模型</b>，只處理資料。</li>
-<li><b>沒有瀏覽器、檔案或 git。</b>契約是記憶體裡的物件，正式使用時要存成檔案，並放在 generator 不能寫入的地方。</li>
+<li><b>沒有瀏覽器、檔案或 git。</b>契約是記憶體裡的物件，正式使用時要存成檔案，並放在 <a href="../../reference/glossary.html#g-generator">generator</a> 不能寫入的地方。</li>
 </ul>
 
 <h3>逐段解析 main.ts</h3>
@@ -215,8 +215,8 @@ return {
 <p>從<b>契約</b>出發逐條找結果，不是從結果出發。只看收到的結果，evaluator 漏測的標準就會無聲通過。同一條有兩筆結果時，不要猜哪一筆是對的，直接算不通過。</p>
 <h3>4. <code>calibrate(samples, evaluate, limits)</code></h3>
 <ul>
-<li>樣本只有好的，就測不出誤放行。所以好壞都要有，否則直接拒絕。</li>
-<li>只把 <code>output</code> 的複本交給 <code>evaluate</code>。不小心把整個樣本傳進去，它就看得到答案，校準結果會漂亮得不像真的。</li>
+<li>樣本只有好的，就測不出<a href="../../reference/glossary.html#g-false-accept">誤放行</a>。所以好壞都要有，否則直接拒絕。</li>
+<li>只把 <code>output</code> 的複本交給 <code>evaluate</code>。不小心把整個樣本傳進去，它就看得到答案，<a href="../../reference/glossary.html#g-evaluator-calibration">校準</a>結果會漂亮得不像真的。</li>
 <li>Evaluator 逾時，或回傳 <code>"PASS"</code> 這種規定以外的值，都放進 <code>errors</code>，不要猜它的意思。</li>
 </ul>
 <p>型別裡的 <code>&lt;T&gt;</code> 是泛型，代表成果可以是任何形狀，你不需要知道裡面有什麼。</p>
@@ -246,13 +246,13 @@ return {
 <pre data-lang="sh">node 02-harnesses-and-memory/04-sprint-contract-and-calibration/main.ts</pre>
 
 <h2>回想前幾課</h2>
-<p>1. M2-02 的功能清單和這課的契約都寫下驗收條件。什麼時候寫、由誰寫，有什麼不同？<br>2. M0-10 的 eval 和這課的校準，量的對象有什麼不同？<br>3. M2-03 的 evaluator 沒有寫檔工具。為什麼契約還要另外凍結？</p>
-<details><summary>看答案</summary><ol><li>功能清單在專案一開始，由 initializer 一次寫完全部。契約在每個 sprint 開始前才寫，由做的人提出、驗收的人審查，所以能依照目前的程式寫得更細。</li><li>Eval 量的是產品的成果好不好；校準量的是<b>評分的人準不準</b>。先校準，eval 的分數才有意義。</li><li>權限擋的是檔案。在同一個程式裡傳遞物件時，任何一段程式不小心改到，標準就變了。兩種保護針對不同的路徑。</li></ol></details>
+<p>1. M2-02 的<a href="../../reference/glossary.html#g-feature-list">功能清單</a>和這課的契約都寫下驗收條件。什麼時候寫、由誰寫，有什麼不同？<br>2. M0-10 的 <a href="../../reference/glossary.html#g-eval">eval</a> 和這課的<a href="../../reference/glossary.html#g-evaluator-calibration">校準</a>，量的對象有什麼不同？<br>3. M2-03 的 <a href="../../reference/glossary.html#g-evaluator">evaluator</a> 沒有寫檔工具。為什麼契約還要另外凍結？</p>
+<details><summary>看答案</summary><ol><li>功能清單在專案一開始，由 <a href="../../reference/glossary.html#g-initializer-agent">initializer</a> 一次寫完全部。契約在每個 <a href="../../reference/glossary.html#g-sprint">sprint</a> 開始前才寫，由做的人提出、驗收的人審查，所以能依照目前的程式寫得更細。</li><li>Eval 量的是產品的成果好不好；校準量的是<b>評分的人準不準</b>。先校準，eval 的分數才有意義。</li><li>權限擋的是檔案。在同一個程式裡傳遞物件時，任何一段程式不小心改到，標準就變了。兩種保護針對不同的路徑。</li></ol></details>
 
 <h2>接下來</h2>
-<p>單元 2B 到這裡結束。你現在有三種 harness 可以選，也知道怎麼判斷該加還是該拆。</p>
+<p>單元 2B 到這裡結束。你現在有三種 <a href="../../reference/glossary.html#g-harness">harness</a> 可以選，也知道怎麼判斷該加還是該拆。</p>
 <p>到目前為止，跨 session 留下的都是<b>這個專案</b>的檔案：規格、進度、驗收結果。那麼 agent 從過去的工作學到的事，例如「這位使用者偏好 CSV」「上次改匯率時踩過的坑」，該存在哪裡、怎麼找回來、什麼時候該忘記？<a href="05-memory-layers-and-transcripts.html">M2-05</a> 開始的單元 2C 會談 agent 的記憶。</p>
-<p><b>挑一個你手上的需求，寫三條契約標準</b>，每條都要有操作和看得到的結果，貼給我，我來扮演想偷懶的 generator，看能不能鑽過去。</p>
+<p><b>挑一個你手上的需求，寫三條契約標準</b>，每條都要有操作和看得到的結果，貼給我，我來扮演想偷懶的 <a href="../../reference/glossary.html#g-generator">generator</a>，看能不能鑽過去。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/harness-design-long-running-apps#iterating-on-the-harness">Harness design for long-running application development</a>〉的 Frontend design、Running the harness 與 Iterating on the harness。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>

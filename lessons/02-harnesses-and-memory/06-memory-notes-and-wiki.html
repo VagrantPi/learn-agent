@@ -6,8 +6,8 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/components-of-agent-memory#dreaming-can-build-new-memory-representations">原文（選讀）</a></nav>
 <main>
 <h1>舊的別刪，但要知道哪個算數</h1>
-<p class="lead">筆記累積之後，會出現兩個問題：新舊說法互相矛盾，以及東西太多找不到。這課先讓每個主題只有一個目前的答案，舊的留著供查證；再把散落的筆記整理成互相連結的 wiki，讓 agent 沿著連結找到需要的部分。學完後，你能處理過期的記憶，也能判斷什麼時候值得做 wiki、什麼時候搜尋就夠了。</p>
-<p>先備知識：<a href="05-memory-layers-and-transcripts.html">M2-05</a> 的四層記憶與出處、<a href="../01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04</a> 的按需載入，以及 <a href="../00-foundations/02-augmented-llm.html">M0-02</a> 的檢索。</p>
+<p class="lead">筆記累積之後，會出現兩個問題：新舊說法互相矛盾，以及東西太多找不到。這課先讓每個主題只有一個目前的答案，舊的留著供查證；再把散落的筆記整理成互相連結的 <a href="../../reference/glossary.html#g-knowledge-wiki">wiki</a>，讓 agent 沿著連結找到需要的部分。學完後，你能處理過期的記憶，也能判斷什麼時候值得做 wiki、什麼時候搜尋就夠了。</p>
+<p>先備知識：<a href="05-memory-layers-and-transcripts.html">M2-05</a> 的四層記憶與<a href="../../reference/glossary.html#g-provenance">出處</a>、<a href="../01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04</a> 的按需載入，以及 <a href="../00-foundations/02-augmented-llm.html">M0-02</a> 的<a href="../../reference/glossary.html#g-retrieval">檢索</a>。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -43,7 +43,7 @@
 <table><thead><tr><th>誰在問</th><th>看到什麼</th></tr></thead><tbody>
 <tr><td>一般查詢：「退款怎麼算？」</td><td>只有 n5</td></tr>
 <tr><td>追查原因：「11 月是怎麼算的？」</td><td>n2 → n5 的完整歷史</td></tr>
-<tr><td>懷疑筆記有錯</td><td>沿著 <code>source</code> 回到 transcript 看原話</td></tr></tbody></table>
+<tr><td>懷疑筆記有錯</td><td>沿著 <code>source</code> 回到 <a href="../../reference/glossary.html#g-transcript">transcript</a> 看原話</td></tr></tbody></table>
 <p class="soft">（補充）用標記取代、保留舊版本，是資料工程常見的做法，不是文章的規定。文章談的是同一個問題：筆記可能一開始就寫錯，也可能因為環境改變而過期，所以要能對照原始紀錄改正。</p>
 <h3>主題由誰決定？</h3>
 <p>程式只看得出<b>主題名稱一不一樣</b>。模型這次寫「退款資料」，下次寫「退款來源」，程式就以為是兩件事，兩條都有效。所以整理新的對話時，要把已有的主題一起送過去，請它沿用：</p>
@@ -64,7 +64,7 @@
 <p>問題的答案常常分散在好幾條筆記。「12 月的銷售額怎麼算？現在可以寄出去嗎？」需要營收的定義、退款的查法、單位，還有關帳日。只用搜尋，你得先猜到這四個關鍵字。</p>
 <figure><img src="../../assets/img/memory-notes-wiki.svg" width="1000" height="440" alt="左邊 transcript 整理成筆記，同主題的舊筆記被標成被取代；右邊筆記整理成 wiki，index 連到營收與關帳，營收再連到退款資料；查詢時先看 index，再沿連結讀需要的頁面">
 <figcaption>左半邊讓每個主題只有一個答案；右半邊讓相關的答案找得到彼此。</figcaption></figure>
-<p>Wiki 的每一頁整理一個主題，主張後面附出處，相關的頁面互相連結：</p>
+<p>Wiki 的每一頁整理一個主題，主張後面附<a href="../../reference/glossary.html#g-provenance">出處</a>，相關的頁面互相連結：</p>
 <pre data-lang="text">index      - [[營收]]：定義與算法
            - [[退款資料]]：去哪裡查
            - [[關帳]]：數字什麼時候確定
@@ -84,13 +84,13 @@
 <h3>Wiki 是慢慢長出來的</h3>
 <p>第一版很少完整。模型常常先寫下連結，以為之後會有那一頁，或用了不同的頁名。範例的第一輪就有一個：</p>
 <pre data-lang="text">營收 連到不存在的頁面 退款</pre>
-<p>這種問題<b>程式就查得出來</b>。把清單交給下一輪，模型補上「退款資料」頁，並改掉連結。Anthropic 的實驗也遇過一樣的狀況：九個連結指向不存在的頁面，第二輪改指到同一份文件的正確頁面，還新增了索引頁。</p>
+<p>這種問題<b>程式就查得出來</b>。把清單交給下一輪，模型補上「退款資料」頁，並改掉連結。Anthropic 的實驗也遇過一樣的狀況：九個連結指向不存在的頁面，第二輪改指到同一份文件的正確頁面，還新增了<a href="../../reference/glossary.html#g-index-page">索引頁</a>。</p>
 <p>整理是持續的工作，不是做一次就好。他們用一家公司約 35 萬個內部檔案做實驗，準備 25 題，反覆整理 128 個 session：</p>
 <table><thead><tr><th></th><th>整理 2 個 session 後</th><th>整理 128 個 session 後</th></tr></thead><tbody>
 <tr><td>只用 wiki</td><td>13%</td><td>48%</td></tr>
 <tr><td>Wiki 加搜尋工具</td><td>54%</td><td>61%</td></tr>
 <tr><td>只用搜尋工具</td><td colspan="2">53%（不受 wiki 影響）</td></tr></tbody></table>
-<p>數字是符合評分標準的比例。可以讀出兩件事：<b>wiki 補充搜尋，不是取代搜尋</b>；只整理一點點時，幾乎沒有幫助。兩個一起用，每題也省下約 20,000 tokens。但整理本身也要花 token，這筆帳要一起算。</p>
+<p>數字是符合評分標準的比例。可以讀出兩件事：<b>wiki 補充搜尋，不是取代搜尋</b>；只整理一點點時，幾乎沒有幫助。兩個一起用，每題也省下約 20,000 tokens。但整理本身也要花 <a href="../../reference/glossary.html#g-token">token</a>，這筆帳要一起算。</p>
 
 <h2>什麼時候 wiki 沒有用？</h2>
 <p>同一篇文章也列出了效果不好的情況：</p>
@@ -112,7 +112,7 @@
 <p>這也說明整理的指示要寫出<b>什麼最重要</b>。一開始的指示沒有提到條款要完整，模型就當成一般內容摘要掉了。</p>
 <h3>其他代價</h3>
 <ul>
-<li><b>整理可能出錯。</b>Wiki 是模型寫的，看起來越完整，越容易讓人直接相信。所以每個主張都要留出處。</li>
+<li><b>整理可能出錯。</b>Wiki 是模型寫的，看起來越完整，越容易讓人直接相信。所以每個主張都要留<a href="../../reference/glossary.html#g-provenance">出處</a>。</li>
 <li><b>筆記更新了，wiki 還是舊的。</b>它是另一份副本，要記得一起更新。</li>
 <li><b>多幾次來回。</b>沿著連結讀三頁，就是三次請求。</li>
 </ul>
@@ -121,7 +121,7 @@
 <h3>檔案導覽</h3>
 <p>都在 <code>code/02-harnesses-and-memory/06-memory-notes-and-wiki/</code>，建議照這個順序讀：</p>
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
-<tr><td><code>main.ts</code></td><td>三段：筆記取代、建立 wiki、沿連結查詢。先讀這份</td></tr>
+<tr><td><code>main.ts</code></td><td>三段：筆記取代、建立 <a href="../../reference/glossary.html#g-knowledge-wiki">wiki</a>、沿連結查詢。先讀這份</td></tr>
 <tr><td><code>main.test.ts</code></td><td>6 項測試，確認三段的結果</td></tr>
 <tr><td><code>exercise.ts</code></td><td>你要完成的練習：筆記管理器</td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
@@ -131,10 +131,10 @@
 <h3>哪些是真的，哪些是假的？</h3>
 <ul>
 <li><b>整理筆記、寫 wiki、查詢都用 <code>fakeLlm</code>。</b>主題剛好取得一致、第二輪剛好修好連結，都是劇本。真的模型可能取不同的名稱、漏掉重點。</li>
-<li><b>搜尋只比對文字。</b>用「銷售額」找不到任何筆記，雖然「營收」那一條就是答案。真實環境會用全文檢索或語意搜尋。語意搜尋處理得了同義詞，但也會找到「意思相近、其實不相干」的內容，而且這裡沒有示範。</li>
-<li><b><code>lint</code> 只檢查結構</b>：連結存不存在、出處有沒有這個編號、從 index 走不走得到。寫錯的內容它看不出來。</li>
-<li><b>沒有同時寫入。</b>更新遺失只在課文說明，程式沒有重現。</li>
-<li><b>練習沒有模型</b>，主題由測試直接給。Token 是 <code>approxTokens</code> 的估算值，不是計費依據。</li>
+<li><b>搜尋只比對文字。</b>用「銷售額」找不到任何筆記，雖然「營收」那一條就是答案。真實環境會用全文<a href="../../reference/glossary.html#g-retrieval">檢索</a>或<a href="../../reference/glossary.html#g-semantic-search">語意搜尋</a>。語意搜尋處理得了同義詞，但也會找到「意思相近、其實不相干」的內容，而且這裡沒有示範。</li>
+<li><b><code>lint</code> 只檢查結構</b>：連結存不存在、<a href="../../reference/glossary.html#g-provenance">出處</a>有沒有這個編號、從 index 走不走得到。寫錯的內容它看不出來。</li>
+<li><b>沒有同時寫入。</b><a href="../../reference/glossary.html#g-lost-update">更新遺失</a>只在課文說明，程式沒有重現。</li>
+<li><b>練習沒有模型</b>，主題由測試直接給。<a href="../../reference/glossary.html#g-token">Token</a> 是 <code>approxTokens</code> 的估算值，不是計費依據。</li>
 </ul>
 
 <h3>逐段解析 main.ts</h3>
@@ -154,7 +154,7 @@ return found.map((n) =&gt; record(notes, n));</pre>
 for (const name of seen) for (const l of linksOf(wiki[name] ?? "")) seen.add(l); // 走訪時加入的項目，也會被走訪到
 return [...problems, ...Object.keys(wiki).filter((n) =&gt; !seen.has(n)).map((n) =&gt; `從 index 走不到 ${n}`)];</pre>
 <p>從 index 出發，把走得到的頁面都記下來。JavaScript 的 <code>Set</code> 在走訪途中加入新項目，也會輪到它，所以一個迴圈就能走完整張圖。走不到的頁面等於不存在，因為 agent 只會從 index 開始找。</p>
-<p>檢查結果會放進下一輪的輸入，這就是 M0-07 的回饋迴圈，只是評估的一方是程式。</p>
+<p>檢查結果會放進下一輪的輸入，這就是 M0-07 的<a href="../../reference/glossary.html#g-feedback-loop">回饋迴圈</a>，只是評估的一方是程式。</p>
 
 <h2>確認你真的懂了</h2>
 <p>前四題判斷：這條新資訊進來時，該怎麼處理？</p>
@@ -183,7 +183,7 @@ return [...problems, ...Object.keys(wiki).filter((n) =&gt; !seen.has(n)).map((n)
 <tr><td>2</td><td>大小寫與前後空白不同，仍是同一個主題</td></tr>
 <tr><td>3</td><td>連續取代兩次的歷史正確，不能取代舊的或別的主題</td></tr>
 <tr><td>4</td><td>取代失敗時，原本的仍然有效</td></tr>
-<tr><td>5</td><td>不含被取代的，順序、數量與 token 上限都正確</td></tr>
+<tr><td>5</td><td>不含<a href="../../reference/glossary.html#g-superseded">被取代</a>的，順序、數量與 <a href="../../reference/glossary.html#g-token">token</a> 上限都正確</td></tr>
 <tr><td>6</td><td>改傳入或回傳的物件，都影響不到裡面</td></tr></tbody></table>
 <h3>執行</h3>
 <p>在 <code>code/</code> 執行，做到 6 項全過：</p>
@@ -198,16 +198,16 @@ return [...problems, ...Object.keys(wiki).filter((n) =&gt; !seen.has(n)).map((n)
 <li>測試 5 顯示「遇到放不下的就停，不跳過」：用了 <code>continue</code>，應該停止。</li>
 <li>測試 6 顯示「改 history 回傳的物件」：沒有複製，或只複製外層，<code>sources</code> 還是同一個陣列。</li>
 </ul>
-<p>想看筆記、兩輪 wiki 與查詢的過程，可以執行：</p>
+<p>想看筆記、兩輪 <a href="../../reference/glossary.html#g-knowledge-wiki">wiki</a> 與查詢的過程，可以執行：</p>
 <pre data-lang="sh">node 02-harnesses-and-memory/06-memory-notes-and-wiki/main.ts</pre>
 
 <h2>回想前幾課</h2>
-<p>1. M1-08 的 skill 也有索引和內文。它和 wiki 頁面存的東西有什麼不同？<br>2. M2-04 把談定的契約凍結，這課的筆記卻可以被取代。為什麼？<br>3. M1-02 說工具回傳要註明「還有幾筆」。這課的哪個欄位做同樣的事？</p>
+<p>1. M1-08 的 <a href="../../reference/glossary.html#g-skill">skill</a> 也有索引和內文。它和 <a href="../../reference/glossary.html#g-knowledge-wiki">wiki</a> 頁面存的東西有什麼不同？<br>2. M2-04 把談定的契約凍結，這課的筆記卻可以<a href="../../reference/glossary.html#g-superseded">被取代</a>。為什麼？<br>3. M1-02 說工具回傳要註明「還有幾筆」。這課的哪個欄位做同樣的事？</p>
 <details><summary>看答案</summary><ol><li>Skill 存「怎麼做」，是可以執行的步驟；wiki 存「是什麼」，是事實與它們的關聯。載入的方式相同，都是先看索引，再讀內文。</li><li>契約是驗收的標準，中途改變就失去作用。筆記描述外面的世界，世界變了就要更新。但兩者都不允許無聲地改掉：筆記要留下舊版本。</li><li><code>search</code> 的 <code>more</code>。</li></ol></details>
 
 <h2>接下來</h2>
 <p>這課的整理工作都是我們手動呼叫的。真實環境裡，誰來對照原文、合併重複、修好連結？使用者在等答案時做這些，太慢；完全交給模型，又可能把猜測寫成事實。<a href="07-memory-dreaming-and-lifecycle.html">M2-07</a> 把它移到背景執行，並在寫入前設一道程式的關卡。</p>
-<p><b>找一條你團隊文件裡已經過期的說明</b>，寫出新的版本、出處，以及舊的該怎麼標示，貼給我，我來看半年後的人會不會誤用。</p>
+<p><b>找一條你團隊文件裡已經過期的說明</b>，寫出新的版本、<a href="../../reference/glossary.html#g-provenance">出處</a>，以及舊的該怎麼標示，貼給我，我來看半年後的人會不會誤用。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/components-of-agent-memory#dreaming-can-build-new-memory-representations">The components of agent memory</a>〉的 Dreaming can build new memory representations 與之後兩節。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>

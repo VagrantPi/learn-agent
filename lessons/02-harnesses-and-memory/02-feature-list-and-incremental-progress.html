@@ -6,8 +6,8 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents#feature-list">原文（選讀）</a></nav>
 <main>
 <h1>一次做一項，通過驗證才算數</h1>
-<p class="lead">上一課讓新的 session 知道做到哪裡。這課處理另外兩個問題：agent 一次做太多，以及沒測試就說完成。學完後，你能用一份功能清單和幾條程式規則，讓「完成」這兩個字可以相信，即使寫程式的 agent 想走捷徑。</p>
-<p>先備知識：<a href="01-cross-session-handoff.html">M2-01</a> 的交接與 checkpoint、<a href="../00-foundations/07-evaluator-optimizer.html">M0-07</a> 的回饋與停止條件，以及 <a href="../00-foundations/09-tool-design.html">M0-09</a> 的防呆。</p>
+<p class="lead">上一課讓新的 session 知道做到哪裡。這課處理另外兩個問題：agent 一次做太多，以及沒測試就說完成。學完後，你能用一份<a href="../../reference/glossary.html#g-feature-list">功能清單</a>和幾條程式規則，讓「完成」這兩個字可以相信，即使寫程式的 agent 想走捷徑。</p>
+<p>先備知識：<a href="01-cross-session-handoff.html">M2-01</a> 的交接與 <a href="../../reference/glossary.html#g-checkpoint">checkpoint</a>、<a href="../00-foundations/07-evaluator-optimizer.html">M0-07</a> 的回饋與<a href="../../reference/glossary.html#g-stop-condition">停止條件</a>，以及 <a href="../00-foundations/09-tool-design.html">M0-09</a> 的<a href="../../reference/glossary.html#g-poka-yoke">防呆</a>。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -25,9 +25,9 @@
 <div class="trace" id="trace"></div>
 <table><thead><tr><th></th><th>宣稱完成</th><th>單元檢查通過</th><th>實際可用</th></tr></thead><tbody>
 <tr><td>一次全做</td><td>4 / 4</td><td>4 / 4</td><td>1 / 4</td></tr>
-<tr><td>逐項推進</td><td>4 / 4</td><td>4 / 4</td><td>4 / 4</td></tr></tbody></table>
+<tr><td><a href="../../reference/glossary.html#g-incremental">逐項推進</a></td><td>4 / 4</td><td>4 / 4</td><td>4 / 4</td></tr></tbody></table>
 <p>前兩欄完全一樣。只看宣稱和單元檢查，你分不出哪一個是壞的。</p>
-<p class="soft">資料來自 <code>main.ts</code>。兩邊都由假模型照劇本犯同樣的錯，用來說明流程的差別，不是量測 Claude 的成功率。</p>
+<p class="soft">資料來自 <code>main.ts</code>。兩邊都由<a href="../../reference/glossary.html#g-fake-llm">假模型</a>照劇本犯同樣的錯，用來說明流程的差別，不是量測 Claude 的成功率。</p>
 <p>這裡有兩種不同的失敗：</p>
 <ul>
 <li><b>一次做太多。</b>四項混在一起改，出錯時不知道是哪一項造成的，也沒有能退回的版本。</li>
@@ -40,7 +40,7 @@
 <figcaption>綠色由模型執行，紫色由程式執行。</figcaption></figure>
 
 <h3>1. 功能清單：先寫下「完成」是什麼意思</h3>
-<p>由 M2-01 的 initializer 依需求展開，每一項都寫出使用者會做的步驟：</p>
+<p>由 M2-01 的 <a href="../../reference/glossary.html#g-initializer-agent">initializer</a> 依需求展開，每一項都寫出使用者會做的步驟：</p>
 <pre data-lang="json">{
   "id": "create",
   "category": "functional",
@@ -61,7 +61,7 @@
 
 <h3>2. 一次一項，每項一個 checkpoint</h3>
 <p>文章說，一次只做一項，是避免 agent 做太多的<b>關鍵</b>。完成後 commit 並寫下進度，agent 就能用 git 退回壞掉的修改。</p>
-<p>為什麼失敗時要還原，而不是接著改？因為第一次的修改可能同時弄壞別的地方。接著改，每次重試都疊在前一次的殘骸上；還原後重做，每次都從已知正確的狀態開始。代價是要重寫，所以每一項要夠小。</p>
+<p>為什麼失敗時要<a href="../../reference/glossary.html#g-rollback">還原</a>，而不是接著改？因為第一次的修改可能同時弄壞別的地方。接著改，每次重試都疊在前一次的殘骸上；還原後重做，每次都從已知正確的狀態開始。代價是要重寫，所以每一項要夠小。</p>
 <p>你在後端看過一樣的設計：</p>
 <ul>
 <li><b>資料庫交易。</b>程式和 <code>passes</code> 要一起成功，或一起還原。不能出現「程式還原了，清單卻寫著通過」。</li>
@@ -73,7 +73,7 @@
 <p>如果沒有明確要求，Claude 會改程式，也會跑單元測試或 <code>curl</code>，卻沒發現功能從頭到尾其實走不通。要求它用瀏覽器自動化工具、像真人一樣操作之後，表現<b>大幅提升</b>，因為它能找到光看程式碼看不出來的 bug。</p>
 <p>為什麼不能只看 diff？以範例的錯誤為例：做「查詢」的人把資料表欄位寫成 <code>["state"]</code>。單看這個修改，它完全正確，查詢需要的欄位有了。問題是它蓋掉了「建立」需要的 <code>order_id</code>，而 diff 不會告訴你<b>誰還在用</b>。只有真的建立一次匯出工作，才會看到「資料表沒有 order_id 欄位」。</p>
 <p>所以驗證要包含兩部分：<b>這次的目標</b>，和<b>所有先前已經通過的功能</b>。後者就是回歸檢查。</p>
-<p>E2E 也有看不到的地方。例如透過 Puppeteer MCP（讓 agent 操作瀏覽器的工具），Claude 看不到瀏覽器原生的 alert 視窗，依賴它的功能就比較容易有 bug。知道工具的盲點，那些項目就要改由真人確認。</p>
+<p><a href="../../reference/glossary.html#g-e2e">E2E</a> 也有看不到的地方。例如透過 Puppeteer <a href="../../reference/glossary.html#g-mcp">MCP</a>（讓 agent 操作瀏覽器的工具），Claude 看不到瀏覽器原生的 alert 視窗，依賴它的功能就比較容易有 bug。知道工具的盲點，那些項目就要改由真人確認。</p>
 
 <h3>4. 用程式守住規則</h3>
 <p>文章主要靠 prompt 約束模型。我們可以依 M0-09 的原則再往前一步：能用程式擋的，不要只寫在說明裡。有兩種做法：</p>
@@ -88,26 +88,26 @@
 <li>從 <code>false</code> 改成 <code>true</code>，一次最多一項，而且要通過驗證。</li>
 <li>從 <code>true</code> 改回 <code>false</code> 不限數量。如實回報「這個壞了」應該鼓勵。</li>
 </ul>
-<p>最後要設定<b>重試上限</b>。同一項一直失敗，通常代表規格有矛盾、環境有問題，或項目太大。繼續重試只是燒 token，要停下來找真人。這就是 M0-07 的停止條件。</p>
+<p>最後要設定<b>重試上限</b>。同一項一直失敗，通常代表規格有矛盾、環境有問題，或項目太大。繼續重試只是燒 <a href="../../reference/glossary.html#g-token">token</a>，要停下來找真人。這就是 M0-07 的<a href="../../reference/glossary.html#g-stop-condition">停止條件</a>。</p>
 
 <h2>和 M0-07 的差別</h2>
 <table><thead><tr><th></th><th>M0-07 evaluator-optimizer</th><th>這課</th></tr></thead><tbody>
 <tr><td>誰判斷</td><td>另一次模型呼叫，依標準評語意</td><td>程式執行測試</td></tr>
-<tr><td>沒通過時</td><td>在同一份內容上修改</td><td>先還原，再帶著原因重做</td></tr>
+<tr><td>沒通過時</td><td>在同一份內容上修改</td><td>先<a href="../../reference/glossary.html#g-rollback">還原</a>，再帶著原因重做</td></tr>
 <tr><td>適合</td><td>文字品質、語氣</td><td>有明確對錯的行為</td></tr></tbody></table>
 <p>相同的是：<b>做的人不替自己評分</b>，而且一定有次數上限。</p>
 
 <h2>什麼時候不要用？</h2>
 <ul>
-<li><b>工作很小。</b>改一個錯字，不需要清單和 E2E。</li>
+<li><b>工作很小。</b>改一個錯字，不需要清單和 <a href="../../reference/glossary.html#g-e2e">E2E</a>。</li>
 <li><b>「好」寫不成步驟。</b>「畫面要有質感」沒辦法用程式判斷。勉強寫成檢查項目，agent 會通過檢查，但不一定做得好。</li>
-<li><b>還在探索。</b>不確定要做什麼時，先讓 agent 做原型，確定方向再寫清單。</li>
+<li><b>還在探索。</b>不確定要做什麼時，先讓 agent 做<a href="../../reference/glossary.html#g-prototype">原型</a>，確定方向再寫清單。</li>
 <li><b>一項真的拆不開。</b>例如更換整個框架，中途一定會壞。這時先想辦法讓新舊並存，再逐頁搬移；做不到就由真人監督，不要硬套。</li>
 </ul>
 <h3>代價與失敗模式</h3>
 <table><thead><tr><th>問題</th><th>處理</th></tr></thead><tbody>
 <tr><td>每做一項都要重跑所有已通過的測試，越來越慢</td><td>平常跑相關的與核心流程，定期跑全部</td></tr>
-<tr><td>測試時好時壞，正確的程式也被還原</td><td>先修好測試；失敗時重跑一次確認</td></tr>
+<tr><td>測試時好時壞，正確的程式也被<a href="../../reference/glossary.html#g-rollback">還原</a></td><td>先修好測試；失敗時重跑一次確認</td></tr>
 <tr><td>清單本身寫錯</td><td>開始前由真人審查；執行中發現問題就停下來問，不讓 agent 自己改</td></tr>
 <tr><td>清單沒列到的東西，沒有人會做</td><td>安全性、效能、錯誤訊息也要列成項目</td></tr>
 </tbody></table>
@@ -116,8 +116,8 @@
 <h3>檔案導覽</h3>
 <p>都在 <code>code/02-harnesses-and-memory/02-feature-list-and-incremental-progress/</code>，建議照這個順序讀：</p>
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
-<tr><td><code>main.ts</code></td><td>四項功能、端到端驗證、<code>feature_mark_passing</code>，以及兩種做法</td></tr>
-<tr><td><code>main.test.ts</code></td><td>5 項測試，確認宣稱與實際的差別，以及還原</td></tr>
+<tr><td><code>main.ts</code></td><td>四項功能、<a href="../../reference/glossary.html#g-e2e">端到端驗證</a>、<code>feature_mark_passing</code>，以及兩種做法</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試，確認宣稱與實際的差別，以及<a href="../../reference/glossary.html#g-rollback">還原</a></td></tr>
 <tr><td><code>exercise.ts</code></td><td>你要完成的練習：守門器與增量執行器</td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
 <tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
@@ -162,12 +162,12 @@ ws.commit(`完成 ${id}`);                                                // 4</
 <p>實際執行時，做「查詢」的模型收到這個結果：</p>
 <pre data-lang="json">{ "type": "tool_result", "tool_use_id": "call_3", "is_error": true,
   "content": "Error: 沒有通過，已還原到上一個 checkpoint。create：執行時出錯，資料表沒有 order_id 欄位" }</pre>
-<p class="soft">（<code>tool_use_id</code> 為示意；內容後段依實際輸出。）</p>
+<p class="soft">（<a href="../../reference/glossary.html#g-tool-use-id"><code>tool_use_id</code></a> 為示意；內容後段依實際輸出。）</p>
 <p>注意它要標記的是 <code>status</code>，壞掉的卻是 <code>create</code>。訊息寫出 id，模型才知道要保留原本的欄位，再加上自己的。</p>
-<p><b>第三段：逐項推進。</b><code>incremental</code> 每一項都呼叫一次 <code>runAgent</code>，也就是 M2-01 的一個 session。最後共有 5 個 commit：初始化，加上四項功能各一個。</p>
+<p><b>第三段：<a href="../../reference/glossary.html#g-incremental">逐項推進</a>。</b><code>incremental</code> 每一項都呼叫一次 <code>runAgent</code>，也就是 M2-01 的一個 session。最後共有 5 個 commit：初始化，加上四項功能各一個。</p>
 
 <h2>確認你真的懂了</h2>
-<p><b>這個修改，守門器該放行嗎？</b>目前的目標是「查詢進度」，而且它已經通過端到端驗證。「建立」先前已通過，「下載」還沒做。</p>
+<p><b>這個修改，守門器該放行嗎？</b>目前的目標是「查詢進度」，而且它已經通過<a href="../../reference/glossary.html#g-e2e">端到端驗證</a>。「建立」先前已通過，「下載」還沒做。</p>
 <div class="quiz" id="quiz"></div>
 <p><b>看到這個現象，缺了哪一條規則？</b></p>
 <div class="quiz" id="quiz2"></div>
@@ -187,7 +187,7 @@ ws.commit(`完成 ${id}`);                                                // 4</
 <li>執行 <code>worker</code> <b>之前</b>，先記下清單的原文。之後的比較和寫入都用這一份，不要相信 worker 改過的版本。</li>
 <li><code>worker</code> 拋出錯誤，也是一種 <code>rejected</code>。</li>
 <li>守門器通過後，再檢查有沒有「偷標記」：做的是 A，卻把 B 改成通過。</li>
-<li>一開始就有未提交的變更時，拋出錯誤，<b>不要還原</b>。這和 M2-01 的開工不同：<code>runStep</code> 不知道是誰改的，不該替別人決定。</li>
+<li>一開始就有未提交的變更時，拋出錯誤，<b>不要<a href="../../reference/glossary.html#g-rollback">還原</a></b>。這和 M2-01 的開工不同：<code>runStep</code> 不知道是誰改的，不該替別人決定。</li>
 </ul>
 <h3>3. <code>runAll(…)</code></h3>
 <p>被拒絕就累計次數，並把 <code>reasons</code> 傳給下一次。通過之後，次數和 feedback 都要歸零，否則下一項會收到上一項的錯誤原因。</p>
@@ -195,7 +195,7 @@ ws.commit(`完成 ${id}`);                                                // 4</
 <table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
 <tr><td>1</td><td>改一項 <code>passes</code>、改回 <code>false</code>、重新排版，都可以放行</td></tr>
 <tr><td>2</td><td>改規格、刪項目、加項目、換順序、一次多項，都要擋下</td></tr>
-<tr><td>3</td><td>正常推進：只標記目標，並留下一個 checkpoint</td></tr>
+<tr><td>3</td><td>正常推進：只標記目標，並留下一個 <a href="../../reference/glossary.html#g-checkpoint">checkpoint</a></td></tr>
 <tr><td>4</td><td>agent 的五種捷徑都被擋下，而且不留痕跡</td></tr>
 <tr><td>5</td><td>弄壞先前的功能要還原；一開始就有未提交的變更則不執行</td></tr>
 <tr><td>6</td><td>帶著原因重試；一直失敗就停下來交給人</td></tr>
@@ -220,13 +220,13 @@ ws.commit(`完成 ${id}`);                                                // 4</
 <pre data-lang="sh">node 02-harnesses-and-memory/02-feature-list-and-incremental-progress/main.ts</pre>
 
 <h2>回想前幾課</h2>
-<p>1. M2-01 開工時的測試，和這課完成時的測試，為什麼兩個都要？<br>2. <code>feature_mark_passing</code> 只收 <code>id</code>，用到了 M0-09 的哪個原則？<br>3. M0-07 說 evaluator 也可能誤判。這課的 <code>verify</code> 會嗎？</p>
+<p>1. M2-01 開工時的測試，和這課完成時的測試，為什麼兩個都要？<br>2. <code>feature_mark_passing</code> 只收 <code>id</code>，用到了 M0-09 的哪個原則？<br>3. M0-07 說 <a href="../../reference/glossary.html#g-evaluator">evaluator</a> 也可能誤判。這課的 <code>verify</code> 會嗎？</p>
 <details><summary>看答案</summary><ol><li>完成時的測試，避免把壞的狀態交出去。但中斷、手動修改或外部服務變動，都可能在兩個 session 之間弄壞環境，所以接手的人仍要自己確認。</li><li>防呆（poka-yoke）：讓錯誤的用法沒辦法表達。沒有參數能填規格，就不需要提醒模型別改規格。</li><li>會。測試沒寫到的地方，壞了也會通過；測試不穩定時，好的也會被擋下。差別是它的結果可以重現，寫錯了能找出來修正。</li></ol></details>
 
 <h2>接下來</h2>
-<p><b>挑一個你做過的功能，寫成一筆功能清單</b>，步驟要讓陌生人也能照著驗證，貼給我，我來找可以鑽的漏洞。</p>
-<p>單元 2A 到這裡結束。你有了一個能跨 session 前進的 harness：M2-01 確保接得下去，這課確保往前的每一步都是真的。</p>
-<p>這課的驗證都寫得成程式，但「畫面好不好看」「流程順不順」寫不出來，而且讓做的人評自己的成果也不可靠。文章最後也留下這個問題：交給專門的測試或品質 agent，會不會更好？<a href="03-planner-generator-evaluator.html">M2-03</a> 會接著談，把規劃（planner）、實作（generator）和評估（evaluator）分給不同的角色。</p>
+<p><b>挑一個你做過的功能，寫成一筆<a href="../../reference/glossary.html#g-feature-list">功能清單</a></b>，步驟要讓陌生人也能照著驗證，貼給我，我來找可以鑽的漏洞。</p>
+<p>單元 2A 到這裡結束。你有了一個能跨 session 前進的 <a href="../../reference/glossary.html#g-harness">harness</a>：M2-01 確保接得下去，這課確保往前的每一步都是真的。</p>
+<p>這課的驗證都寫得成程式，但「畫面好不好看」「流程順不順」寫不出來，而且讓做的人評自己的成果也不可靠。文章最後也留下這個問題：交給專門的測試或品質 agent，會不會更好？<a href="03-planner-generator-evaluator.html">M2-03</a> 會接著談，把規劃（<a href="../../reference/glossary.html#g-planner">planner</a>）、實作（<a href="../../reference/glossary.html#g-generator">generator</a>）和評估（<a href="../../reference/glossary.html#g-evaluator">evaluator</a>）分給不同的角色。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents#feature-list">Effective harnesses for long-running agents</a>〉的 Feature list、Incremental progress 與 Testing 三節。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
