@@ -27,6 +27,7 @@
 <li><a href="#s-17">Agent 安全</a></li>
 <li><a href="#s-18">資安 eval</a></li>
 <li><a href="#s-19">系統設計與前線落地</a></li>
+<li><a href="#s-20">模型基礎與結構化輸出</a></li>
 <li><a href="#s-quick">快速判斷</a></li></ul>
 <h2 id="s-1">LLM API 基礎</h2>
 <p>一次請求與回應裡會看到的詞。</p>
@@ -1735,6 +1736,65 @@
 <dd><b>定義</b><span>上線前逐項檢查，任何一個 blocker 沒解決就擋下。</span></dd>
 <dd><b>後端類比</b><span>合併前的必要檢查，一項紅燈就不能過。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/06-system-design-and-fde/03-system-design-and-engagement-lifecycle.html">M6-03 系統設計與前線落地</a></span></dd>
+</dl>
+<h2 id="s-20">模型基礎與結構化輸出</h2>
+<dl>
+<dt id="g-sampling">Sampling（取樣）</dt>
+<dd><b>定義</b><span>模型替每個候選 token 算出可能性，再依可能性抽出一個。</span></dd>
+<dd><b>後端類比</b><span>依權重分流的負載平衡器，權重高的常被選到，但不是每次。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/01-sampling-and-hallucination.html">M7-01 取樣與幻覺</a></span></dd>
+<dt id="g-pre-training">Pre-training（預訓練）</dt>
+<dd><b>定義</b><span>用大量文字訓練模型接出下一個 token。</span></dd>
+<dd><b>後端類比</b><span>讀過整座圖書館，但還沒接受到職訓練的新人。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/01-sampling-and-hallucination.html">M7-01 取樣與幻覺</a></span></dd>
+<dt id="g-post-training">Post-training（後訓練）</dt>
+<dd><b>定義</b><span>預訓練之後，教模型聽懂指示、照格式回答、拒絕危險的要求。</span></dd>
+<dd><b>後端類比</b><span>新人的到職訓練。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/01-sampling-and-hallucination.html">M7-01 取樣與幻覺</a></span></dd>
+<dt id="g-sft">SFT（supervised fine-tuning）</dt>
+<dd><b>定義</b><span>給模型看問題與理想回答的示範，讓它模仿。</span></dd>
+<dd><b>後端類比</b><span>照著標準作業手冊練習。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/01-sampling-and-hallucination.html">M7-01 取樣與幻覺</a></span></dd>
+<dt id="g-rlhf">RLHF（reinforcement learning from human feedback）</dt>
+<dd><b>定義</b><span>由人排出哪個回答比較好，讓模型往那個方向調整。</span></dd>
+<dd><b>後端類比</b><span>用客戶滿意度訓練客服，也可能學會討好。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/01-sampling-and-hallucination.html">M7-01 取樣與幻覺</a></span></dd>
+<dt id="g-temperature">Temperature（溫度）</dt>
+<dd><b>定義</b><span>調整候選詞差距的參數。低溫讓強者更強，高溫讓大家更接近，0 表示直接選第一名。</span></dd>
+<dd><b>後端類比</b><span>調整分流權重的懸殊程度，不會增加新的後端。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/01-sampling-and-hallucination.html">M7-01 取樣與幻覺</a></span></dd>
+<dt id="g-top-k">Top-k</dt>
+<dd><b>定義</b><span>只留可能性最高的 K 個候選，其他不參加抽籤。</span></dd>
+<dd><b>後端類比</b><span>SQL 的 <code>ORDER BY … LIMIT K</code>。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/01-sampling-and-hallucination.html">M7-01 取樣與幻覺</a></span></dd>
+<dt id="g-top-p">Top-p（nucleus sampling）</dt>
+<dd><b>定義</b><span>從第一名開始累加可能性，加到 P 就停，跨過門檻的那一個也留下。</span></dd>
+<dd><b>後端類比</b><span>挑出處理掉八成流量的那幾支 API，支數會隨分布改變。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/01-sampling-and-hallucination.html">M7-01 取樣與幻覺</a></span></dd>
+<dt id="g-seed">Seed（亂數種子）</dt>
+<dd><b>定義</b><span>指定抽籤用的亂數起點。模型 API 只能盡力重現，不保證相同。</span></dd>
+<dd><b>後端類比</b><span>測試裡固定的亂數種子，但少了保證。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/01-sampling-and-hallucination.html">M7-01 取樣與幻覺</a></span></dd>
+<dt id="g-sycophancy">Sycophancy（過度附和）</dt>
+<dd><b>定義</b><span>使用者說什麼，模型就跟著同意，即使那是錯的。</span></dd>
+<dd><b>後端類比</b><span>不敢指出需求有錯的承包商。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/01-sampling-and-hallucination.html">M7-01 取樣與幻覺</a></span></dd>
+<dt id="g-constrained-decoding">Constrained decoding（約束解碼）</dt>
+<dd><b>定義</b><span>模型每次選字之前，先拿掉會讓格式出錯的候選。只保證格式，不保證內容。</span></dd>
+<dd><b>後端類比</b><span>訂票系統把不能選的日期反灰。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/02-structured-outputs-and-schemas.html">M7-02 結構化輸出與 Schema</a></span></dd>
+<dt id="g-additional-properties"><code>additionalProperties: false</code></dt>
+<dd><b>定義</b><span>JSON Schema 的設定，物件不可以有沒列出的欄位。</span></dd>
+<dd><b>後端類比</b><span>API 收到不認識的參數就回 400，而不是默默忽略。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/02-structured-outputs-and-schemas.html">M7-02 結構化輸出與 Schema</a></span></dd>
+<dt id="g-business-invariant">Business invariant（業務不變量）</dt>
+<dd><b>定義</b><span>不管資料怎麼來，都必須成立的業務規則，例如結束日不早於開始日。</span></dd>
+<dd><b>後端類比</b><span>資料庫的 <code>CHECK</code> 約束。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/02-structured-outputs-and-schemas.html">M7-02 結構化輸出與 Schema</a></span></dd>
+<dt id="g-refusal">Refusal（拒絕）</dt>
+<dd><b>定義</b><span>模型基於安全考量不回答。HTTP 狀態仍是 200，<code>stop_reason</code> 是 <code>refusal</code>。</span></dd>
+<dd><b>後端類比</b><span>成功送達的「申請不通過」通知，不是系統錯誤。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/02-structured-outputs-and-schemas.html">M7-02 結構化輸出與 Schema</a></span></dd>
 </dl>
 <h2 id="s-quick">快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>

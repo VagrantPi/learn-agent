@@ -616,6 +616,25 @@
 <dd><b>成本</b><span>只能檢查有沒有寫、數字合不合理，內容是不是真的仍要人問。Blocker 太多，大家就會繞過。</span></dd>
 <dd><b>課程</b><span><a href="../lessons/06-system-design-and-fde/03-system-design-and-engagement-lifecycle.html">M6-03</a>、<a href="../lessons/02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04</a>、<a href="../lessons/05-ai-security/08-cybersecurity-evals.html">M5-08</a></span></dd>
 </dl>
+<h2>模型輸出的控制</h2>
+<dl>
+<dt id="p-sampling-control">取樣控制與不確定性</dt>
+<dd><b>定義</b><span>先確認模型收不收取樣參數，再依任務選起點。不管設多少，都假設同一個輸入會有不同的輸出。</span></dd>
+<dd><b>後端類比</b><span>呼叫會變動的外部服務：可以減少波動，但程式不能假設每次回應都相同。</span></dd>
+<dd><b>適合</b><span>自架或仍開放調整的模型：分類、抽取用低溫，文案用稍高的溫度。</span></dd>
+<dd><b>不要用</b><span>答案是錯的，而不是不穩。缺資料時，調溫度沒有用。需要完全可重現的計算，交給一般程式。</span></dd>
+<dd><b>失敗時</b><span>不能調，或調了沒有效果：改用 enum、明確的 prompt、程式驗證，並用同一題跑多次的 eval 量波動。</span></dd>
+<dd><b>成本</b><span>每換一次設定都要重跑 eval。有的供應商會默默忽略參數，要自己確認輸出真的變了。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/07-model-basics-and-rag/01-sampling-and-hallucination.html">M7-01</a>、<a href="../lessons/03-evals-and-patterns/01-eval-anatomy-and-types.html">M3-01</a></span></dd>
+<dt id="p-structured-output-layers">三層結構化輸出</dt>
+<dd><b>定義</b><span>Prompt 說明欄位，供應商約束格式，後端再驗證格式與業務規則。先看 stop_reason，寫完了才解析。</span></dd>
+<dd><b>後端類比</b><span>表單：前端遮罩、API 的 schema 驗證、資料庫的 CHECK 約束，各擋各的。</span></dd>
+<dd><b>適合</b><span>模型的輸出要存進資料庫，或直接交給下一段程式。</span></dd>
+<dd><b>不要用</b><span>輸出是給人看的文章，或一般程式就能解析的固定格式。</span></dd>
+<dd><b>失敗時</b><span>格式錯：附上全部的錯誤，有上限地重問。截斷或拒絕：不解析。內容不合理：轉給人，不讓模型改到通過。</span></dd>
+<dd><b>成本</b><span>要維護 schema 與業務規則兩份檢查。新的 schema 第一次會比較慢，重試會多付一次費用。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/07-model-basics-and-rag/02-structured-outputs-and-schemas.html">M7-02</a>、<a href="../lessons/00-foundations/04-routing.html">M0-04</a>、<a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03</a></span></dd>
+</dl>
 <h2>上線前檢查</h2>
 <ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>
 </main><script src="../assets/curriculum.js"></script><script src="../assets/progress.js"></script><script src="../assets/nav.js"></script><script src="../assets/install.js"></script>

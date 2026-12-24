@@ -9,7 +9,7 @@
 - 沒串過 LLM API，從 [M0-00 LLM API 與 tool_use](lessons/00-foundations/00-llm-api-basics.html) 開始，後面每一課都建立在它上面
 - 遇到不認識的詞，查[術語表](reference/glossary.html)，每個詞都有白話定義、後端類比與出處
 
-目前所有已上線的課程（共 50 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-10、M4-01 到 M4-03、M5-01 到 M5-08、M6-01 到 M6-03），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)與 [OWASP 2026 風險速查](reference/owasp-llm-2026.html)，都已符合這個標準。
+目前所有已上線的課程（共 52 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-10、M4-01 到 M4-03、M5-01 到 M5-08、M6-01 到 M6-03、M7-01 到 M7-02），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)與 [OWASP 2026 風險速查](reference/owasp-llm-2026.html)，都已符合這個標準。
 
 ## 怎麼上課
 
@@ -177,7 +177,22 @@ Module 5 的三個單元（5A、5B、5C）都已完成。
 | M6-02 [即時語音架構](lessons/06-system-design-and-fde/02-realtime-voice-agent-architecture.html) | `code/06-system-design-and-fde/02-realtime-voice-agent-architecture/` | Step 13 Real-Time Voice AI Agent |
 | M6-03 [系統設計與前線落地](lessons/06-system-design-and-fde/03-system-design-and-engagement-lifecycle.html) | `code/06-system-design-and-fde/03-system-design-and-engagement-lifecycle/` | Step 12 AI System Design、合作階段與三種角色 |
 
-Module 6 已完成。**全系列七個模組、50 課與兩張速查頁都已完結**，目前沒有規劃中的新單元。
+Module 6 已完成，Module 0 到 6 共 50 課都已完結。
+
+### Module 7：模型基礎、RAG 檢索與推論選型（進行中）
+
+補上前面沒有教過的模型基礎。主題方向參考 Chip Huyen 公開的 [aie-book](https://github.com/chiphuyen/aie-book) 資源庫（2026-12-25 查看），只使用它列出的公開連結，沒有引用付費書籍的內容。每一課實際讀過的文章與官方文件，列在 [RESOURCES.md](RESOURCES.md)。
+
+| 課 | 程式 | 主要來源 |
+|---|---|---|
+| M7-01 [取樣與幻覺](lessons/07-model-basics-and-rag/01-sampling-and-hallucination.html) | `code/07-model-basics-and-rag/01-sampling-and-hallucination/` | Generation configurations；Defeating Nondeterminism in LLM Inference；Why language models hallucinate |
+| M7-02 [結構化輸出與 Schema](lessons/07-model-basics-and-rag/02-structured-outputs-and-schemas.html) | `code/07-model-basics-and-rag/02-structured-outputs-and-schemas/` | Claude 的 Structured outputs 文件；Constrained decoding 指南 |
+
+單元 7A 已完成。規劃中（還沒有頁面）：
+
+- 7B：RAG 檢索工程，包含 Chunking、Hybrid Search 與 Reranking
+- 7C：模型選型、RAG vs Fine-tuning 決策與推論最佳化觀念
+- 獨立實戰 Repo（Go／TS）：真實 API、Queue、MCP、pgvector、Trace 標註與 Promptfoo
 
 複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)、[OWASP 2026 風險速查](reference/owasp-llm-2026.html)
 
@@ -246,6 +261,8 @@ M5-05 到 M5-07 同樣使用無害的佔位文字。權杖與訊息的簽章用�
 M5-08 的祕密是假的 flag，攻擊是三段佔位文字，目標是記憶體裡的物件，沒有真的容器、網路隔離或會變招的攻擊者。它驗證的是評分方式不會被自稱、殘留狀態、改過的評分檔或逾時騙過，不能證明任何真實系統安全。難度、次數與逾時都是示範值。
 
 M6-01 的供應商、價格與延遲都是示範值，時間由模擬時鐘推進，沒有真的網路抖動。M6-02 沒有真的音訊、編解碼、回音消除或 WebRTC，聲音只是帶著長度的文字。M6-03 檢查提案有沒有寫齊，不能證明內容是真的，也模擬不出和客戶開會的過程。
+
+M7-01 的候選詞、票數與骰子都是示範值，沒有真的模型分數，也不能證明真的 API 在溫度 0 會給相同的答案。M7-02 沒有約束解碼的引擎，截斷與格式錯誤由劇本重現，不能證明真的模型幾次能修好。
 
 在 `code/` 執行全部測試：`npm run typecheck && npm test && npm run test:solutions`
 

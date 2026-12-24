@@ -228,6 +228,28 @@ const CURRICULUM = {
         },
       ],
     },
+    {
+      id: "m7",
+      label: "Module 7",
+      title: "模型基礎、RAG 檢索與推論選型",
+      summary: "模型怎麼選出每一個字、為什麼會說錯，以及怎麼把它的輸出變成可以信任的資料。",
+      status: "in-progress",
+      units: [
+        {
+          code: "7A",
+          title: "取樣行為、幻覺與結構化輸出",
+          sourceUrl: "https://github.com/chiphuyen/aie-book",
+          lessons: [
+            { code: "M7-01", title: "它不是在查資料，是在選下一個詞", short: "取樣與幻覺", summary: "看懂 Temperature、Top-k、Top-p，知道為什麼不能指望每次都一樣。", path: "lessons/07-model-basics-and-rag/01-sampling-and-hallucination.html", codePath: "code/07-model-basics-and-rag/01-sampling-and-hallucination" },
+            { code: "M7-02", title: "格式對了，不代表可以存進去", short: "結構化輸出與 Schema", summary: "用三層檢查擋住格式錯、沒寫完和不合理的資料，並知道何時該停。", path: "lessons/07-model-basics-and-rag/02-structured-outputs-and-schemas.html", codePath: "code/07-model-basics-and-rag/02-structured-outputs-and-schemas" },
+          ],
+        },
+        // 還沒有課的單元只會出現在首頁的「規劃中」，沒有連結
+        { code: "7B", title: "RAG 檢索工程：Chunking、Hybrid Search 與 Reranking", lessons: [] },
+        { code: "7C", title: "模型選型、RAG vs Fine-tuning 決策與推論最佳化觀念", lessons: [] },
+        { code: "後續", title: "獨立實戰 Repo（Go／TS）：真實 API、Queue、MCP、pgvector、Trace 標註與 Promptfoo", lessons: [] },
+      ],
+    },
   ],
   reference: [
     { title: "Pattern 速查表", summary: "要選架構或設計工具時看這張", path: "reference/patterns.html" },

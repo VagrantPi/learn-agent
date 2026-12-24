@@ -118,10 +118,32 @@
   模型呼叫的 trace 欄位該怎麼命名。用於：M0-10、M6-01 之後，讓紀錄能換平台。
 - [Arize Phoenix 文件](https://arize.com/docs/phoenix)
   看 trace 與做評估的工具。用於：M3-05 之後，在介面上讀 trace、標註錯誤。
+- [aie-book（Chip Huyen，2026-12-25 查看）](https://github.com/chiphuyen/aie-book)
+  《AI Engineering》的公開配套資源庫。Module 7 只參考它的主題與公開連結。Repo 沒有授權檔，視為保留所有權利，所以課文、圖與例子都是自己寫的，沒有引用付費書籍或它的章節摘要。用於：Module 7。
+- [Generation configurations: temperature, top-k, top-p, and test time compute（Chip Huyen，2024-01-16）](https://huyenchip.com/2024/01/16/sampling.html)
+  取樣參數怎麼影響輸出。用於：M7-01。
+- [Defeating Nondeterminism in LLM Inference（Thinking Machines，2025-09-10）](https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/)
+  為什麼溫度 0 仍會得到不同結果。用於：M7-01。
+- [Why language models hallucinate（OpenAI，2025-09-05）](https://openai.com/index/why-language-models-hallucinate/)
+  訓練與評比怎麼獎勵猜測。用於：M7-01。
+- 論文摘要：[InstructGPT](https://arxiv.org/abs/2203.02155)、[Siren's Song in the AI Ocean](https://arxiv.org/abs/2309.01219)
+  後訓練的效果，以及幻覺的分類。只讀了摘要。用於：M7-01。
+- 取樣參數的現況（2026-12-25 查看）：[Claude API 版本遷移](https://platform.claude.com/docs/en/api/migration-2026-10-21)、[Gemini text generation](https://aistudio.google.com/docs/text-generation)、[OpenAI reasoning](https://developers.openai.com/api/docs/guides/reasoning)
+  哪些模型還收 `temperature`。用於：M7-01，動手前查證現行版本。
+- Claude 的結構化輸出文件：[Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)、[Schema rules](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules)、[Troubleshooting](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting)
+  支援的 schema、停止原因與錯誤處理。用於：M7-02。
+- [Structured model outputs（OpenAI）](https://developers.openai.com/api/docs/guides/structured-outputs)
+  另一家的做法與限制。用於：M7-02。
+- [A Guide to Structured Generation Using Constrained Decoding（Aidan Cooper，2024-04-08）](https://www.aidancooper.co.uk/constrained-decoding/)、[Fast JSON Decoding with Compressed Finite State Machine（LMSYS，2024-02-05）](https://lmsys.org/blog/2024-02-05-compressed-fsm/)
+  約束解碼的原理。用於：M7-02。
 
 ## Roadmap
 
-七個模組、50 課與兩張速查頁都已完成，來源全部整合進課程，目前沒有待整合的項目。
+Module 0 到 6 的 50 課已完成。Module 7 進行中，單元 7A（M7-01、M7-02）已上線。以下還沒有頁面，來源也還沒讀完：
+
+- 7B RAG 檢索工程：Contextual Retrieval（Anthropic）、Pinecone 的 chunking 文章、RAG 原始論文與綜述
+- 7C 模型選型與推論：Fine-Tuning or Retrieval、LoRA 概覽、NVIDIA 的推論最佳化文章
+- 獨立實戰 Repo（Go／TS）：真實 API、Queue、MCP、pgvector、Trace 標註與 Promptfoo
 
 ## Wisdom (Communities)
 

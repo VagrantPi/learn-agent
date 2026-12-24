@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M7-01：取樣與幻覺</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://github.com/chiphuyen/aie-book">資源庫（選讀）</a></nav>
+<main>
+<h1>它不是在查資料，是在選下一個詞</h1>
+<p class="lead">同事寫了一個測試：把同一句話送給模型兩次，斷言兩次回答相同。昨天通過，今天失敗，程式一行都沒改。另一位同事說「把 temperature 設成 0 就好」，結果 API 回了 400。這課從模型怎麼選出下一個詞講起。學完後，你能說清楚 Temperature、Top-k、Top-p 各動了什麼，知道為什麼不能指望模型每次都給相同的答案，也知道幻覺從哪裡來、該用什麼擋。</p>
+<p>先備知識：<a href="../00-foundations/00-llm-api-basics.html">M0-00</a> 的請求與回應、<a href="../00-foundations/02-augmented-llm.html">M0-02</a> 的<a href="../../reference/glossary.html#g-retrieval">檢索</a>，以及 <a href="../05-ai-security/03-excessive-agency-and-output-handling.html">M5-03</a> 的錯誤資訊。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>取樣（sampling）</dt><dd>模型替每個候選詞算出可能性，再依可能性抽出一個。像依權重分流的負載平衡器：權重高的常被選到，但不是每次。</dd>
+<dt>Temperature（溫度）</dt><dd>調整候選詞差距的參數。低溫讓強者更強，高溫讓大家更接近。它只改抽籤的權重，不會讓模型懂得更多。</dd>
+<dt>Top-k</dt><dd>只留可能性最高的 K 個候選詞，其他的不參加抽籤。像 SQL 的 <code>ORDER BY … LIMIT K</code>。</dd>
+<dt>Top-p（nucleus sampling）</dt><dd>從第一名開始累加，加到 P 就停，後面的不參加抽籤。像「處理掉八成流量的那幾支 API」，支數會隨分布改變。</dd>
+<dt>Seed（亂數種子）</dt><dd>指定抽籤用的亂數起點。像測試裡固定的亂數種子，但在模型 API 上只是盡力而為，不保證結果相同。</dd>
+<dt>Pre-training（預訓練）</dt><dd>用大量文字訓練模型接出下一個詞。像讀過整座圖書館，但沒有人教過它怎麼當客服。</dd>
+<dt>Post-training（後訓練）</dt><dd>預訓練之後，再教它聽懂指示、照格式回答、拒絕危險的要求。像新人的到職訓練。</dd>
+<dt>SFT（supervised fine-tuning）</dt><dd>後訓練的一種：給模型看「問題與理想回答」的示範，讓它模仿。像照著標準作業手冊練習。</dd>
+<dt>RLHF（reinforcement learning from human feedback）</dt><dd>後訓練的一種：由人排出哪個回答比較好，讓模型往那個方向調整。像用客戶滿意度訓練客服，也有一樣的副作用。</dd>
+<dt>Sycophancy（過度附和）</dt><dd>使用者說什麼，模型就跟著同意，即使那是錯的。像不敢說「你算錯了」的業務。</dd>
+</dl>
+
+<h2>問題：昨天會過的測試</h2>
+<p>先看只改抽籤的權重，同一個句子會變成什麼樣子。</p>
+<div class="trace" id="trace"></div>
+<p class="soft">兩邊的比例與選到的詞，都來自 <code>main.ts</code> 的輸出。票數是我們編的示範值，不是任何模型的真實數字。</p>
+<div class="note"><p><b>怎麼看出處：</b>這課的主題方向來自 Chip Huyen 公開的 <a href="https://github.com/chiphuyen/aie-book">aie-book</a> 資源庫（2026-12-25 查看）。我們只用它列出的公開連結，沒有引用付費書籍的內容。說明來自實際讀過的公開文章與官方文件，會寫出名稱；前課會寫課號；「補充」是我們加的後端工程建議。</p></div>
+<p>模型的回答是一個 <a href="../../reference/glossary.html#g-token">token</a> 一個 token 接出來的。每一步只做一件事：<b>看著目前為止的全部文字，替每個可能的下一個 token 打分數，再抽一個。</b>抽完接上去，再做一次，直到結束。它沒有先想好整句話再寫下來，也沒有去資料庫查答案。</p>
+<p>所以「同一個輸入，兩種輸出」不是故障。那個測試錯在一開始的假設。</p>
+
+<h2>和其他課的分界</h2>
+<p>三課都會提到「模型說錯話」，但處理的層次不同：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="和其他課的分界"><table style="min-width:700px"><thead><tr><th>課</th><th>回答的問題</th><th>你要改的東西</th></tr></thead><tbody>
+<tr><td><a href="../00-foundations/00-llm-api-basics.html">M0-00</a></td><td>請求和回應的 JSON 長什麼樣？<a href="../../reference/glossary.html#g-tool-use">tool_use</a> 由誰執行？</td><td>呼叫 API 的程式</td></tr>
+<tr><td><b>M7-01（這課）</b></td><td>回應裡的字，為什麼是這幾個？為什麼每次不同？</td><td>你對輸出的<b>假設</b>，以及取樣的設定</td></tr>
+<tr><td>M5-03 的 LLM07</td><td>說錯的話，怎麼變成退錯款？</td><td>執行動作之前的查證</td></tr></tbody></table></div>
+
+<h2>模型怎麼變成現在這樣</h2>
+<p>你用的模型經過兩個階段。這裡只看它們造成的<b>行為</b>，因為那才是你在程式裡會遇到的。</p>
+<table><thead><tr><th></th><th>Pre-training</th><th>Post-training</th></tr></thead><tbody>
+<tr><td>學到什麼</td><td>人類的文字通常怎麼接下去</td><td>怎樣的回答對使用者有用</td></tr>
+<tr><td>問「台灣最高的山？」</td><td>可能再接一個問題：「台灣最長的河？」因為考卷就是這樣寫的</td><td>回答「玉山」</td></tr>
+<tr><td>帶來的好處</td><td>語言、常識、寫程式的能力</td><td>聽懂指示、照格式輸出、拒絕危險的要求</td></tr>
+<tr><td>帶來的副作用</td><td>把常見的說法當成對的</td><td>有時附和過頭，有時把正常的要求也拒絕</td></tr></tbody></table>
+<p>只有預訓練的模型，並不擅長回答問題，這是 Claude 官方術語表的說法。InstructGPT 論文的摘要也說，把模型做大，不會讓它自動變得更聽得懂使用者的意思。那篇論文分兩步改善：先請人寫出理想的回答給模型模仿（<b>SFT</b>），再請人把多個回答排名，讓模型往排名高的方向調整（<b>RLHF</b>）。</p>
+<p>有趣的結果是，調整過的 13 億參數模型，在他們的人工評比裡，比沒調整過的 1,750 億參數模型更受歡迎。大小不是唯一的關鍵。</p>
+<h3>這對後端代表什麼</h3>
+<ul>
+<li><b>照格式回答是學來的習慣，不是保證。</b>它大多時候會給你 JSON，偶爾會在前面加一句「好的，以下是結果」。下一課 M7-02 專門處理。</li>
+<li><b>附和過頭（補充）。</b>「這張訂單應該可以退吧？」比「依照規則，這張訂單能不能退？」更容易得到「可以」。寫給模型的問題不要暗示答案。</li>
+<li><b>偶爾會拒絕。</b>拒絕也是一種正常的回應，<a href="../../reference/glossary.html#g-stop-reason">stop_reason</a> 是 <code>refusal</code>。你的程式要有這條分支，不能把道歉文當成結果存進資料庫。</li>
+<li><b>換模型版本，行為就會變。</b>同一段 prompt 在新版可能更囉嗦或更簡短，所以升級前要先跑 <a href="../../reference/glossary.html#g-eval">eval</a>。</li>
+</ul>
+
+<h2>三個旋鈕：Temperature、Top-k、Top-p</h2>
+<p>用同一個句子走完三個旋鈕。客人說包裹還沒收到，回覆寫到「不好意思，我先幫您＿＿」。假設模型替六個候選詞打的分數，換成票數是這樣：</p>
+<table><thead><tr><th>候選詞</th><th>查詢</th><th>確認</th><th>聯絡</th><th>退款</th><th>補寄</th><th>唱歌</th></tr></thead><tbody>
+<tr><td>票數</td><td>50</td><td>25</td><td>12</td><td>8</td><td>4</td><td>1</td></tr></tbody></table>
+<p>照票數抽籤，抽一百次大約有 50 次是「查詢」，1 次是「唱歌」。真實的模型有好幾萬個候選詞，後面拖著很長一串「可能性很低、但不是零」的詞。單看每一個都不用擔心，加起來就常常抽得到。</p>
+<figure><img src="../../assets/img/sampling-pipeline.svg" width="1000" height="640" alt="六個候選詞依序經過三步。原本查詢佔 50%。Temperature 2 之後查詢降到 33%，唱歌升到 5%。Top-k 3 只留查詢、確認、聯絡。Top-p 0.8 則留下查詢、確認、聯絡、退款四個。最後依比例抽出一個">
+<figcaption>Temperature 改變高低差，Top-k 和 Top-p 決定誰能參加抽籤。</figcaption></figure>
+
+<h3>Temperature：拉開或壓平差距</h3>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="不同溫度下的比例"><table style="min-width:620px"><thead><tr><th>temperature</th><th>查詢</th><th>確認</th><th>聯絡</th><th>退款</th><th>補寄</th><th>唱歌</th></tr></thead><tbody>
+<tr><td><b>0.5</b>（低）</td><td>74.6%</td><td>18.7%</td><td>4.3%</td><td>1.9%</td><td>0.5%</td><td>0.0%</td></tr>
+<tr><td><b>1</b>（不變）</td><td>50.0%</td><td>25.0%</td><td>12.0%</td><td>8.0%</td><td>4.0%</td><td>1.0%</td></tr>
+<tr><td><b>2</b>（高）</td><td>33.1%</td><td>23.4%</td><td>16.2%</td><td>13.2%</td><td>9.4%</td><td>4.7%</td></tr></tbody></table></div>
+<p>看前兩名的差距最清楚。原本「查詢」是「確認」的 2 倍；溫度 0.5 時變成 4 倍，溫度 2 時只剩 1.4 倍。<b>名次從來沒有變</b>，變的是差距。</p>
+<p>「唱歌」在高溫時從 1% 變成將近 5%。這就是高溫的代價：說法更多變，也更常說出奇怪的話。一段 200 個 token 的回覆要抽 200 次，每次 5% 就不是小數目了。</p>
+<p>溫度是 0 時，直接選第一名，不抽籤。這叫做 greedy。它不是「關掉隨機就變聰明」：如果第一名本來就是錯的，溫度 0 會<b>每次都選錯</b>。</p>
+
+<h3>Top-k：只留前幾名</h3>
+<p>溫度 2 再加上 <code>top_k = 3</code>，只剩查詢 45.5%、確認 32.2%、聯絡 22.3%。「唱歌」連抽籤的資格都沒有。</p>
+<p>它的缺點是 K 固定。Chip Huyen 的例子是：問「你喜歡音樂嗎？只能回答是或否」，合理的候選只有兩個，留 50 個太多。換成「幫新產品取名字」，留 3 個又太少。同一個 K 很難兩邊都適合。</p>
+
+<h3>Top-p：留到累積夠了為止</h3>
+<p>Top-p 改用累積的比例決定。溫度 2、<code>top_p = 0.8</code> 時，從第一名開始加：</p>
+<table><thead><tr><th>加到誰</th><th>累積</th><th>到 80% 了嗎？</th></tr></thead><tbody>
+<tr><td>查詢</td><td>33.1%</td><td>還沒</td></tr>
+<tr><td>確認</td><td>56.5%</td><td>還沒</td></tr>
+<tr><td>聯絡</td><td>72.7%</td><td>還沒</td></tr>
+<tr><td>退款</td><td>85.9%</td><td>到了。退款<b>留下</b>，後面的砍掉</td></tr></tbody></table>
+<p>同樣是 0.8，溫度 0.5 時只留兩個（74.6% + 18.7%）。分布集中就留得少，分散就留得多，不用自己猜 K。</p>
+<p>最容易寫錯的是門檻那一個：跨過 80% 的「退款」要留下。如果把它也砍掉，當第一名自己就有 90% 時，會一個都不剩。</p>
+<h3>順序也有影響</h3>
+<p>範例的順序是 Temperature → Top-k → Top-p，每一步之後都把總和調回 100%。先調溫度再算 Top-p，和反過來做，留下的詞不同。不同的推論引擎順序可能不一樣，自己架模型時要查文件（補充）。</p>
+
+<h2>你的模型還收這些參數嗎？</h2>
+<p>先查再用。到 2026 年底，主要的商用 API 正在<b>收回</b>這三個旋鈕（2026-12-25 查官方文件）：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="各家對取樣參數的支援"><table style="min-width:700px"><thead><tr><th>供應商</th><th>現況</th><th>送出去會怎樣</th></tr></thead><tbody>
+<tr><td>Claude</td><td>API 版本 <code>2026-10-21</code> 起移除 <code>temperature</code>、<code>top_p</code>、<code>top_k</code></td><td>回 400，送預設值也一樣</td></tr>
+<tr><td>Gemini</td><td>Gemini 3.5 Flash 與之後的新模型列為棄用</td><td>範圍內的值回 200，但<b>默默忽略</b>；超出範圍回 400</td></tr>
+<tr><td>OpenAI</td><td>API 仍有 <code>temperature</code> 與 <code>top_p</code>，能不能改要看模型與推理設定</td><td>不支援的組合會回 400</td></tr></tbody></table></div>
+<p>這門課的程式用的正是 Claude 的 <code>2026-10-21</code> 版，所以前面 50 課從來沒有設定過溫度。開頭那位同事收到 400，原因也在這裡。</p>
+<p>Gemini 那一格最危險：請求成功了，你以為溫度是 0，其實沒有作用，也沒有任何警告。<b>改了參數之後，要確認輸出真的變了。</b></p>
+<p>那還要學嗎？要。原因有三個：自己架設的開源模型仍然讓你調；很多現有系統還在用舊版 API；而且就算不能調，模型內部還是在取樣，你要處理的不確定性一模一樣。</p>
+<h3>不能調的時候，改用什麼</h3>
+<table><thead><tr><th>你原本想要</th><th>改用</th></tr></thead><tbody>
+<tr><td>分類結果穩定</td><td><a href="../../reference/glossary.html#g-structured-outputs">Structured outputs</a> 的 <code>enum</code>，把答案限制在幾個選項（下一課）</td></tr>
+<tr><td>格式不要亂跑</td><td>同上，再由程式驗證</td></tr>
+<tr><td>文案更多變</td><td>在 prompt 要求「給五個風格不同的版本」，或給不同的範例</td></tr>
+<tr><td>知道有多不穩</td><td>同一題跑多次，用 <a href="../../reference/glossary.html#g-eval">eval</a> 算<a href="../../reference/glossary.html#g-pass-rate">通過率</a>（M3-01）</td></tr></tbody></table>
+<h3>還能調的時候，從哪裡開始</h3>
+<p>下表是<b>示範起點，不是規定</b>，只適用於仍接受這些參數的模型。0.7 是 Chip Huyen 文中提到常用於創意任務的值，其他是補充：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="任務參數起始表"><table style="min-width:620px"><thead><tr><th>任務</th><th>temperature 起點</th><th>為什麼</th></tr></thead><tbody>
+<tr><td>分類、抽取欄位</td><td>0 到 0.2</td><td>只有一個對的答案，不需要變化</td></tr>
+<tr><td>依文件回答問題</td><td>0 到 0.3</td><td>要貼近文件，少一點發揮</td></tr>
+<tr><td>寫程式</td><td>0 到 0.3</td><td>選到冷門的詞，很可能就是錯字</td></tr>
+<tr><td>文案、取名、腦力激盪</td><td>0.7 到 1</td><td>要的就是不同的說法</td></tr></tbody></table></div>
+<ul>
+<li><b>一次只調一個。</b>三個一起改，結果變好或變壞都不知道是誰造成的。OpenAI 的文件也建議，溫度和 Top-p 只調其中一個。</li>
+<li><b>用自己的題目量，不要憑感覺。</b>改溫度和改 prompt 一樣，都是一次版本變更。</li>
+</ul>
+
+<h2>迷思：設成 0，就每次都一樣</h2>
+<p>理論上，溫度 0 永遠選第一名，沒有抽籤，結果應該固定。實際上不是。Claude 的官方術語表直接寫明：即使溫度是 0，結果也不會完全<a href="../../reference/glossary.html#g-determinism">確定</a>。</p>
+<p>Thinking Machines 在 2025 年 9 月做過實驗：用同一個開源模型、溫度 0、同一個問題跑 1,000 次，得到 <b>80 種</b>不同的回答。前 102 個 <a href="../../reference/glossary.html#g-token">token</a> 完全相同，到第 103 個才開始分岔：992 次寫 “Queens, New York”，8 次寫 “New York City”。</p>
+<h3>為什麼會分岔</h3>
+<p><b>第一個原因是浮點數。</b>電腦的小數相加，順序不同，結果就可能不同。這是 <code>main.ts</code> 的真實輸出：</p>
+<pre data-lang="text">退貨 0.6000000000000001、換貨 0.6 → 退貨
+退貨 0.6、換貨 0.6 → 換貨</pre>
+<p>兩行都是「永遠選第一名」，數字也相同，只是 0.1、0.2、0.3 先加哪兩個不同。平常差一點點沒關係，但兩個詞幾乎同分時，第一名就換人了。一旦選了不同的詞，後面每一步看到的文字都不同，整段就分岔出去。</p>
+<p><b>第二個原因是誰和你一起被處理。</b>同一個程式照同樣的順序加，結果其實會相同。那順序為什麼會變？那篇文章的答案是批次：伺服器會把多個使用者的請求併成一批一起算，批次大小不同，內部相加的順序就不同。批次多大，取決於當下有多少人在用，你看不到，也控制不了。他們換上不受批次影響的運算之後，1,000 次結果全部相同。</p>
+<p><b>第三個原因是供應商會更新。</b>模型的設定或背後的系統改了，你的程式沒動，輸出也會不同。</p>
+<h3>Seed 也只是盡力</h3>
+<p>OpenAI 的 Chat Completions 可以指定 <code>seed</code>。文件的用詞是可以得到「<b>大致</b>」確定的輸出，並附上 <code>system_fingerprint</code>，讓你知道後端是不是換過。它適合用來除錯時重現問題，不適合當成契約。</p>
+<h3>所以後端不能這樣寫</h3>
+<table><thead><tr><th>錯的假設</th><th>會出什麼事</th><th>改成</th></tr></thead><tbody>
+<tr><td>測試斷言整段文字相同</td><td>偶爾失敗，大家開始習慣按重跑</td><td>單元測試用<a href="../../reference/glossary.html#g-fake-llm">假模型</a>；真模型的測試檢查結構與事實，並跑多次</td></tr>
+<tr><td>溫度 0，所以不用存結果，要用再產生一次</td><td>客人看到的和你事後重跑的不同，查不出當時說了什麼</td><td>把當時的輸出存下來</td></tr>
+<tr><td>重試會得到相同的答案，所以重試很安全</td><td>第一次說退 100 元，重試說退 200 元，兩次都執行了</td><td>用 <a href="../../reference/glossary.html#g-idempotency">idempotency</a> key，由程式保證只做一次（<a href="../00-foundations/08-agent-loop.html">M0-08</a>）</td></tr>
+<tr><td>用輸出的雜湊值判斷有沒有變</td><td>換一個同義詞就算變更</td><td>比較解析後的欄位</td></tr></tbody></table>
+<p><a href="../03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08</a> 的快取不受影響：它存的是<b>已經產生過</b>的答案，不需要模型再說一次相同的話。</p>
+
+<h2>幻覺：不是壞掉，是照常運作</h2>
+<p><a href="../../reference/glossary.html#g-hallucination">幻覺</a>是模型寫出聽起來合理、但其實不對的內容。看完取樣，就知道它不是另一種特別的故障：<b>選出正確答案和選出錯誤答案，走的是完全相同的流程。</b>模型沒有一個「我現在是在編」的旗標可以讀。</p>
+<p>把溫度調低也治不好。低溫只是讓它更常說出第一名，而第一名可能就是錯的。</p>
+<h3>四個常見原因</h3>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="幻覺的原因與防線"><table style="min-width:760px"><thead><tr><th>原因</th><th>例子</th><th>對應的防線</th></tr></thead><tbody>
+<tr><td><b>目標是接得像，不是查得對</b></td><td>「訂單 1042 的狀態是」後面，「已出貨」是很常見的接法</td><td>把真的資料放進 <a href="../../reference/glossary.html#g-context">context</a>（M0-02 的檢索與工具）</td></tr>
+<tr><td><b>不知道，或知識過期</b></td><td>上週才改的退貨規則，它沒看過</td><td>同上，並允許它說「我不知道」</td></tr>
+<tr><td><b>Context 裡互相矛盾</b></td><td>新舊兩版規則都放進去，它挑一版，或混成第三版</td><td>放進去之前先處理版本，不要叫模型決定</td></tr>
+<tr><td><b>猜比較划算</b></td><td>被問生日時亂猜，總比說不知道多一點機會</td><td>評分時，把「答錯」扣得比「說不知道」重</td></tr></tbody></table></div>
+<p>最後一項來自 OpenAI 研究者 2025 年的論文〈Why Language Models Hallucinate〉。他們把模型比喻成考試的學生：只算答對幾題，空白就一定零分，亂猜還有機會。訓練和評比一直獎勵猜測，模型就學會猜。</p>
+<p>這對你自己的 <a href="../../reference/glossary.html#g-eval">eval</a> 也一樣成立：如果題組只有「答對」和「沒答對」，你就是在鼓勵它猜。M3-02 教過怎麼設計評分，記得給「說不知道」一個自己的分類。</p>
+<h3>防線要疊起來</h3>
+<ol>
+<li><b>給資料</b>：先<a href="../../reference/glossary.html#g-retrieval">檢索</a>或查詢，再請它回答（M0-02）。</li>
+<li><b>給退路</b>：在 prompt 寫明「資料裡沒有，就說沒有」。Claude 的文件說，允許說不知道可以大幅減少錯誤資訊。</li>
+<li><b>要出處</b>：請它先摘出原句再回答，找不到原句的說法就拿掉。</li>
+<li><b>由程式檢查</b>：引用的句子真的在文件裡嗎？訂單編號真的存在嗎？（<a href="../03-evals-and-patterns/02-grader-selection-and-design.html">M3-02</a> 的程式評分、<a href="../03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09</a> 的<a href="../../reference/glossary.html#g-guardrail">護欄</a>）</li>
+<li><b>動作之前再查一次</b>：就算前面都漏掉，也不會造成損失（M5-03 的 <a href="../../reference/glossary.html#g-claim-check-act">claim-check-act</a>）。</li>
+</ol>
+<p>同一題多問幾次、比較答案是否一致，也能抓出一部分，因為編的內容常常每次不同。但一致不代表正確：它也可能每次都錯得一樣。</p>
+<p>這些方法都只能<b>減少</b>，沒有一個能歸零。所以設計時要問的不是「怎麼讓它不出錯」，而是「出錯時誰會發現」。</p>
+
+<h2>什麼時候不要調</h2>
+<ul>
+<li><b>答案是錯的，不是不穩。</b>缺資料、指示不清楚，調溫度沒有用。先看 <a href="../../reference/glossary.html#g-trace">trace</a>，確認模型當時看到了什麼。</li>
+<li><b>想要格式正確。</b>溫度 0 也可能輸出壞掉的 JSON。用下一課的方法。</li>
+<li><b>需要完全可重現。</b>計算金額、判斷權限、產生報表數字，應該由一般程式做，不要交給模型。</li>
+<li><b>還沒有 eval。</b>沒有量的方法，調了也不知道是變好還是變壞。</li>
+</ul>
+
+<h2>失敗模式</h2>
+<table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td>升級 SDK 之後全部回 400</td><td>還在送 <code>temperature</code></td><td>拿掉參數，重跑 <a href="../../reference/glossary.html#g-eval">eval</a></td></tr>
+<tr><td>溫度設成 0，結果還是會變</td><td>批次與浮點誤差，或參數被忽略</td><td>不要依賴相同的輸出；確認供應商有沒有收這個參數</td></tr>
+<tr><td>回覆偶爾冒出奇怪的詞</td><td>溫度太高，又沒有限制候選</td><td>降低溫度，或加上 Top-p</td></tr>
+<tr><td>每次都用一樣的語氣開頭</td><td>溫度太低，或範例都長得一樣</td><td>先換範例，再調溫度</td></tr>
+<tr><td>很有自信地引用不存在的條款</td><td><a href="../../reference/glossary.html#g-context">Context</a> 沒有資料，也沒有允許說不知道</td><td>檢查檢索結果，加上退路與引用檢查</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/07-model-basics-and-rag/01-sampling-and-hallucination/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>六個候選詞、五種設定、固定的十次骰子。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試，檢查比例、留下的詞與浮點誤差</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：會檢查輸入、結果穩定的版本</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 10 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡</th><th>真實情況</th></tr></thead><tbody>
+<tr><td>候選詞</td><td>六個，票數是我們編的</td><td>好幾萬個 <a href="../../reference/glossary.html#g-token">token</a>，分數由模型算出，商用 API 多半不會全部給你</td></tr>
+<tr><td>分數</td><td>用正的票數表示</td><td>模型輸出的是可正可負的分數，要先換算成比例</td></tr>
+<tr><td>抽籤</td><td>固定的十個骰子值</td><td>亂數</td></tr>
+<tr><td>一次回答</td><td>只選一個詞</td><td>選幾百次，前面選的會影響後面</td></tr>
+<tr><td>不確定性</td><td>用三個小數示範相加順序</td><td>來自 GPU 上的大量運算與批次，這裡無法重現</td></tr></tbody></table>
+<p>測試通過能證明：過濾、排序、累加與正規化的規則寫對了。它<b>不能證明</b>真的 API 在溫度 0 會給相同的答案，也不能證明哪個設定的回答品質比較好。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p><b>第一段：調整差距。</b></p>
+<pre data-lang="ts">      .map(([token, count]) =&gt; ({ token, probability: (count / top) ** (1 / temperature) })) // 低溫拉開差距，高溫縮小差距
+      .sort((a, b) =&gt; b.probability - a.probability),</pre>
+<p><code>**</code> 是 TypeScript 的次方。溫度 0.5 時就是平方，2 倍的差距變成 4 倍；溫度 2 時是開根號，剩下 1.4 倍。先除以最大的票數，第一名固定是 1，數字就不會大到爆掉。</p>
+<p><b>第二段：累加到門檻。</b></p>
+<pre data-lang="ts">    let sum = 0;
+    const end = list.findIndex((c) =&gt; (sum += c.probability) &gt;= topP); // 累積到 P 就停，跨過門檻的那一個也留下
+    list = normalize(end === -1 ? list : list.slice(0, end + 1));</pre>
+<p><code>findIndex</code> 找到第一個讓累加達標的位置。<code>slice</code> 不包含結尾，所以要 <code>end + 1</code>。最後的 <code>normalize</code> 讓剩下的比例加起來回到 1，不然抽籤會抽到空白的區段。</p>
+<p><b>第三段：骰子落在哪一段。</b></p>
+<pre data-lang="ts">  for (const c of list) if (roll &lt; (sum += c.probability)) return c.token;</pre>
+<p>把 0 到 1 想成一條線，每個詞佔一段，長度就是它的比例。骰子 0.55 在溫度 0.5 時落在「查詢」（0 到 0.746），在溫度 2 時落在「確認」（0.331 到 0.565）。同一顆骰子，選到不同的詞。</p>
+<p>範例有一個<b>故意沒處理</b>的問題：<code>temperature</code> 是 0 時，<code>1 / 0</code> 是 <code>Infinity</code>，而 JavaScript 的 <code>1 ** Infinity</code> 是 <code>NaN</code>，整份清單就壞了。這就是練習要補上的。</p>
+
+<h2>確認你真的懂了</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：做一個不會壞的候選詞過濾器</h2>
+<p>打開 <code>exercise.ts</code>，完成兩個函式：<code>distribution(candidates, options)</code> 回傳過濾後的比例，<code>pick(chances, roll)</code> 依骰子值選出一個。</p>
+<h3>輸入與輸出的例子</h3>
+<pre data-lang="text">distribution([{ token: "a", weight: 81 }, { token: "b", weight: 16 }, { token: "c", weight: 1 }],
+             { temperature: 2 })
+→ a 是 9/14、b 是 4/14、c 是 1/14（81、16、1 開根號是 9、4、1，總和 14）
+
+distribution([{ token: "b", weight: 5 }, { token: "a", weight: 5 }], { temperature: 0 })
+→ [{ token: "a", probability: 1 }]     同分時，字典順序在前的贏</pre>
+<h3>建議的拆法</h3>
+<ol>
+<li>先寫檢查，並放在最前面。溫度 0 會提早回傳，如果檢查寫在它後面，不合法的 <code>topK</code> 就會溜過去。</li>
+<li>丟掉不合法的權重，再排序。比較函式要先比權重，相同時再比 <code>token</code>。</li>
+<li>處理溫度 0，直接回傳第一名，不要進入次方的計算。</li>
+<li>寫一個 <code>normalize</code>，三個步驟都用它。</li>
+<li>最後寫 <code>pick</code>，並想清楚迴圈跑完都沒選到時怎麼辦。</li>
+</ol>
+<h3>容易想錯的地方</h3>
+<table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
+<tr><td>第一名自己就超過 <code>topP</code></td><td>留下它。結果永遠至少有一個</td></tr>
+<tr><td>0.1 加八次，和 0.8 比較</td><td>浮點誤差會讓它差一點點，要容許 1e-9</td></tr>
+<tr><td>權重是 <code>NaN</code></td><td>丟掉那一個。<code>NaN</code> 和誰比都是 <code>false</code>，留著會讓排序亂掉</td></tr>
+<tr><td><code>topP</code> 是 <code>NaN</code></td><td>拋出錯誤。設定寫錯要讓人看見，不能默默忽略</td></tr>
+<tr><td>直接對傳進來的陣列呼叫 <code>sort</code></td><td>會改到呼叫端的資料。先產生新的陣列</td></tr></tbody></table>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>由高到低排序，各種設定下總和都是 1</td></tr>
+<tr><td>2</td><td>低溫集中、高溫平均；極低的溫度與極大的權重不會變成 <code>NaN</code></td></tr>
+<tr><td>3</td><td>溫度 0 只回傳第一名</td></tr>
+<tr><td>4</td><td>同分時順序固定，和輸入順序無關</td></tr>
+<tr><td>5</td><td><code>topK</code> 只留前 K 名，並重新計算比例</td></tr>
+<tr><td>6</td><td><code>topP</code> 留下跨過門檻的那一個，至少留一個</td></tr>
+<tr><td>7</td><td>三個步驟的順序</td></tr>
+<tr><td>8</td><td>丟掉不合法的權重；空的清單與重複的 token 要拒絕</td></tr>
+<tr><td>9</td><td>不合法的設定要拒絕，溫度 0 時也一樣</td></tr>
+<tr><td>10</td><td>依骰子值選字、處理交界，而且不改動輸入</td></tr></tbody></table>
+<h3>卡住時看這裡</h3>
+<ul>
+<li>「溫度很低時不可以變成 NaN」或「先除以最大的權重，才不會溢位」：次方之前沒有先除以最大值。</li>
+<li>「砍掉之後，剩下的總和要回到 1」：<code>slice</code> 之後忘了正規化。</li>
+<li>「第一名自己就超過門檻，也不可以把它砍掉」：<code>slice(0, end)</code> 少了 <code>+ 1</code>。</li>
+<li>「同分時要選字典順序在前的」：比較函式只比了權重，結果跟著輸入順序走。</li>
+</ul>
+<p>在 <code>code/</code> 執行：</p>
+<pre data-lang="sh">node 07-model-basics-and-rag/01-sampling-and-hallucination/main.ts
+node --test 07-model-basics-and-rag/01-sampling-and-hallucination/exercise.test.ts</pre>
+<p>第一次執行練習時，10 項測試都會失敗，這是正常的。</p>
+
+<h2>回想前幾課</h2>
+<p>1. <a href="../03-evals-and-patterns/01-eval-anatomy-and-types.html">M3-01</a> 為什麼要求同一題跑多次？<br>2. M0-02 說模型看不到你的資料庫。那它說「訂單已出貨」時，這句話是哪裡來的？<br>3. M5-03 的<a href="../../reference/glossary.html#g-claim-check-act">查證</a>放在執行動作之前。為什麼不能改成「把溫度調低」？</p>
+<details><summary>看答案</summary><ol><li>因為每次的輸出不同。只跑一次，分不出是真的會，還是剛好抽到對的。</li><li>從訓練時看過的文字接出來的。「訂單」後面常常接「已出貨」，和你的訂單無關。</li><li>低溫只讓它更常選第一名，第一名可能就是錯的。查證比對的是資料庫，不是模型的信心。</li></ol></details>
+
+<h2>接下來</h2>
+<p>模型每一步都在抽籤，那為什麼它能穩定輸出合法的 JSON？因為可以在抽籤之前，先把不合格式的候選詞拿掉。下一課 <a href="02-structured-outputs-and-schemas.html">M7-02</a> 從這裡開始，再看為什麼格式全對了還是不夠。</p>
+<p><b>找一個你的測試或程式，裡面假設「模型會說一樣的話」</b>，貼給我。我陪你改成不依賴這個假設的寫法。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Chip Huyen 的 <a href="https://huyenchip.com/2024/01/16/sampling.html">Generation configurations</a>（2024-01-16）；Thinking Machines 的 <a href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/">Defeating Nondeterminism in LLM Inference</a>（2025-09-10）；OpenAI 的 <a href="https://openai.com/index/why-language-models-hallucinate/">Why language models hallucinate</a>（2025-09-05）；論文 <a href="https://arxiv.org/abs/2203.02155">InstructGPT</a> 與 <a href="https://arxiv.org/abs/2309.01219">Siren's Song in the AI Ocean</a>（這兩篇只讀了摘要）；Claude 文件的 <a href="https://platform.claude.com/docs/en/api/migration-2026-10-21">API 版本遷移</a>與 <a href="https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations">Reduce hallucinations</a>。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "低溫 0.5": { steps: [
+    ["code", "送出：「不好意思，我先幫您＿＿」"],
+    ["model", "查詢 74.6%、確認 18.7%、聯絡 4.3%、退款 1.9%、補寄 0.5%、唱歌 0.0%"],
+    ["code", "用固定的十顆骰子各抽一次"],
+    ["model", "查詢 查詢 確認 聯絡 查詢 查詢 確認 查詢 查詢 退款"]],
+    sum: "十次有六次相同，但還是出現了四種詞。低溫是比較穩，不是固定。" },
+  "高溫 2": { steps: [
+    ["code", "送出同一句話"],
+    ["model", "查詢 33.1%、確認 23.4%、聯絡 16.2%、退款 13.2%、補寄 9.4%、唱歌 4.7%"],
+    ["code", "用同樣的十顆骰子各抽一次"],
+    ["model", "查詢 確認 退款 唱歌 查詢 聯絡 補寄 查詢 聯絡 唱歌"]],
+    sum: "六種詞全都出現，「我先幫您唱歌」還出現兩次。骰子一樣，差別只來自溫度。" }
+});
+quiz(document.getElementById("quiz"), [], [
+  { q: "候選詞是 A 90%、B 6%、C 4%。設定 top_p = 0.8，會留下誰？", options: ["只留下 A 這一個", "留下 A 和 B 兩個", "一個都不會留下"], a: 0, why: "A 自己就到 90%，已經跨過 80%，累加到它就停。跨過門檻的那一個要留下，所以不會一個都不剩。" },
+  { q: "客服助理一直把退貨期限說錯，而且每次都錯得一樣。先做什麼？", options: ["把 temperature 調低，讓它更穩定", "檢查 context 裡有沒有正確的規則", "固定 seed，讓問題比較容易重現"], a: 1, why: "每次都一樣，代表它已經很穩定，只是第一名就是錯的。多半是沒看到規則，或看到舊的版本。調低溫度只會讓它更常說錯。" },
+  { q: "為什麼 temperature 是 0，同一個請求的回答仍然可能不同？", options: ["溫度 0 還是會隨機抽籤，只是機率低", "模型會記得上一次的對話並換個說法", "同批的請求數不同，浮點結果就有差異"], a: 2, why: "溫度 0 不抽籤，而且模型不記得上一次。差異來自計算：批次大小影響相加的順序，兩個詞幾乎同分時，第一名就會換人。" },
+  { q: "把 temperature 設成 0 送給某個新模型，回 200，輸出卻還是變來變去。最可能是？", options: ["參數被忽略了，查文件確認支援", "模型壞了，等供應商修好再試", "0 太極端了，改成 0.1 就會穩定"], a: 0, why: "有的供應商會收下參數但不使用，也不警告。改了設定，要確認行為真的有變，並先查這個模型還收不收。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/zoom.js"></script><script src="../../assets/terms.js"></script><script src="../../assets/install.js"></script>
+</body></html>

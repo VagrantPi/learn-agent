@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M7-02：結構化輸出與 Schema</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://github.com/chiphuyen/aie-book">資源庫（選讀）</a></nav>
+<main>
+<h1>格式對了，不代表可以存進去</h1>
+<p class="lead">人資系統請模型把請假訊息轉成 JSON。上線第一週，解析失敗了 40 次，因為模型在 JSON 前面加了一句「好的」。工程師改用供應商的結構化輸出，解析再也沒失敗過。第二週，有人的特休變成負 24 小時：JSON 完全合法，結束日卻早於開始日。這課把「拿到能用的資料」分成三層。學完後，你能說出每一層擋得住什麼、擋不住什麼，並寫出一個會重試、會停、不會把半截資料存進去的流程。</p>
+<p>先備知識：<a href="01-sampling-and-hallucination.html">M7-01</a> 的取樣、<a href="../00-foundations/00-llm-api-basics.html">M0-00</a> 的 <a href="../../reference/glossary.html#g-input-schema">JSON Schema</a>，以及 <a href="../00-foundations/04-routing.html">M0-04</a> 用 <code>output_config</code> 做分類的例子。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Constrained decoding（約束解碼）</dt><dd>模型每次選字之前，先拿掉會讓格式出錯的候選。像訂票系統把不能選的日期反灰：你還是自己選，但點不到錯的。</dd>
+<dt><code>additionalProperties: false</code></dt><dd>JSON Schema 的設定，表示物件不可以有沒列出的欄位。像 API 收到不認識的參數就回 400，而不是默默忽略。</dd>
+<dt>Business invariant（業務不變量）</dt><dd>不管資料怎麼來，都必須成立的業務規則，例如結束日不早於開始日。像資料庫的 <code>CHECK</code> 約束，管的是值合不合理，不是型別。</dd>
+<dt>Refusal（拒絕）</dt><dd>模型基於安全考量不回答。HTTP 狀態仍是 200，<code>stop_reason</code> 是 <code>refusal</code>。像成功送達的「申請不通過」通知，不是系統錯誤。</dd>
+</dl>
+
+<h2>問題：三種壞法</h2>
+<p>先看同一個請假助理，只靠約定格式，和三層都做的差別。</p>
+<div class="trace" id="trace"></div>
+<p class="soft">右邊的呼叫次數、狀態與錯誤訊息來自 <code>main.ts</code> 的輸出。左邊是用來對照的情境。模型的回覆是照劇本寫好的。</p>
+<div class="note"><p><b>怎麼看出處：</b>約束解碼的說明來自 Aidan Cooper 的指南與 LMSYS 的文章，兩者都列在 Chip Huyen 公開的 <a href="https://github.com/chiphuyen/aie-book">aie-book</a> 資源庫；供應商的限制來自 Claude、OpenAI 與 Gemini 的官方文件（都在 2026-12-25 查看）。前課會寫課號，「補充」是我們加的後端工程建議。</p></div>
+<p>三種壞法要分開看，因為解法完全不同：</p>
+<table><thead><tr><th>壞法</th><th>收到的東西</th><th>誰能擋</th></tr></thead><tbody>
+<tr><td><b>格式錯</b></td><td>JSON 外面包了 Markdown、少一個欄位、多一個欄位</td><td>第二層，或驗證後重試</td></tr>
+<tr><td><b>沒寫完</b></td><td><code>{"type":"annual","startDate":"2027-03-0</code></td><td>檢查 <a href="../../reference/glossary.html#g-stop-reason">stop_reason</a></td></tr>
+<tr><td><b>內容錯</b></td><td>格式全對，但結束日早於開始日</td><td>只有你的程式</td></tr></tbody></table>
+
+<h2>和其他課的分界</h2>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="和其他課的分界"><table style="min-width:720px"><thead><tr><th>課</th><th>檢查的是</th><th>這課的差別</th></tr></thead><tbody>
+<tr><td>M0-00 的 <a href="../../reference/glossary.html#g-input-schema">input_schema</a></td><td>模型<b>要呼叫工具</b>時，參數的格式</td><td>模型<b>最後的回答</b>就是資料，直接交給下游程式</td></tr>
+<tr><td><a href="../01-tool-context-mcp/02-tool-response-design.html">M1-02</a> 的錯誤訊息</td><td>工具失敗時，怎麼告訴模型</td><td>借用同一招：驗證失敗時，錯誤也要寫到模型能修</td></tr>
+<tr><td><a href="../03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09</a> 的<a href="../../reference/glossary.html#g-guardrail">護欄</a></td><td>內容安不安全、有沒有依據</td><td>資料<b>能不能用</b>。兩個都要做</td></tr>
+<tr><td><a href="../05-ai-security/03-excessive-agency-and-output-handling.html">M5-03</a> 的 LLM10</td><td>把輸出放進 HTML、SQL、shell 時的危險</td><td>格式正確的字串一樣可能是攻擊。通過這課的檢查，仍然要做 M5-03 的編碼與參數化</td></tr></tbody></table></div>
+
+<h2>三層，各管各的</h2>
+<figure><img src="../../assets/img/structured-output-layers.svg" width="1000" height="640" alt="回覆先檢查 stop_reason：max_tokens 是截斷，refusal 是拒絕，兩者都立刻停止。end_turn 才解析並驗證格式。格式錯誤就把全部錯誤交回模型，次數用完轉給人。格式正確後檢查業務規則，不合理就轉給人，不重問。全部通過才存進資料庫">
+<figcaption>三個關卡各有自己的出口。只有格式錯誤會回頭重問。</figcaption></figure>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="三層的比較"><table style="min-width:760px"><thead><tr><th>層</th><th>做法</th><th>擋得住</th><th>擋不住</th></tr></thead><tbody>
+<tr><td><b>1. Prompt 約定</b></td><td>「只輸出 JSON，欄位是…」</td><td>大多數情況</td><td>偶爾多一句話、少一個欄位</td></tr>
+<tr><td><b>2. 供應商約束</b></td><td>在請求附上 schema</td><td>語法、欄位、型別、<a href="../../reference/glossary.html#g-structured-outputs">enum</a></td><td>截斷、拒絕、內容不合理</td></tr>
+<tr><td><b>3. 後端驗證</b></td><td>程式檢查格式與業務規則</td><td>你寫得出規則的一切</td><td>規則沒想到的，以及看起來合理的錯</td></tr></tbody></table></div>
+
+<h3>第一層：說清楚，但不要相信</h3>
+<p>Prompt 仍然要寫欄位的意思，因為第二層只管格式，不解釋「hours 是總時數還是每天的時數」。但它只是請求，不是保證。<a href="01-sampling-and-hallucination.html">M7-01</a> 說過，照格式回答是訓練出來的習慣。</p>
+
+<h3>第二層：讓它選不到錯的字</h3>
+<p>請求多了一段 <code>output_config</code>：</p>
+<pre data-lang="json">{
+  "system": "把請假訊息轉成 JSON，欄位是 type、startDate、endDate、hours。",
+  "messages": [{ "role": "user", "content": "我 2027/3/8 到 3/10 要請特休，共 24 小時" }],
+  <b>"output_config": {
+    "format": {
+      "type": "json_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string", "enum": ["annual", "sick", "personal"] },
+          "startDate": { "type": "string", "format": "date" },
+          "endDate": { "type": "string", "format": "date" },
+          "hours": { "type": "number", "description": "請假總時數，大於 0" }
+        },
+        "required": ["type", "startDate", "endDate", "hours"],
+        "additionalProperties": false
+      }
+    }
+  }</b>
+}</pre>
+<p>供應商怎麼做到的？上一課說，模型每一步都在候選詞裡選一個。<b>約束解碼在選之前，先把不合格式的候選拿掉。</b></p>
+<table><thead><tr><th>已經寫到</th><th>還能選</th><th>被反灰的</th></tr></thead><tbody>
+<tr><td>（開頭）</td><td><code>{</code></td><td>「好的」、<code>```json</code></td></tr>
+<tr><td><code>{"type":</code></td><td><code>"annual"</code>、<code>"sick"</code>、<code>"personal"</code></td><td>「特休」、<code>null</code></td></tr>
+<tr><td><code>…"hours":</code></td><td>數字</td><td><code>"24小時"</code></td></tr></tbody></table>
+<p>實作上，schema 會先被轉成一套規則，記錄「寫到這裡，下一個能接什麼」。像前端的輸入遮罩，日期欄只讓你按數字鍵。</p>
+<p>LMSYS 的文章還提到一個好處：下一段如果只有一種可能，例如 <code>"startDate":</code>，就可以直接補上，不必請模型一個字一個字選。</p>
+<h4>比喻不能延伸太遠</h4>
+<p>反灰只保證「點不到錯的」，不保證「點對的」。Aidan Cooper 示範過一個例子：問巴黎在哪個國家，但選項強制小寫，只給 <code>france</code>、<code>spain</code>、<code>italy</code>，一個小模型竟然選了 <code>spain</code>。因為它想說的是大寫的 France，被擋掉之後，只好在剩下的裡面挑。</p>
+<p>所以 <code>enum</code> 的值要用自然、常見的寫法，prompt 也要說清楚有哪些選項。<b>還要留一個「都不是」的選項</b>（補充），不然它會被迫挑一個錯的，就像 M0-04 的 <code>unclear</code>。</p>
+
+<h4>真實 API 的限制</h4>
+<p>用之前要知道這幾件事。以下以 Claude 的文件為主，其他家有類似但不同的規定：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="供應商結構化輸出的限制"><table style="min-width:760px"><thead><tr><th>限制</th><th>你會看到什麼</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td>新的 schema 要先編譯</td><td>第一次比較慢。OpenAI 的文件也這樣說</td><td>Schema 固定寫在程式裡，不要每個請求動態產生</td></tr>
+<tr><td>不支援 <code>minimum</code>、<code>maximum</code></td><td>回 400</td><td>寫進 <code>description</code>，再由第三層檢查</td></tr>
+<tr><td><code>minLength</code>、<code>maxLength</code> 收下但<b>不執行</b></td><td>沒有錯誤，字串照樣太長</td><td>自己檢查。這種最容易被誤會成有保護</td></tr>
+<tr><td>物件的 <code>additionalProperties</code> 必須是 <code>false</code></td><td>回 400</td><td>每一層物件都要寫</td></tr>
+<tr><td>安全拒絕優先於 schema</td><td>200，但內容不是你的格式</td><td>先看 <a href="../../reference/glossary.html#g-stop-reason">stop_reason</a></td></tr></tbody></table></div>
+<p>官方文件還有一個提醒很實用：<b>如果原文可能沒有某個值，把欄位設成必填，但允許 <code>null</code></b>。必填又不給 <code>null</code>，模型只能編一個；設成選填，它又可能在有值時省略。</p>
+<p>這些限制合起來就是一句話：<b>第二層讓你不用處理格式問題，但沒有讓你可以不驗證。</b>OpenAI 的文件也說，應用仍然要處理拒絕、不完整的回應，以及 schema 表達不了的業務規則。</p>
+
+<h3>第三層：後端自己的檢查</h3>
+<p>分成兩步，順序不能反：</p>
+<ol>
+<li><b>格式：</b>欄位齊全、型別正確、沒有多的欄位。就算用了第二層也要做，因為模型、供應商或 schema 都可能換掉。TypeScript 專案常用 Zod，其他語言有各自的 JSON Schema 套件。</li>
+<li><b>業務規則：</b>結束日不早於開始日、金額不超過訂單、訂單真的存在。這一步可以放心使用欄位，因為格式已經確認過了。</li>
+</ol>
+<p>TypeScript 的 <code>as Leave</code> <b>不是</b>驗證。它只是叫編譯器閉嘴，執行時什麼都不檢查。</p>
+
+<h2>先看為什麼停下來</h2>
+<p>這是最常漏掉的一步。回應長這樣：</p>
+<pre data-lang="json">{
+  <b>"stop_reason": "max_tokens",</b>
+  "content": [{ "type": "text", "text": "{\"type\":\"annual\",\"startDate\":\"2027-03-0" }]
+}</pre>
+<p><a href="../../reference/glossary.html#g-max-tokens">max_tokens</a> 是輸出長度的上限。用完時，模型寫到哪裡就停在哪裡。<b>約束解碼也救不了</b>：它保證每一步都合法，但沒有機會寫完。</p>
+<p>有人會想補上缺的引號和括號，讓它解析成功。不要這樣做：</p>
+<pre data-lang="text">收到：{"items":[{"sku":"A","qty":1},{"sku":"B","qty":1
+補成：{"items":[{"sku":"A","qty":1},{"sku":"B","qty":1}]}
+原本：{"items":[{"sku":"A","qty":1},{"sku":"B","qty":12},{"sku":"C","qty":3}]}</pre>
+<p>補完的 JSON 合法，也通過 schema，但數量從 12 變成 1，還少了一項商品。<b>解析失敗會有人發現，解析成功的錯資料不會。</b></p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="停止原因與處理方式"><table style="min-width:620px"><thead><tr><th><code>stop_reason</code></th><th>意思</th><th>該做什麼</th></tr></thead><tbody>
+<tr><td><code>end_turn</code></td><td>正常寫完</td><td><b>只有這個</b>可以解析</td></tr>
+<tr><td><code>max_tokens</code></td><td>長度用完</td><td>調高上限，或把工作切小。原封不動地重試，只會再斷一次</td></tr>
+<tr><td><code>refusal</code></td><td>基於安全拒絕</td><td>走另一條流程。這不是格式錯誤，叫它「修正 JSON」沒有意義</td></tr>
+<tr><td><code>schema_enforcement_failed</code></td><td>少數情況下，輸出不符合 schema</td><td>Claude 5.5 之後的模型才有。丟掉回應，重送一次；再失敗就交給人</td></tr>
+<tr><td>其他或沒看過的</td><td>不確定</td><td>當成沒完成，也就是 <a href="../../reference/glossary.html#g-fail-closed">fail-closed</a></td></tr></tbody></table></div>
+<p>Claude 的文件建議，<code>max_tokens</code> 要留預期輸出的兩倍左右，因為模型思考用掉的 <a href="../../reference/glossary.html#g-token">token</a> 也算在裡面。</p>
+
+<h2>格式錯了：把錯誤說清楚，再問一次</h2>
+<p>沒有第二層可用時，例如自架的模型或舊的 API，格式錯誤就靠重試。這是 <code>main.ts</code> 第二個情境的第二次請求：</p>
+<pre data-lang="json">[
+  { "role": "user", "content": "我 2027/3/8 到 3/10 要請特休，共 24 小時" },
+  { "role": "assistant", "content": "```json\n{\"type\":\"annual\",\"startDate\":\"2027-03-08\",\"endDate\":\"2027-03-10\",\"hours\":24}\n```" },
+  <b>{ "role": "user", "content": "格式不對，請修正後重新輸出完整的 JSON：\n- 不是合法的 JSON。只輸出 JSON 本身，不要加 Markdown 或說明" }</b>
+]</pre>
+<p>三個重點：</p>
+<ul>
+<li><b>附上它剛才寫的內容。</b>模型不記得上一次，不附上它就不知道要修什麼。</li>
+<li><b>一次列出全部的錯誤。</b>只報第一個，五個錯誤就要重試五次。這和表單一次標出所有錯誤欄位是同一個道理。</li>
+<li><b>寫到能照著改。</b>「格式錯誤」沒有用；「<code>type</code> 只能是 annual、sick、personal」才有用（M1-02 的<a href="../../reference/glossary.html#g-actionable-error">可行動的錯誤訊息</a>）。</li>
+</ul>
+<h3>一定要有上限</h3>
+<p>每次重試都要付錢，也要讓使用者多等。通常 1 到 2 次就夠（補充）：告訴它錯在哪裡還修不好，多半是 schema 或 prompt 有問題，不是運氣不好。</p>
+<p>用完之後，<b>不可以把最後一次的壞資料交出去</b>。範例回傳 <code>needs_human</code> 和錯誤清單，不帶資料。這也是 fail-closed。</p>
+<h3>內容不合理，為什麼不重問</h3>
+<p>使用者寫「3/10 到 3/8 請假」，模型照實轉成 JSON，業務規則發現日期顛倒。如果把錯誤交回去要它修，它很可能把兩個日期對調，然後順利通過。</p>
+<p>但真相是什麼？也許是日期寫反，也許是想請 3/10 到 3/18。<b>模型不知道，它只知道怎麼讓檢查通過。</b>格式錯誤可以請模型修，因為內容沒有變；內容錯誤要問有答案的人。</p>
+<p>有一種例外（補充）：確定是模型看錯，例如原文寫 100 元，它填 1000 元。這時可以重問，但要附上原文，並用程式比對，而不是只看它有沒有通過規則。</p>
+
+<h2>設計 schema 的常見錯誤</h2>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="schema 的常見錯誤"><table style="min-width:760px"><thead><tr><th>寫法</th><th>問題</th><th>改成</th></tr></thead><tbody>
+<tr><td><code>"data"</code>、<code>"value1"</code></td><td>模型靠名稱理解意思，看不懂就亂填</td><td><code>"refundAmountTwd"</code>，並加上 <code>description</code></td></tr>
+<tr><td>巢狀五層</td><td>容易放錯層，也可能超過供應商的複雜度上限</td><td>攤平，或拆成兩次呼叫</td></tr>
+<tr><td><code>"period": "3/8~3/10 共3天"</code></td><td>三個值塞在一個字串，程式還要再解析一次</td><td>分成三個欄位</td></tr>
+<tr><td><code>"status": { "type": "string" }</code></td><td>會出現「已付款」、「paid」、「付清」</td><td>用 <a href="../../reference/glossary.html#g-structured-outputs">enum</a>，並留一個「不確定」</td></tr>
+<tr><td>沒寫 <code>additionalProperties: false</code></td><td>多出來的 <code>"approved": true</code> 默默流進下游</td><td>每一層物件都寫上</td></tr>
+<tr><td>原文可能沒有，卻必填又不給 <code>null</code></td><td>模型編一個給你</td><td>必填，但允許 <code>null</code></td></tr></tbody></table></div>
+<p>還有一個和 JavaScript 有關的陷阱。<code>JSON.parse</code> 遇到 <code>{"__proto__": …}</code> 會乖乖建立這個欄位，之後如果有程式用迴圈把它複製到另一個物件，就可能改到那個物件的原型。直接拒絕 <code>__proto__</code>、<code>constructor</code>、<code>prototype</code> 這三個名稱最省事。M5-03 說過，模型的輸出要當成陌生人傳來的資料。</p>
+
+<h2>什麼時候不要用</h2>
+<ul>
+<li><b>輸出是給人看的。</b>客服回覆、摘要、文案，硬塞進 JSON 只會變難寫。需要時，只把要給程式用的部分結構化。</li>
+<li><b>一般程式就能解析。</b>日期格式固定、欄位位置固定，用正規表示式更快、更便宜，也不會出錯。</li>
+<li><b>想靠 schema 保證正確。</b>它管不了事實。要查證就用工具或資料庫。</li>
+<li><b>答案長度完全不可預期。</b>抽取 500 筆明細很容易截斷。先切成小批，每批各自驗證。</li>
+</ul>
+
+<h2>失敗模式</h2>
+<table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td><code>JSON.parse</code> 只在長輸入時失敗</td><td>用完 <a href="../../reference/glossary.html#g-max-tokens">max_tokens</a>，沒有先看 <a href="../../reference/glossary.html#g-stop-reason">stop_reason</a></td><td>先檢查，再調高上限或切小</td></tr>
+<tr><td>資料庫出現不存在的部門</td><td>欄位必填，原文卻沒寫</td><td>允許 <code>null</code>，並和部門清單比對</td></tr>
+<tr><td>每次部署後第一個請求特別慢</td><td>Schema 變了，要重新編譯</td><td>不要動態產生 schema</td></tr>
+<tr><td>帳單變成兩倍</td><td>幾乎每次都重試一次</td><td>記錄錯誤的種類，修 prompt 或 schema，不是加次數</td></tr>
+<tr><td>「抱歉，我無法協助」存進了備註欄</td><td>拒絕被當成正常回答</td><td>檢查 <code>refusal</code></td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/07-model-basics-and-rag/02-structured-outputs-and-schemas/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>請假單的三層檢查，跑四個情境。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>7 項測試，包含拒絕與次數用完</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：通用的驗證器與修復流程</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 10 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡</th><th>真實情況</th></tr></thead><tbody>
+<tr><td>模型</td><td><a href="../../reference/glossary.html#g-fake-llm">假模型</a>，第幾次回什麼都寫好了</td><td>重試可能修好，也可能改壞別的欄位</td></tr>
+<tr><td>約束解碼</td><td><b>沒有。</b>請求帶著 <code>output_config</code>，但假模型不會看</td><td>供應商的推論引擎在選字時執行</td></tr>
+<tr><td>截斷</td><td>劇本直接寫半截文字，並把 <a href="../../reference/glossary.html#g-stop-reason">stop_reason</a> 設成 <code>max_tokens</code></td><td>取決於實際的輸出與思考長度</td></tr>
+<tr><td>驗證器</td><td>自己寫的小型版本，方便看懂</td><td>正式專案用 Zod 這類成熟的套件</td></tr></tbody></table>
+<p>測試通過能證明：檢查的順序、錯誤的收集、次數與停止的規則寫對了。它<b>不能證明</b>真的模型幾次能修好，也不能證明供應商的 schema 支援程度。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p><b>第一段：包一層，才能模擬截斷。</b></p>
+<pre data-lang="ts">  const wrapped: Llm = async (request) =&gt; {
+    const reply = await llm(request);
+    return { ...reply, stop_reason: steps[llm.requests.length - 1]!.stop ?? "end_turn" };
+  };</pre>
+<p>共用的 <code>fakeLlm</code> 永遠回 <code>end_turn</code>。這裡照抄它的回覆，只換掉停止原因。前面課程的共用檔不用改。</p>
+<p><b>第二段：先看停止原因。</b></p>
+<pre data-lang="ts">    if (reply.stop_reason === "refusal") return { status: "refused", errors: ["模型拒絕回答"], calls };
+    if (reply.stop_reason !== "end_turn") return { status: "truncated", errors: [`沒有正常結束：${reply.stop_reason}`], calls };</pre>
+<p>第二行寫的是「不是 <code>end_turn</code>」，不是「等於 <code>max_tokens</code>」。以後多了新的停止原因，也不會被當成成功。</p>
+<p><b>第三段：格式過了，才檢查業務規則。</b></p>
+<pre data-lang="ts">      const broken = ruleErrors(value as Leave);</pre>
+<p>這裡的 <code>as Leave</code> 是安全的，因為前一行已經確認沒有格式錯誤。把它移到驗證之前，就只是假裝檢查過了。</p>
+<p><b>第四段：次數用完就停。</b></p>
+<pre data-lang="ts">    if (calls &gt; maxRetries) return { status: "needs_human", errors, calls };</pre>
+<p><code>maxRetries</code> 是「第一次之後」最多幾次。<code>maxRetries</code> 是 1 時，總共呼叫 2 次。這種差一的錯誤很常見，練習會仔細檢查。</p>
+
+<h2>確認你真的懂了</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：做一個通用的驗證與修復流程</h2>
+<p>打開 <code>exercise.ts</code>，完成兩個函式。<code>validate(schema, value)</code> 回傳全部的錯誤；<code>repair(job)</code> 負責呼叫、驗證、重試與停止。</p>
+<h3>輸入與輸出的例子</h3>
+<pre data-lang="text">schema：status 只能是 "paid" 或 "refunded"，amount 必填，不允許其他欄位
+
+validate(schema, { status: "已付款", note: "謝謝" })
+→ ["$.amount：缺少這個必填欄位",
+   "$.status：只能是 paid、refunded",
+   "$.note：schema 沒有這個欄位，請移除"]</pre>
+<p>每個錯誤都以「路徑：」開頭。<code>$</code> 是最外層，<code>$.items[0].sku</code> 是第一項的 <code>sku</code>。冒號是全形的。後面的說明可以自己寫，但要提到允許的值或上下限，順序不拘。</p>
+<h3>建議的拆法</h3>
+<ol>
+<li>先寫一個 <code>typeOf</code>，分得出 <code>null</code>、陣列和物件。JavaScript 的 <code>typeof</code> 對三者都回 <code>"object"</code>。</li>
+<li><code>validate</code> 用遞迴：物件逐欄、陣列逐項呼叫自己。可以多加一個參數傳遞目前的路徑。</li>
+<li>錯誤用陣列累積，不要一發現就回傳。唯一的例外是型別不對，裡面已經沒有東西可以查。</li>
+<li><code>repair</code> 照這個順序：檢查 <code>maxRetries</code> → 呼叫 → 看停止原因 → 解析 → 驗證 → 業務規則。</li>
+</ol>
+<h3>容易想錯的地方</h3>
+<table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
+<tr><td><code>amount</code> 是 0，或 <code>gift</code> 是 <code>false</code></td><td>是有值的。檢查「有沒有這個欄位」，不是檢查真假</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-stop-reason">stop_reason</a> 是 <code>max_tokens</code>，但文字剛好是完整的 JSON</td><td>仍然是截斷。你不知道它原本還要寫什麼</td></tr>
+<tr><td>必填欄位叫做 <code>valueOf</code></td><td>每個物件天生就有，<code>in</code> 會誤判。用 <code>Object.hasOwn</code></td></tr>
+<tr><td>只在最外層擋 <code>__proto__</code></td><td>巢狀的物件也要擋，不管 schema 有沒有允許多的欄位</td></tr>
+<tr><td>把 <code>value</code> 直接交給 <code>check</code></td><td><code>check</code> 可能改到它。交出複本，而且要是深層的複本</td></tr></tbody></table>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>正確的資料沒有錯誤，包括 0、<code>false</code>、空陣列與邊界值</td></tr>
+<tr><td>2</td><td>一次回報 7 個錯誤，路徑正確</td></tr>
+<tr><td>3</td><td><code>null</code>、陣列、<code>NaN</code> 與字串數字都不能混過去</td></tr>
+<tr><td>4</td><td>數字的上下限</td></tr>
+<tr><td>5</td><td>多的欄位、原型的欄位，以及和內建屬性同名的欄位</td></tr>
+<tr><td>6</td><td>把上一次的全部錯誤交給下一次</td></tr>
+<tr><td>7</td><td>呼叫次數剛好，失敗時不交出資料</td></tr>
+<tr><td>8</td><td>沒有正常結束就停，不管文字看起來多完整</td></tr>
+<tr><td>9</td><td>業務規則最後才檢查，而且不重試</td></tr>
+<tr><td>10</td><td>外面改不動結果與檢查標準</td></tr></tbody></table>
+<h3>卡住時看這裡</h3>
+<ul>
+<li>「maxRetries 1 應該呼叫 2 次」：次數差一。第一次不算重試。</li>
+<li>「max_tokens 就算內容看起來完整，也不可以當成成功」：先解析才看停止原因，順序反了。</li>
+<li>「0、false 和空陣列都是合法的值」：用了 <code>!value[key]</code> 判斷缺少欄位。</li>
+<li>「格式不對時不可以呼叫 check」：沒有等驗證通過，就執行業務規則。</li>
+</ul>
+<p>在 <code>code/</code> 執行：</p>
+<pre data-lang="sh">node 07-model-basics-and-rag/02-structured-outputs-and-schemas/main.ts
+node --test 07-model-basics-and-rag/02-structured-outputs-and-schemas/exercise.test.ts</pre>
+<p>第一次執行練習時，10 項測試都會失敗，這是正常的。</p>
+
+<h2>回想前幾課</h2>
+<p>1. M7-01 說溫度 0 也不保證相同。用了約束解碼，同一句話的輸出就會固定嗎？<br>2. <a href="../00-foundations/03-prompt-chaining.html">M0-03</a> 的 <a href="../../reference/glossary.html#g-gate">gate</a> 和這課的第三層有什麼關係？<br>3. <a href="../06-system-design-and-fde/01-ai-gateway-latency-and-metering.html">M6-01</a> 說 400 不該換備援。Schema 用了不支援的關鍵字而收到 400，換一家會怎樣？</p>
+<details><summary>看答案</summary><ol><li>不會。格式固定了，但每個欄位的值仍然是取樣選出來的。</li><li>是同一個概念：由程式檢查，過了才往下走。這課多了「錯在哪裡，決定要重問還是停止」。</li><li>也許另一家剛好支援，問題就被蓋掉了；也許它收下卻不執行，更難發現。應該停下來修 schema。</li></ol></details>
+
+<h2>接下來</h2>
+<p>單元 7A 到這裡結束。你知道模型怎麼選字，也能把它的輸出變成可以信任的資料。但資料的<b>內容</b>要對，還是得先給它對的文件。</p>
+<p>接下來的單元 7B 還在規劃，會講<a href="../../reference/glossary.html#g-retrieval">檢索</a>工程：文件怎麼切、關鍵字與語意搜尋怎麼合併、結果怎麼重新排序。7C 則會談怎麼選模型，以及什麼時候該微調。</p>
+<p><b>找一個你想讓模型輸出 JSON 的地方，把 schema 貼給我</b>。我陪你找出哪些欄位會被亂編，以及哪些規則要放在第三層。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Claude 文件的 <a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs">Structured outputs</a>、<a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules">Schema rules</a> 與 <a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting">Troubleshooting</a>；OpenAI 的 <a href="https://developers.openai.com/api/docs/guides/structured-outputs">Structured model outputs</a>；Aidan Cooper 的 <a href="https://www.aidancooper.co.uk/constrained-decoding/">A Guide to Structured Generation Using Constrained Decoding</a>（2024-04-08）；LMSYS 的 <a href="https://lmsys.org/blog/2024-02-05-compressed-fsm/">Fast JSON Decoding with Compressed Finite State Machine</a>（2024-02-05）。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "只約定格式": { steps: [
+    ["code", "Prompt 寫著「請輸出 JSON」"],
+    ["model", "```json {\"type\":\"annual\", …} ```"],
+    ["code", "JSON.parse 失敗。工程師加了一行，拿掉 Markdown"],
+    ["model", "{\"type\":\"annual\",\"startDate\":\"2027-03-0（長度用完）"],
+    ["code", "又加一行，自動補上引號和括號"],
+    ["model", "{…\"startDate\":\"2027-03-10\",\"endDate\":\"2027-03-08\",\"hours\":-24}"],
+    ["code", "解析成功，存進資料庫"]],
+    sum: "每加一行修補，就少一次報錯，也多一種悄悄存進去的壞資料。" },
+  "三層檢查": { steps: [
+    ["code", "包了 Markdown：把錯誤交回去，第 2 次成功 → ok"],
+    ["code", "stop_reason 是 max_tokens：不解析 → truncated"],
+    ["code", "格式全對，檢查業務規則"],
+    ["code", "結束日 2027-03-08 早於開始日 2027-03-10；時數是 -24，要大於 0"],
+    ["code", "不重問，轉給人確認 → needs_human"]],
+    sum: "三種壞法走三條路。只有完整、格式正確、又合理的資料，才會存進去。" }
+});
+quiz(document.getElementById("quiz"), [], [
+  { q: "已經用了供應商的 structured outputs。下面哪一種問題還是會發生？", options: ["回答前面多了一句「好的」", "退款金額比訂單金額還高", "enum 欄位出現沒列出的值"], a: 1, why: "約束解碼管的是格式與允許的值。金額和訂單的關係不在 schema 裡，只有你的程式能查。" },
+  { q: "stop_reason 是 max_tokens，收到的文字剛好能解析成 JSON。該怎麼做？", options: ["可以解析就用，並記一筆警告", "當成截斷處理，調高上限再試", "補上可能缺的欄位，再驗證一次"], a: 1, why: "能解析不代表寫完了，後面可能還有三筆明細。只有 end_turn 才能當成完整的回答。" },
+  { q: "格式正確，但結束日早於開始日。為什麼不把錯誤交給模型修？", options: ["重試太花錢，不值得為日期付費", "模型沒辦法理解日期的先後順序", "它會改到通過，但不一定是真相"], a: 2, why: "模型不知道使用者真正想請哪幾天，只知道怎麼讓檢查通過。內容的問題要問知道答案的人。" },
+  { q: "原文不一定會提到「部門」。Schema 的 department 該怎麼設計？", options: ["必填，但允許填入 null", "必填，型別只能是字串", "選填，沒有的時候省略"], a: 0, why: "必填又只能是字串，模型就得編一個。設成選填，它可能在有值時也省略。必填加上 null，讓「沒有」成為明確的答案。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/zoom.js"></script><script src="../../assets/terms.js"></script><script src="../../assets/install.js"></script>
+</body></html>
