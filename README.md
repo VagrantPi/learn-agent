@@ -9,7 +9,7 @@
 - 沒串過 LLM API，從 [M0-00 LLM API 與 tool_use](lessons/00-foundations/00-llm-api-basics.html) 開始，後面每一課都建立在它上面
 - 遇到不認識的詞，查[術語表](reference/glossary.html)，每個詞都有白話定義、後端類比與出處
 
-目前所有已上線的課程（共 23 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-04），以及 [Pattern 速查表](reference/patterns.html)與[術語表](reference/glossary.html)，都已符合這個標準。
+目前所有已上線的課程（共 26 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07），以及 [Pattern 速查表](reference/patterns.html)與[術語表](reference/glossary.html)，都已符合這個標準。
 
 ## 怎麼上課
 
@@ -80,11 +80,21 @@
 | M2-03 [規劃、實作與驗收分開](lessons/02-harnesses-and-memory/03-planner-generator-evaluator.html) | `code/02-harnesses-and-memory/03-planner-generator-evaluator/` | Why naive implementations fall short、Scaling to full-stack coding |
 | M2-04 [Sprint contract 與校準](lessons/02-harnesses-and-memory/04-sprint-contract-and-calibration.html) | `code/02-harnesses-and-memory/04-sprint-contract-and-calibration/` | Frontend design、Running the harness、Iterating on the harness |
 
+單元 2C 的來源是〈[The components of agent memory](https://www.anthropic.com/research/components-of-agent-memory)〉（Anthropic，2026-11-06）。
+
+| 課 | 程式 | 對應原文 |
+|---|---|---|
+| M2-05 [分層記憶與 transcript](lessons/02-harnesses-and-memory/05-memory-layers-and-transcripts.html) | `code/02-harnesses-and-memory/05-memory-layers-and-transcripts/` | Memory notes、Memory can be a prediction、Judge salience、Steering Claude to write memory |
+| M2-06 [會更新的筆記與 wiki](lessons/02-harnesses-and-memory/06-memory-notes-and-wiki.html) | `code/02-harnesses-and-memory/06-memory-notes-and-wiki/` | Dreaming can build new memory representations、focus memory on a specific goal、fill in gaps |
+| M2-07 [背景整理與生命週期](lessons/02-harnesses-and-memory/07-memory-dreaming-and-lifecycle.html) | `code/02-harnesses-and-memory/07-memory-dreaming-and-lifecycle/` | Dreaming can correct memory、promote notes up the memory hierarchy、Thinking backward, looking forward |
+
+Module 2 的三個單元（2A、2B、2C）都已完成。
+
 ### Roadmap
 
 以下尚未開始：
 
-- 單元 2C（下一個）：[The components of agent memory](https://www.anthropic.com/research/components-of-agent-memory)（Anthropic，2026-11-06）
+- 單元 3A（下一個，Module 3 的開始）：[Demystifying evals for AI agents](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)（Anthropic，2026-01-09）
 
 複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)
 
@@ -133,6 +143,8 @@ M1-07、M1-08 用 `node:vm` 執行程式，只供離線示範，不是安全邊�
 M2-01、M2-02 的檔案與 git 都在記憶體裡模擬（`code/shared/workspace.ts`），不會執行真的 `git`，也不會寫入磁碟。失敗情境由劇本重現，不是 Claude 的實際成功率。
 
 M2-03 的應用程式與點擊也是模擬的，沒有開啟瀏覽器。M2-04 用一般函式當 evaluator 來示範校準。兩課都不能證明真的模型會驗收得一樣好。
+
+M2-05 到 M2-07 的記憶都存在記憶體裡，搜尋只比對文字，沒有向量資料庫，也沒有真的背景排程。寫筆記與整理記憶的模型照劇本回覆，不能證明真的模型挑得出重點或找得出錯誤。
 
 在 `code/` 執行全部測試：`npm run typecheck && npm test && npm run test:solutions`
 

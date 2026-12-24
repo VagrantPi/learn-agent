@@ -18,6 +18,7 @@
 <li><a href="#s-8">Context 管理</a></li>
 <li><a href="#s-9">程式呼叫工具與 skill</a></li>
 <li><a href="#s-10">長任務 harness</a></li>
+<li><a href="#s-11">跨 session 的記憶</a></li>
 <li><a href="#s-quick">快速判斷</a></li></ul>
 <h2 id="s-1">LLM API 基礎</h2>
 <p>一次請求與回應裡會看到的詞。</p>
@@ -830,6 +831,94 @@
 <dd><b>定義</b><span>拿掉之後，結果真的會變差的零件。</span></dd>
 <dd><b>後端類比</b><span>承重牆，和隔間的牆不同。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04 Sprint contract 與校準</a></span></dd>
+</dl>
+<h2 id="s-11">跨 session 的記憶</h2>
+<p>把學到的事留到以後的任務用。</p>
+<dl class="glossary">
+<dt id="g-agent-memory">Agent memory（agent 記憶）</dt>
+<dd><b>定義</b><span>Agent 從經驗得到、跨 session 保留、之後讀得到的內容。壓縮同一段對話不算。</span></dd>
+<dd><b>後端類比</b><span>團隊的 wiki 加上工作紀錄。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/05-memory-layers-and-transcripts.html">M2-05 分層記憶與 transcript</a></span></dd>
+<dt id="g-append-only">Append-only（只能新增）</dt>
+<dd><b>定義</b><span>可以加新的一筆，不能修改或刪除舊的。</span></dd>
+<dd><b>後端類比</b><span>會計帳：記錯了就再記一筆更正。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/05-memory-layers-and-transcripts.html">M2-05 分層記憶與 transcript</a></span></dd>
+<dt id="g-memory-note">Memory note（記憶筆記）</dt>
+<dd><b>定義</b><span>從經驗挑出、寫下來給以後用的一條結論。</span></dd>
+<dd><b>後端類比</b><span>團隊文件裡的一則「注意事項」。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/05-memory-layers-and-transcripts.html">M2-05 分層記憶與 transcript</a></span></dd>
+<dt id="g-memory-representation">Memory representation（記憶的整理形式）</dt>
+<dd><b>定義</b><span>把筆記和紀錄重新整理成方便查找的樣子，例如 wiki。</span></dd>
+<dd><b>後端類比</b><span>從原始資料做出來的 materialized view。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/05-memory-layers-and-transcripts.html">M2-05 分層記憶與 transcript</a></span></dd>
+<dt id="g-injected-context">Injected context（注入的 context）</dt>
+<dd><b>定義</b><span>每個 session 開始時，由程式自動放進去的記憶。</span></dd>
+<dd><b>後端類比</b><span>服務啟動時載入的設定檔。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/05-memory-layers-and-transcripts.html">M2-05 分層記憶與 transcript</a></span></dd>
+<dt id="g-salience">Salience（重要程度）</dt>
+<dd><b>定義</b><span>一件事值不值得記下來。</span></dd>
+<dd><b>後端類比</b><span>決定哪些 log 設成 <code>WARN</code>，哪些留在 <code>DEBUG</code>。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/05-memory-layers-and-transcripts.html">M2-05 分層記憶與 transcript</a></span></dd>
+<dt id="g-provenance">Provenance（出處）</dt>
+<dd><b>定義</b><span>一條記憶是根據哪一筆原始紀錄寫的。</span></dd>
+<dd><b>後端類比</b><span>Commit 訊息附上的 issue 編號。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/05-memory-layers-and-transcripts.html">M2-05 分層記憶與 transcript</a></span></dd>
+<dt id="g-superseded">Superseded（被取代）</dt>
+<dd><b>定義</b><span>曾經正確，現在有更新的版本。舊的標記後保留。</span></dd>
+<dd><b>後端類比</b><span>把舊版本標成無效，而不是直接覆蓋。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/06-memory-notes-and-wiki.html">M2-06 會更新的筆記與 wiki</a></span></dd>
+<dt id="g-memory-drift">Memory drift（記憶漂移）</dt>
+<dd><b>定義</b><span>記憶沒有變，但環境變了，所以慢慢變成錯的。</span></dd>
+<dd><b>後端類比</b><span>程式改了，註解沒有跟著改。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/06-memory-notes-and-wiki.html">M2-06 會更新的筆記與 wiki</a></span></dd>
+<dt id="g-knowledge-wiki">Knowledge wiki（知識 wiki）</dt>
+<dd><b>定義</b><span>由模型維護、互相連結的一組頁面，每頁一個主題。</span></dd>
+<dd><b>後端類比</b><span>團隊的內部文件。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/06-memory-notes-and-wiki.html">M2-06 會更新的筆記與 wiki</a></span></dd>
+<dt id="g-index-page">Index（索引頁）</dt>
+<dd><b>定義</b><span>列出有哪些頁面、各自在講什麼，讓 agent 決定要讀哪一頁。</span></dd>
+<dd><b>後端類比</b><span>文件的目錄。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/06-memory-notes-and-wiki.html">M2-06 會更新的筆記與 wiki</a></span></dd>
+<dt id="g-dangling-link">Dangling link（斷掉的連結）</dt>
+<dd><b>定義</b><span>連到不存在的頁面。</span></dd>
+<dd><b>後端類比</b><span>指向已刪除資料的 foreign key。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/06-memory-notes-and-wiki.html">M2-06 會更新的筆記與 wiki</a></span></dd>
+<dt id="g-semantic-search">Semantic search（語意搜尋）</dt>
+<dd><b>定義</b><span>依意思找資料，而不是比對文字。找到的是相近，不保證正確。</span></dd>
+<dd><b>後端類比</b><span>會處理同義詞的搜尋引擎。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/06-memory-notes-and-wiki.html">M2-06 會更新的筆記與 wiki</a></span></dd>
+<dt id="g-lost-update">Lost update（更新遺失）</dt>
+<dd><b>定義</b><span>同時修改同一份資料，後存的蓋掉先存的。</span></dd>
+<dd><b>後端類比</b><span>兩個 request 都讀到舊值再各自寫回。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/06-memory-notes-and-wiki.html">M2-06 會更新的筆記與 wiki</a></span></dd>
+<dt id="g-dreaming">Dreaming（背景整理）</dt>
+<dd><b>定義</b><span>沒有使用者在等的時候，讓模型對照 transcript，改正與重新整理記憶。</span></dd>
+<dd><b>後端類比</b><span>半夜跑的批次作業。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/07-memory-dreaming-and-lifecycle.html">M2-07 背景整理與生命週期</a></span></dd>
+<dt id="g-hot-path">Hot path（即時路徑）</dt>
+<dd><b>定義</b><span>使用者正在等待的那段流程。</span></dd>
+<dd><b>後端類比</b><span>API 的 request handler。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/07-memory-dreaming-and-lifecycle.html">M2-07 背景整理與生命週期</a></span></dd>
+<dt id="g-memory-consolidation">記憶的彙整（memory consolidation）</dt>
+<dd><b>定義</b><span>把多條相關或重複的記憶合併成一條。和合併工具的 consolidation 不同。</span></dd>
+<dd><b>後端類比</b><span>把每日明細彙總成月報。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/07-memory-dreaming-and-lifecycle.html">M2-07 背景整理與生命週期</a></span></dd>
+<dt id="g-memory-poisoning">Memory poisoning（記憶投毒）</dt>
+<dd><b>定義</b><span>外部的惡意內容被寫成長期記憶，之後每個 session 都受影響。</span></dd>
+<dd><b>後端類比</b><span>Stored XSS。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/07-memory-dreaming-and-lifecycle.html">M2-07 背景整理與生命週期</a></span></dd>
+<dt id="g-self-reinforcing-error">錯誤自我強化（self-reinforcing error）</dt>
+<dd><b>定義</b><span>模型的猜測被寫成記憶，之後又被當成事實引用。</span></dd>
+<dd><b>後端類比</b><span>兩份文件互相引用，卻都沒有原始來源。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/07-memory-dreaming-and-lifecycle.html">M2-07 背景整理與生命週期</a></span></dd>
+<dt id="g-atomic">Atomic（不可分割）</dt>
+<dd><b>定義</b><span>一組變更要嘛全部成功，要嘛完全沒發生。</span></dd>
+<dd><b>後端類比</b><span>資料庫 transaction。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/07-memory-dreaming-and-lifecycle.html">M2-07 背景整理與生命週期</a></span></dd>
+<dt id="g-retention">Retention（保存期限）</dt>
+<dd><b>定義</b><span>資料可以留多久。</span></dd>
+<dd><b>後端類比</b><span>Log 只保留 90 天。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/07-memory-dreaming-and-lifecycle.html">M2-07 背景整理與生命週期</a></span></dd>
 </dl>
 <h2 id="s-quick">快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>

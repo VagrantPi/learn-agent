@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M2-05：分層記憶與 transcript</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/components-of-agent-memory#memory-notes">原文（選讀）</a></nav>
+<main>
+<h1>全部留底，只帶重點</h1>
+<p class="lead">Agent 每天開新的 session，每天都犯同一個錯，因為昨天的糾正沒有留下來。但把所有歷史都帶著，又貴又容易看漏。這課把記憶分成幾層：最底下完整留底，最上面只放每次都用得到的幾句。學完後，你能決定什麼值得記、放在哪一層，並組出不超過預算、每一句都查得到出處的 context。</p>
+<p>先備知識：<a href="../01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04</a> 的 context 預算、<a href="../01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06</a> 的外部筆記，以及 <a href="01-cross-session-handoff.html">M2-01</a> 的交接檔案。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Agent memory（agent 記憶）</dt><dd>Agent 從經驗得到、跨 session 保留、之後讀得到的內容。像團隊的 wiki 加上工作紀錄。不像人的記憶：模型本身沒有改變，沒被讀進 context 的，就等於不記得。</dd>
+<dt>Transcript（對話紀錄）</dt><dd>一個 session 裡發生過的每件事，包括訊息、工具呼叫與結果。M0-10 用它除錯，這裡用它當記憶的原始資料。像 event log。</dd>
+<dt>Append-only（只能新增）</dt><dd>可以加新的一筆，不能修改或刪除舊的。像會計帳：記錯了就再記一筆更正，不塗改。</dd>
+<dt>Memory note（記憶筆記）</dt><dd>Agent 從經驗挑出、寫下來給以後用的一條結論。像你寫在團隊文件裡的「注意：金額單位是分」。</dd>
+<dt>Memory representation（記憶的整理形式）</dt><dd>把許多筆記和紀錄重新整理成方便查找的樣子，例如互相連結的 wiki。像從原始資料表做出來的 materialized view。</dd>
+<dt>Injected context（注入的 context）</dt><dd>每個 session 開始時，由你的程式自動放進去的記憶。像服務啟動時載入的設定檔：不必查詢，但每次都要付出載入的成本。</dd>
+<dt>Salience（重要程度）</dt><dd>一件事值不值得記下來。像決定哪些 log 要設成 <code>WARN</code>，哪些留在 <code>DEBUG</code>。</dd>
+<dt>Provenance（出處）</dt><dd>一條記憶是根據哪一筆原始紀錄寫的。像 commit 訊息附上 issue 編號，之後才查得到為什麼。</dd>
+</dl>
+
+<h2>問題：昨天才糾正過，今天又錯</h2>
+<p>你做了一個報表助理。11 月，它回報「營收是 900,000 元」。你告訴它：資料庫的金額單位是<b>分</b>，不是元；營收還要<b>扣掉退款</b>。它說了解。12 月你開了新的 session，再問一次：</p>
+<div class="trace" id="trace"></div>
+<p class="soft">來自 <code>main.ts</code>，答案由假模型照劇本提供，不能證明真的模型看到規則就一定答對。Token 是近似的估算值。</p>
+<p>原因你在 M0-00 就學過：API 是無狀態的，新的 session 從空的 <code>messages</code> 開始。解法看起來很直接，把過去的對話都帶著就好？這會撞上三個問題。</p>
+<ul>
+<li><b>貴。</b>範例的 s1 只有 66 筆紀錄，第一次請求就從約 219 tokens 變成 1,588。累積一百個 session 之後，連 context window 都放不下。</li>
+<li><b>容易看漏。</b>66 筆裡只有兩筆是規則，其他都是用不到的訂單。內容越長，越容易忽略重點（M1-04 的 context rot）。</li>
+<li><b>新舊混在一起。</b>「900,000 元」這個錯誤答案也在歷史裡，後面才是糾正。每次都要模型重新判斷哪一句算數。</li>
+</ul>
+<p>反過來，只留一份筆記，把原始對話丟掉呢？筆記寫錯了，就沒有東西可以核對。沒寫進去的細節，也永遠找不回來。</p>
+
+<h2>做法：四層，各有各的工作</h2>
+<figure><img src="../../assets/img/memory-layers.svg" width="1000" height="470" alt="由下而上四層：transcript 完整留底；memory notes 是挑出來的結論；memory representations 例如 wiki，把筆記整理成互相連結的頁面；injected context 每個 session 自動載入。越往上越小、越常被讀到，下面三層需要時才搜尋或讀取">
+<figcaption>越往上越小，也越常被讀到。每往上一層，都留著回到下層的線索。</figcaption></figure>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="四層記憶"><table style="min-width:680px"><thead><tr><th>層</th><th>內容</th><th>什麼時候寫</th><th>什麼時候讀</th></tr></thead><tbody>
+<tr><td>Injected context</td><td>幾條最常用的規則，加上索引</td><td>由下層挑選</td><td>每個 session 自動載入</td></tr>
+<tr><td>Memory representation</td><td>整理過的頁面，例如 wiki</td><td>背景整理時</td><td>需要某個主題時</td></tr>
+<tr><td>Memory notes</td><td>一條一條的結論</td><td>發現重要的事時</td><td>需要時搜尋</td></tr>
+<tr><td>Transcript</td><td>全部的原始紀錄</td><td>隨時，自動</td><td>查證，或找沒記下的細節</td></tr></tbody></table></div>
+<p>後端也有類似的分工：event log 是事實的來源，資料表和 view 從它算出來，最常用的放進快取。相同的是，<b>上層壞了可以從下層重建，反過來不行</b>。不同的是，view 用固定的 SQL 算出來，記憶的上層由模型整理，可能漏掉或寫錯。所以這裡更需要出處。</p>
+<p>這課處理最底層、筆記和最上層。Wiki 是 <a href="06-memory-notes-and-wiki.html">M2-06</a> 的主題，誰來整理、何時整理是 <a href="07-memory-dreaming-and-lifecycle.html">M2-07</a>。</p>
+
+<h3>1. Transcript：每一筆都有編號，寫了就不改</h3>
+<pre data-lang="text">[s1#1] user：11 月營收多少？
+[s1#2] tool：order_total → 900000
+[s1#3] assistant：11 月營收是 900,000 元。
+[s1#4] user：不對。資料庫的金額單位是分，不是元。
+[s1#5] user：營收也要扣掉退款，財務部的定義是這樣。</pre>
+<p>第 3 筆是錯的，但不能刪掉或改成正確答案。留著它，之後才知道當時為什麼錯。編號由程式產生，上層的每條記憶都用它指回來。</p>
+
+<h3>2. 筆記：記下「以後會需要」的事</h3>
+<p>Session 結束前，請模型挑出值得留下的事，用工具寫入：</p>
+<pre data-lang="json">{ "type": "tool_use", "id": "call_1", "name": "note_write",
+  "input": { "text": "資料庫的金額單位是分，換算成元要除以 100", "source": "s1#4" } }
+
+{ "type": "tool_result", "tool_use_id": "call_1", "content": "已記下 n1" }</pre>
+<p>什麼值得記？可以這樣想：<b>寫下一條記憶，就是在預測以後會用到它。</b>記下一條查證過的事實，等於預測以後的 session 可以直接相信，不必再查一次。猜對了省時間，猜錯了就只是雜訊。</p>
+<p>Anthropic 用寶可夢遊戲觀察不同模型怎麼取捨，各看一次執行，都在大約 10,000 步的時候：</p>
+<table><thead><tr><th></th><th>較早的模型（Sonnet 3.7）</th><th>較新的模型（Fable 5）</th></tr></thead><tbody>
+<tr><td>記憶</td><td>413 個檔案，約 98 萬字元</td><td>10 個檔案，約 4 萬字元</td></tr>
+<tr><td>記什麼</td><td>每場戰鬥、每個道具、每個角色</td><td>目標、計畫、試出來的規則</td></tr>
+<tr><td>結果</td><td>1 枚徽章</td><td>4 枚徽章</td></tr></tbody></table>
+<p>兩個模型的能力本來就不同，所以這不能證明「記得少就會變強」。但看得出原因：遊戲狀態一直在變，記得越細，過期得越快。較早的模型有一段時間連續 17 步都在整理檔案，完全沒有玩遊戲。</p>
+<p>可以整理成一個簡單的判斷：</p>
+<table><thead><tr><th>不用記</th><th>值得記</th></tr></thead><tbody>
+<tr><td>隨時查得到的現況：12 月的訂單總額、目前的庫存</td><td>查不到的規則：單位是分、營收要扣退款</td></tr>
+<tr><td>只和這次有關：某一筆訂單的倉庫</td><td>試過才知道的事：某支 API 一次超過 500 筆會逾時</td></tr></tbody></table>
+
+<h3>3. 注入：小到每次都帶得起</h3>
+<p>下一個 session 的第一次請求長這樣。使用者只問了一句，規則已經在 <code>system</code> 裡：</p>
+<pre data-lang="json">{
+  "system": "你是報表助理。回答要用元，並說明計算方式。\n\n&lt;memory&gt;\n- 資料庫的金額單位是分，換算成元要除以 100（s1#4）\n- 營收要扣掉退款（財務部的定義）（s1#5）\n&lt;/memory&gt;",
+  "messages": [{ "role": "user", "content": "12 月營收多少？" }],
+  "tools": [ { "name": "order_total", … }, { "name": "memory_search", … } ]
+}</pre>
+<p>注入的好處是模型<b>不用知道有東西可以查</b>，它一開始就看得到。代價有三個：</p>
+<ul>
+<li>每個 session 的每次請求都要付這些 token。</li>
+<li>寫錯一條，錯誤就會帶進<b>每一個</b> session。</li>
+<li>放進去不保證模型照做，而且越長越不容易遵守。</li>
+</ul>
+<p>所以這一層要有硬性上限。Claude Code 的自動記憶就是這樣：檔案可以很多，但每次只載入 <code>MEMORY.md</code> 的前 200 行或 25 KB，當成索引，其他的需要時才讀。</p>
+<p>放不下的怎麼辦？<b>要說出來</b>。預算只有 30 tokens 時，範例會組出：</p>
+<pre data-lang="text">- 資料庫的金額單位是分，換算成元要除以 100（s1#4）
+<b>（另有 1 條，用 memory_search 查詢）</b></pre>
+<p>沒有最後這一行，模型會以為記憶只有一條，不會想到要去查。這和 M1-02 的截斷提示是同一個道理。</p>
+
+<h3>4. 回到底層找細節</h3>
+<p>有人問：「為什麼 11 月的報表後來變了？」這件事沒有寫成筆記，但 transcript 還在：</p>
+<pre data-lang="json">{ "type": "tool_use", "id": "call_1", "name": "memory_search", "input": { "keyword": "11 月 30 日" } }
+
+{ "type": "tool_result", "tool_use_id": "call_1",
+  "content": "[s1#6] user：11 月 30 日的資料晚到，那天的數字是 12/2 才補上的。" }</pre>
+<p>所以挑筆記時不必擔心漏掉，漏了只是比較慢，不會消失。</p>
+
+<h2>和前面幾課的分界</h2>
+<p>Module 1 之後，你學過好幾種「把東西留下來」的做法。先看一個定義：跨 session 保留、之後讀得回來的才算 agent memory。照這個定義，<b>壓縮不算</b>，它只是讓同一個工作在新的 context 裡繼續。</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="和前面幾課的比較"><table style="min-width:720px"><thead><tr><th></th><th>留下什麼</th><th>何時寫入</th><th>保存多久</th><th>回答的問題</th></tr></thead><tbody>
+<tr><td>M1-04 Just-in-time</td><td>不留，只有路徑或 id</td><td>不寫入</td><td>這次請求</td><td>現在該讀哪一份？</td></tr>
+<tr><td>M1-05 壓縮</td><td>前面對話的摘要</td><td>Context 快滿時</td><td>這個任務</td><td>怎麼繼續談下去？</td></tr>
+<tr><td>M1-06 外部筆記</td><td>結論與下一步</td><td>任務進行中</td><td>這個任務</td><td>我剛才查到什麼？</td></tr>
+<tr><td>M1-08 狀態與 skill</td><td>中間資料、可執行的程式</td><td>程式成功後</td><td>到不再適用</td><td>這件事怎麼做？</td></tr>
+<tr><td>M2-01 交接</td><td>進度與環境</td><td>每個 session 收工時</td><td>這個專案</td><td>做到哪裡了？</td></tr>
+<tr><td>M2-05 分層記憶</td><td>原始紀錄，加上挑出的知識</td><td>隨時記錄，之後整理</td><td>跨任務、跨專案</td><td>我從過去學到什麼？</td></tr></tbody></table></div>
+<p>它們用的技術常常一樣，都是寫檔案再讀回來。M1-06 的筆記放到任務結束後還留著、給別的任務用，就變成這課的 memory notes。最上層的注入加上按需搜尋，就是 M1-04 的混合策略。</p>
+
+<h2>怎麼請模型寫記憶？</h2>
+<p>直覺會想訂很多規則，例如「只記錄失敗的案例」。Anthropic 在一項資料庫問答的測試試過，結果較強的模型反而退步，失去一大部分記憶帶來的好處。成功的做法和查證過的答案，也是有用的記憶。</p>
+<ul>
+<li><b>較強的模型</b>：說明記憶的用途，例如「值得以後使用的就記下來」，讓它自己判斷。</li>
+<li><b>較弱的模型</b>：需要具體的步驟。同一項測試裡，Sonnet 4.6 加上記憶只從 0.330 進步到 0.364。再要求它「回答前先讀記憶」並「驗證自己的推測」，就到 0.641。它原本常常寫了卻不讀，也不驗證。</li>
+</ul>
+<p>第二點很容易忽略：<b>有寫入，不代表有讀取。</b>檢查記憶有沒有用，要看 transcript 裡它到底讀了沒有。</p>
+
+<h2>代價，以及什麼時候不要用</h2>
+<ul>
+<li><b>每次任務互不相關。</b>翻譯一段文字、分類一封信，沒有東西需要跨 session 保留。</li>
+<li><b>規則早就知道。</b>「單位是分」你現在就能寫進工具說明或 system prompt，不必等 agent 犯錯後自己學。範例是為了示範才沒寫。</li>
+<li><b>真正的資料來源在別處。</b>客人的地址以資料庫為準。記一份副本，遲早和原本的不同。</li>
+<li><b>筆記只有十幾條。</b>一個檔案全部載入就好，不需要分層。</li>
+</ul>
+<h3>失敗模式</h3>
+<table><thead><tr><th>會發生什麼</th><th>處理</th></tr></thead><tbody>
+<tr><td>什麼都記，找東西比做事還久</td><td>只記查不到、以後會用到的</td></tr>
+<tr><td>注入層越長越大</td><td>由程式限制大小，細節移到下層，留下線索</td></tr>
+<tr><td>筆記寫錯，每個 session 都相信它</td><td>附上出處，之後對照 transcript 改正（M2-07）</td></tr>
+<tr><td>規則改了，舊的筆記還在</td><td>用新的取代舊的（M2-06）</td></tr>
+<tr><td>（補充）Transcript 裡有個資或密碼</td><td>寫入前先遮蔽（M1-07），設定存取權限與保存期限（M2-07）</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/02-harnesses-and-memory/05-memory-layers-and-transcripts/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>同一個問題比較三種記憶，再示範回到 transcript 查細節。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試：只能新增、三種做法的結果、出處、預算、查細節</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：transcript log 與 context 組裝器</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡怎麼做</th><th>真實環境</th></tr></thead><tbody>
+<tr><td>模型</td><td><code>main.ts</code> 用 <code>fakeLlm</code>，連「記哪兩條」都是劇本。練習沒有模型</td><td>可能漏記、記錯，或不去查記憶</td></tr>
+<tr><td>儲存</td><td>記憶體裡的陣列，程式結束就消失</td><td>檔案或資料庫，要處理備份與同時寫入</td></tr>
+<tr><td>搜尋</td><td>字串比對，字要完全一樣</td><td>全文檢索，或依意思找的向量搜尋</td></tr>
+<tr><td>Token</td><td><code>approxTokens</code> 的<b>估算值</b>，不是真的 tokenizer，也不是計費依據</td><td>看 API 回傳的 <code>usage</code></td></tr>
+<tr><td>分層</td><td>三層，還沒有 wiki</td><td>依需要增加</td></tr></tbody></table>
+<p>測試通過，證明資料放對了地方、大小受到控制。不能證明模型會因此答對。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">以下片段的換行、註解、型別與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：只能新增。</b></p>
+<pre data-lang="ts">export class TranscriptLog {
+  private entries: Entry[] = [];
+
+  append(session: string, role: Role, text: string): string {
+    const id = `${session}#${this.entries.filter((e) =&gt; e.session === session).length + 1}`;
+    this.entries.push(Object.freeze({ id, session, role, text }));
+    return id;
+  }</pre>
+<p>「不能修改」靠兩件事：類別裡沒有提供修改的方法，而且每一筆都用 <code>Object.freeze</code> 凍結。欄位都是字串，所以凍結一層就夠。練習的紀錄多了陣列，一層就不夠了。</p>
+<p><b>第二段：沒有出處，就不能寫入。</b></p>
+<pre data-lang="ts">const source = stringField(input, "source");
+if (!log.get(source)) throw new Error(`沒有 ${source} 這筆紀錄`);</pre>
+<p>模型填的編號可能是編出來的，由程式查一次。錯誤會變成 <code>is_error</code> 的 <code>tool_result</code>，模型可以改正後再試。這只確認<b>編號存在</b>，沒有確認內容真的支持這條筆記，M2-07 會補上。</p>
+<p><b>第三段：依預算組裝。</b></p>
+<pre data-lang="ts">for (const n of notes) {
+  const line = `- ${n.text}（${n.source}）`;
+  if (approxTokens([...lines, line].join("\n")) &gt; maxTokens) break;
+  lines.push(line);
+}
+const rest = notes.length - lines.length;
+if (rest &gt; 0) lines.push(`（另有 ${rest} 條，用 memory_search 查詢）`);</pre>
+<p>這是簡化的版本，有兩個缺點：最後一行沒有算進預算，所以可能稍微超過；而且遇到第一條放不下的就停，後面短的也沒機會。練習要把兩個都修好。</p>
+
+<h2>確認你真的懂了</h2>
+<p>前四題判斷：這件事要怎麼處理？</p>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：做一個改不動的紀錄，和一個不超支的組裝器</h2>
+<p>打開 <code>exercise.ts</code>，完成兩個函式。</p>
+<h3>1. <code>createLog()</code></h3>
+<p>回傳一個有 <code>append</code>、<code>get</code>、<code>list</code> 的物件，紀錄放在函式裡的區域變數，外面碰不到。真正要小心的是<b>物件的參考</b>：你把同一個物件存進去又交出去，別人改了它，你的紀錄就跟著變。<code>tags</code> 是陣列，<code>{ ...entry }</code> 只複製外層，裡面仍是同一個陣列。<code>structuredClone</code> 會連裡面一起複製，<b>存進去和交出去時都要做</b>。</p>
+<h3>2. <code>assembleContext(log, notes, maxTokens)</code></h3>
+<p>建議分成四步：分出不合格的 → 排序 → 挑選 → 組成文字。</p>
+<ul>
+<li>先寫一個 <code>render(chosen)</code>，把選中的筆記組成<b>最後的完整文字</b>，包括「另有 N 條」。之後每次判斷放不放得下，都量它的結果，就不會漏算標點、換行或最後一行。</li>
+<li>先試「全部放進去」。全放得下時不需要最後一行，所以不能一開始就替它預留位置。</li>
+<li><code>sort</code> 會直接改動原本的陣列。先 <code>filter</code> 或複製再排。</li>
+<li>內容裡的換行要改成空格。否則一條筆記寫著「丙⏎- 假規則（s1#1）」，看起來就像兩條有出處的記憶。</li>
+</ul>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>重複的 id 與空白欄位都拒絕，而且原本的紀錄沒變</td></tr>
+<tr><td>2</td><td>改傳入的物件、<code>get</code> 或 <code>list</code> 的結果，都影響不到紀錄</td></tr>
+<tr><td>3</td><td>沒有來源、來源不存在，或只有一部分存在，都不能注入</td></tr>
+<tr><td>4</td><td>依優先順序，同分維持原順序，每條只占一行</td></tr>
+<tr><td>5</td><td>把上限從 1 試到剛好放得下，每一種都不能超過</td></tr>
+<tr><td>6</td><td>預算太小、沒有筆記、不合理的上限</td></tr></tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 6 項全過：</p>
+<pre data-lang="sh">node --test 02-harnesses-and-memory/05-memory-layers-and-transcripts/exercise.test.ts</pre>
+<p>還沒動手時，6 項都顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 顯示「同一個 id 不能寫第二次」：重複時覆寫或默默忽略了，要拋出錯誤。</li>
+<li>測試 2 顯示「改傳入的物件，不可以影響紀錄」：<code>append</code> 沒有複製，或只複製外層。</li>
+<li>測試 2 顯示「改 list 的結果，不可以影響紀錄」：只複製了陣列，裡面的物件還是同一個。</li>
+<li>測試 4 顯示「不可以修改傳入的 notes」：直接對 <code>notes</code> 用了 <code>sort</code>。</li>
+<li>測試 5 顯示「剛好等於上限，要全部放進去」：把 <code>&lt;=</code> 寫成 <code>&lt;</code>，或一開始就替最後一行預留位置。</li>
+<li>測試 5 顯示「上限 1，實際 14」：最後一行沒有算進預算。</li>
+<li>測試 5 顯示「太長的跳過，繼續試後面的」：遇到放不下的就停了。</li>
+</ul>
+<p>想看三種記憶的完整比較，可以執行：</p>
+<pre data-lang="sh">node 02-harnesses-and-memory/05-memory-layers-and-transcripts/main.ts</pre>
+
+<h2>回想前幾課</h2>
+<p>1. M1-05 的壓縮也會寫下摘要。為什麼不把它當成長期記憶？<br>2. M2-01 說進度檔可能和現況不符，所以開工要先測試。記憶有同樣的問題嗎？<br>3. M0-08 的唯一 key 用來避免重複退款。這課的 <code>id</code> 不能重複，防的是什麼？</p>
+<details><summary>看答案</summary><ol><li>壓縮的目的是讓目前的工作繼續，裡面大多是這次任務的細節。直接留給別的任務，多半是雜訊，也沒有逐條的出處。</li><li>有。記憶是寫下當時的狀況，之後環境可能改變。能便宜查到的現況就查，不要只相信記憶。</li><li>防止改寫歷史。同一個編號若能寫第二次，上層指向它的記憶就會變成引用另一段內容。</li></ol></details>
+
+<h2>接下來</h2>
+<p>現在有了完整的底稿和一小份隨身的重點。但筆記會越來越多，規則也會改：上個月說「退款看 orders 的狀態」，這個月改成看另一張表。兩條都留著，該相信哪一條？<a href="06-memory-notes-and-wiki.html">M2-06</a> 處理過期、矛盾，以及怎麼把散落的筆記整理成找得到路的地圖。</p>
+<p><b>想一件你每次都要重新告訴 AI 工具的事</b>，寫成一條筆記並附上「怎麼知道的」，貼給我，我來看它適合放哪一層。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/components-of-agent-memory#memory-notes">The components of agent memory</a>〉的 Memory notes 到 Steering Claude to write memory。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "沒有記憶": { steps: [
+    ["code", "開新的 session，messages 只有「12 月營收多少？」"],
+    ["model", "要求查詢 12 月的訂單總額"],
+    ["code", "回傳 1200000"],
+    ["model", "回答：12 月營收是 1,200,000 元"]],
+    sum: "合計約 400 tokens（估算）。單位錯了，也沒有扣掉退款，和上個月一模一樣的錯。" },
+  "整包歷史": { steps: [
+    ["code", "把 s1 的 66 筆紀錄全部放進 system"],
+    ["model", "找到兩條規則，要求查總額，再要求查退款"],
+    ["code", "回傳 1200000 與 300000"],
+    ["model", "回答：9,000 元（總額 12,000 元，扣掉退款 3,000 元）"]],
+    sum: "合計約 4,935 tokens（估算）。這次答對，但每次請求都帶著 60 筆無關的訂單，而且會隨著 session 一直增加。" },
+  "分層記憶": { steps: [
+    ["code", "只把兩條筆記放進 system，附上出處"],
+    ["model", "要求查總額，再要求查退款"],
+    ["code", "回傳 1200000 與 300000"],
+    ["model", "回答：9,000 元（總額 12,000 元，扣掉退款 3,000 元）"]],
+    sum: "合計約 828 tokens（估算）。原始的 66 筆還在底層，需要細節時再搜尋。" }
+});
+quiz(document.getElementById("quiz"), ["寫成筆記", "留在 transcript 就好", "寫進工具說明"], [
+  { q: "使用者說：「主管只看總額，報表第一頁不要放明細。」", a: 0, why: "之後每次做報表都會用到，而且從系統查不到。" },
+  { q: "工具回傳了 60 筆訂單的出貨倉庫，這次沒有用到。", a: 1, why: "以後要用再查就好。寫成筆記會過期，還會蓋過真正重要的規則。" },
+  { q: "你在開發時就知道，order_total 回傳的單位是分。", a: 2, why: "已經知道的事，直接寫在模型一定看得到的地方，不必等它犯錯。" },
+  { q: "11 月 30 日的資料晚了兩天，是一次性的意外。", a: 1, why: "只和那一次有關。有人問起時，從 transcript 找得回來。" },
+  { q: "筆記有 40 條，注入的上限只放得下 12 條。該怎麼做？", options: ["放前 12 條，其他的刪掉", "放最重要的 12 條，並註明還有 28 條可以查", "提高上限，40 條全部放進去"], a: 1, why: "不說明，模型不知道還有東西可以查。全部放進去則每次請求都更貴，而且越長越不容易遵守。" },
+  { q: "你發現 transcript 裡，模型上個月給過錯誤的答案。該怎麼處理？", options: ["把那一筆改成正確答案", "刪掉那一筆", "保留原樣，另外新增一筆更正"], a: 2, why: "底層是用來查證的。改掉之後，就沒有人知道當時發生過什麼，依據它寫的筆記也無從核對。" },
+  { q: "你替 agent 加上了記憶，答對率卻沒有變化。先檢查什麼？", options: ["它回答之前，有沒有讀取記憶", "注入的上限能不能再調高", "是不是該規定它只記錄失敗"], a: 0, why: "有寫入不代表有讀取。先看 transcript 確認它讀了沒有，才知道是找不到、沒去找，還是找到了沒有照做。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</body></html>

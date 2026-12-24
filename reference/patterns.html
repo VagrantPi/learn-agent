@@ -309,6 +309,42 @@
 <dd><b>成本</b><span>要重跑比較，換來長期較低的費用與延遲。</span></dd>
 <dd><b>課程</b><span><a href="../lessons/02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04</a></span></dd>
 </dl>
+<h2>跨 session 的記憶</h2>
+<p>同一個專案的進度，用上面的交接檔案就夠了。要跨任務累積經驗，才需要這些。</p>
+<dl class="glossary">
+<dt id="p-memory-layers">分層記憶</dt>
+<dd><b>定義</b><span>完整的 transcript 留在底層，往上是筆記、整理過的頁面，最上面是每個 session 自動載入的幾句。</span></dd>
+<dd><b>後端類比</b><span>Event log、資料表、快取，各自負責不同的讀取需求。</span></dd>
+<dd><b>適合</b><span>長期服務同一群人，經驗要跨任務累積。</span></dd>
+<dd><b>不要用</b><span>每次任務互不相關，或筆記少到一個檔案就放得下。</span></dd>
+<dd><b>失敗時</b><span>注入層太大，就把細節移到下層並留下線索。答錯時沿著出處回到 transcript。</span></dd>
+<dd><b>成本</b><span>儲存便宜，注入層每次請求都要付 token。維護成本隨層數增加。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/02-harnesses-and-memory/05-memory-layers-and-transcripts.html">M2-05</a></span></dd>
+<dt id="p-supersede">筆記取代而不覆蓋</dt>
+<dd><b>定義</b><span>同一個主題只有一條有效，舊的標成被取代並保留。</span></dd>
+<dd><b>後端類比</b><span>資料表保留歷史版本，查詢只取目前有效的那一筆。</span></dd>
+<dd><b>適合</b><span>規則或環境會改變，而且之後可能要追查當時的依據。</span></dd>
+<dd><b>不要用</b><span>隨時查得到的現況，直接查來源就好，不用記。</span></dd>
+<dd><b>失敗時</b><span>同主題出現兩條有效的筆記，就合併，並請模型沿用已有的主題名稱。</span></dd>
+<dd><b>成本</b><span>寫入前多一次檢查，歷史會慢慢變大。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/02-harnesses-and-memory/06-memory-notes-and-wiki.html">M2-06</a></span></dd>
+<dt id="p-memory-wiki">記憶 wiki</dt>
+<dd><b>定義</b><span>把筆記整理成互相連結的頁面，先看索引，再讀需要的頁。</span></dd>
+<dd><b>後端類比</b><span>團隊的內部文件，或事先算好的 materialized view。</span></dd>
+<dd><b>適合</b><span>答案分散在很多份資料，還要比較或判斷。</span></dd>
+<dd><b>不要用</b><span>答案集中在單一文件、內容天天在變，或已經有人維護的文件。</span></dd>
+<dd><b>失敗時</b><span>程式檢查斷掉的連結與出處。多個 agent 整理時，一頁只由一個寫。</span></dd>
+<dd><b>成本</b><span>整理要花不少 token，換來查詢時讀得較少。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/02-harnesses-and-memory/06-memory-notes-and-wiki.html">M2-06</a></span></dd>
+<dt id="p-dreaming">背景整理（dreaming）</dt>
+<dd><b>定義</b><span>沒有人在等的時候，由模型對照 transcript 改正與整理記憶，程式核對後才寫入。</span></dd>
+<dd><b>後端類比</b><span>半夜的批次作業，加上寫入前的驗證與 transaction。</span></dd>
+<dd><b>適合</b><span>有保留 transcript，而且筆記多到人看不完。</span></dd>
+<dd><b>不要用</b><span>沒有原始紀錄可以對照，或筆記少到能自己檢查。</span></dd>
+<dd><b>失敗時</b><span>整批不套用，保留原本的記憶。記下被擋的理由，用來改善 prompt。</span></dd>
+<dd><b>成本</b><span>沒有人使用時也在花 token，但不增加使用者的等待。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/02-harnesses-and-memory/07-memory-dreaming-and-lifecycle.html">M2-07</a></span></dd>
+</dl>
 <h2>上線前檢查</h2>
 <ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>
 </main><script src="../assets/curriculum.js"></script><script src="../assets/progress.js"></script><script src="../assets/nav.js"></script><script src="../assets/install.js"></script>

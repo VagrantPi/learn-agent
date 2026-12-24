@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="440" fill="#fff"/>
+<g fill="#33342f" font-size="20"><text x="240" y="34">筆記：每個主題只有一個答案</text><text x="745" y="34">Wiki：相關的答案找得到彼此</text></g>
+<path d="M490 20V420" stroke="#d9dad2" stroke-width="2" stroke-dasharray="6 6"/>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M130 158V202"/><path d="M350 158V202"/><path d="M240 260H218"/><path d="M745 138V166H610V202"/><path d="M745 138V166H880V202"/><path d="M610 292V332"/><path d="M464 260H510"/></g>
+<rect x="30" y="60" width="200" height="94" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="130" y="102" font-weight="700" fill="#33342f">s1#2</text><text x="130" y="130" font-size="17" fill="#5b5d54">orders 的狀態</text>
+<rect x="250" y="60" width="200" height="94" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="350" y="102" font-weight="700" fill="#33342f">s2#1</text><text x="350" y="130" font-size="17" fill="#5b5d54">改看 refunds 表</text>
+<rect x="30" y="210" width="186" height="100" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="123" y="242" font-weight="700" fill="#b8431f">n2 舊筆記</text><text x="123" y="270" font-size="17" fill="#5b5d54">標成被取代</text><text x="123" y="294" font-size="17" fill="#5b5d54">留著供查證</text>
+<rect x="248" y="210" width="214" height="100" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="355" y="242" font-weight="700" fill="#3f7a1d">n5 新筆記</text><text x="355" y="270" font-size="17" fill="#5b5d54">目前有效</text><text x="355" y="294" font-size="17" fill="#5b5d54">記著出處 s2#1</text>
+<g fill="#33342f" font-size="17"><text x="240" y="350">一般查詢只看得到 n5</text><text x="240" y="378">查歷史才看得到 n2 → n5</text></g>
+<rect x="645" y="56" width="200" height="80" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="745" y="91" font-weight="700" fill="#5a4fae">index</text><text x="745" y="119" font-size="17" fill="#5b5d54">先看這一頁</text>
+<rect x="515" y="210" width="190" height="80" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="610" y="245" font-weight="700" fill="#3f7a1d">營收</text><text x="610" y="273" font-size="17" fill="#5b5d54">定義與算法</text>
+<rect x="785" y="210" width="190" height="80" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="880" y="245" font-weight="700" fill="#3f7a1d">關帳</text><text x="880" y="273" font-size="17" fill="#5b5d54">數字何時確定</text>
+<rect x="515" y="340" width="190" height="80" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="610" y="375" font-weight="700" fill="#3f7a1d">退款資料</text><text x="610" y="403" font-size="17" fill="#5b5d54">查 refunds 表</text>
+<g fill="#33342f" font-size="17"><text x="835" y="374">沿著連結，</text><text x="835" y="400">只讀需要的頁面</text></g>
+</svg>

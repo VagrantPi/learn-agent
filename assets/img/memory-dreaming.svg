@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="440" fill="#fff"/>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M212 100H262"/><path d="M462 100H512"/><path d="M732 100H782"/><path d="M880 152V262"/><path d="M772 315H722"/><path d="M522 315H472"/><path d="M262 315H222"/></g>
+<rect x="20" y="50" width="190" height="100" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="115" y="95" font-weight="700" fill="#33342f">Transcript</text><text x="115" y="123" font-size="17" fill="#5b5d54">加上現有的筆記</text>
+<rect x="270" y="50" width="190" height="100" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="365" y="95" font-weight="700" fill="#3f7a1d">模型整理</text><text x="365" y="123" font-size="17" fill="#5b5d54">背景執行，沒人在等</text>
+<rect x="520" y="50" width="210" height="100" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="625" y="95" font-weight="700" fill="#33342f">提案</text><text x="625" y="123" font-size="17" fill="#5b5d54">內容，附上逐字引文</text>
+<rect x="790" y="50" width="190" height="100" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="885" y="82" font-weight="700" fill="#5a4fae">程式核對</text><text x="885" y="110" font-size="17" fill="#5b5d54">引文存在嗎？</text><text x="885" y="134" font-size="17" fill="#5b5d54">來源可信嗎？</text>
+<rect x="780" y="270" width="200" height="90" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="880" y="310" font-weight="700" fill="#5a4fae">寫入複本</text><text x="880" y="338" font-size="17" fill="#5b5d54">舊筆記標成被取代</text>
+<rect x="530" y="270" width="190" height="90" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="625" y="310" font-weight="700" fill="#5a4fae">整批成功？</text><text x="625" y="338" font-size="17" fill="#5b5d54">失敗就丟掉複本</text>
+<rect x="280" y="270" width="190" height="90" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="375" y="310" font-weight="700" fill="#5a4fae">替換記憶</text><text x="375" y="338" font-size="17" fill="#5b5d54">一次換掉</text>
+<rect x="20" y="270" width="200" height="90" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="120" y="310" font-weight="700" fill="#33342f">下一個 session</text><text x="120" y="338" font-size="17" fill="#5b5d54">讀到改正後的內容</text>
+<g fill="#33342f" font-size="18"><text x="930" y="214">有依據</text></g>
+<path d="M810 152V200H650" fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"/>
+<rect x="390" y="170" width="250" height="62" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="515" y="209" font-weight="700" fill="#b8431f">擋下，並記錄理由</text>
+<g fill="#33342f" font-size="18"><text x="500" y="410">模型決定要改什麼，程式決定能不能改</text></g>
+</svg>

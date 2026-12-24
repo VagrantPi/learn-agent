@@ -73,7 +73,7 @@ const CURRICULUM = {
       label: "Module 2",
       title: "長任務 Harness 與記憶層",
       summary: "讓 agent 跨越多個 context 接力工作，每一步都能驗證、能退回，也接得下去。",
-      status: "in-progress",
+      status: "done",
       units: [
         {
           code: "2A",
@@ -93,7 +93,26 @@ const CURRICULUM = {
             { code: "M2-04", title: "動手前，先說好怎樣算完成", short: "Sprint contract 與校準", summary: "可驗證的契約、硬性門檻、誤放行與誤攔截，以及拿掉多餘的零件", path: "lessons/02-harnesses-and-memory/04-sprint-contract-and-calibration.html", codePath: "code/02-harnesses-and-memory/04-sprint-contract-and-calibration" },
           ],
         },
-        { code: "2C", title: "The components of agent memory（2026/11）", sourceUrl: "https://www.anthropic.com/research/components-of-agent-memory", lessons: [] },
+        {
+          code: "2C",
+          title: "The components of agent memory（2026/11）",
+          sourceUrl: "https://www.anthropic.com/research/components-of-agent-memory",
+          lessons: [
+            { code: "M2-05", title: "全部留底，只帶重點", short: "分層記憶與 transcript", summary: "四層記憶、什麼值得記，以及依預算組裝每次都要帶的內容", path: "lessons/02-harnesses-and-memory/05-memory-layers-and-transcripts.html", codePath: "code/02-harnesses-and-memory/05-memory-layers-and-transcripts" },
+            { code: "M2-06", title: "舊的別刪，但要知道哪個算數", short: "會更新的筆記與 wiki", summary: "取代過期的筆記、保留歷史與出處，以及 wiki 什麼時候有用", path: "lessons/02-harnesses-and-memory/06-memory-notes-and-wiki.html", codePath: "code/02-harnesses-and-memory/06-memory-notes-and-wiki" },
+            { code: "M2-07", title: "趁沒人等的時候，把記憶整理好", short: "背景整理與生命週期", summary: "背景整理、寫入前的關卡、過期與刪除，以及 Module 2 總結", path: "lessons/02-harnesses-and-memory/07-memory-dreaming-and-lifecycle.html", codePath: "code/02-harnesses-and-memory/07-memory-dreaming-and-lifecycle" },
+          ],
+        },
+      ],
+    },
+    {
+      id: "m3",
+      label: "Module 3",
+      title: "評估 agent",
+      summary: "用評估確認改動真的有幫助",
+      status: "planned",
+      units: [
+        { code: "3A", title: "Demystifying evals for AI agents（2026/01）", sourceUrl: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents", lessons: [] },
       ],
     },
   ],

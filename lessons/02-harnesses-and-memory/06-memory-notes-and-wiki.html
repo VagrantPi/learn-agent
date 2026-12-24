@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M2-06：會更新的筆記與 wiki</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/components-of-agent-memory#dreaming-can-build-new-memory-representations">原文（選讀）</a></nav>
+<main>
+<h1>舊的別刪，但要知道哪個算數</h1>
+<p class="lead">筆記累積之後，會出現兩個問題：新舊說法互相矛盾，以及東西太多找不到。這課先讓每個主題只有一個目前的答案，舊的留著供查證；再把散落的筆記整理成互相連結的 wiki，讓 agent 沿著連結找到需要的部分。學完後，你能處理過期的記憶，也能判斷什麼時候值得做 wiki、什麼時候搜尋就夠了。</p>
+<p>先備知識：<a href="05-memory-layers-and-transcripts.html">M2-05</a> 的四層記憶與出處、<a href="../01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04</a> 的按需載入，以及 <a href="../00-foundations/02-augmented-llm.html">M0-02</a> 的檢索。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Superseded（被取代）</dt><dd>這條記憶曾經正確，現在有更新的版本。像資料表裡把舊版本標成無效，而不是直接 <code>UPDATE</code> 蓋掉。</dd>
+<dt>Memory drift（記憶漂移）</dt><dd>記憶沒有變，但外面的環境變了，所以它慢慢變成錯的。像程式改了，註解沒有跟著改。</dd>
+<dt>Knowledge wiki（知識 wiki）</dt><dd>由模型撰寫、維護的一組頁面，每頁整理一個主題，並連到相關的頁面。像團隊的內部文件，只是作者是 agent。</dd>
+<dt>Index（索引頁）</dt><dd>列出有哪些頁面、各自在講什麼。像文件的目錄，agent 先看它，再決定要讀哪一頁。</dd>
+<dt>Dangling link（斷掉的連結）</dt><dd>連到不存在的頁面。像指向已刪除資料的 foreign key。</dd>
+<dt>Semantic search（語意搜尋）</dt><dd>依意思找資料，而不是比對文字。用「銷售額」也能找到寫著「營收」的內容。像會自動處理同義詞的搜尋引擎，但它找的是「相近」，不保證正確。</dd>
+<dt>Lost update（更新遺失）</dt><dd>兩個人同時修改同一份資料，後存的蓋掉先存的。和資料庫的 lost update 是同一個問題。</dd>
+</dl>
+
+<h2>問題：兩條筆記都說自己是對的</h2>
+<p>報表助理在 11 月記下：「退款看 <code>orders.status = refunded</code>。」12 月，系統改版，退款改記在 <code>refunds</code> 表，舊欄位不再更新。Agent 又記了一條新的。現在記憶裡有兩條：</p>
+<pre data-lang="text">- 退款看 orders.status = refunded
+- 退款看 refunds 表，orders.status 已停止更新</pre>
+<p>這裡第二條剛好寫了「已停止更新」。如果沒寫，或搜尋時只找到第一條，agent 就會用停止更新的欄位算營收。<b>程式不會報錯，數字看起來也很合理</b>，只是退款少算了。</p>
+<div class="trace" id="trace"></div>
+<p class="soft">示意的過程，用來比較三種做法，不是量測真的模型。</p>
+<p>兩種直覺的做法都有問題：</p>
+<ul>
+<li><b>兩條都留。</b>每次讀到的人都要自己判斷，而且有時候只會看到其中一條。</li>
+<li><b>直接覆寫。</b>現在是對的，但有人問「11 月的報表為什麼和現在算的不同」，就沒有答案了。如果新的那條其實寫錯，也回不去。</li>
+</ul>
+
+<h2>做法一：取代，不是覆寫</h2>
+<p>每條筆記有一個<b>主題</b>。同一個主題同時只有一條有效，新的進來時，舊的標成被取代，並指向新的：</p>
+<pre data-lang="json">{ "id": "n2", "topic": "退款資料", "text": "退款看 orders.status = refunded",
+  "source": "s1#2", <b>"supersededBy": "n5"</b> }
+
+{ "id": "n5", "topic": "退款資料", "text": "退款看 refunds 表，orders.status 已停止更新",
+  "source": "s2#1" }</pre>
+<table><thead><tr><th>誰在問</th><th>看到什麼</th></tr></thead><tbody>
+<tr><td>一般查詢：「退款怎麼算？」</td><td>只有 n5</td></tr>
+<tr><td>追查原因：「11 月是怎麼算的？」</td><td>n2 → n5 的完整歷史</td></tr>
+<tr><td>懷疑筆記有錯</td><td>沿著 <code>source</code> 回到 transcript 看原話</td></tr></tbody></table>
+<p class="soft">（補充）用標記取代、保留舊版本，是資料工程常見的做法，不是文章的規定。文章談的是同一個問題：筆記可能一開始就寫錯，也可能因為環境改變而過期，所以要能對照原始紀錄改正。</p>
+<h3>主題由誰決定？</h3>
+<p>程式只看得出<b>主題名稱一不一樣</b>。模型這次寫「退款資料」，下次寫「退款來源」，程式就以為是兩件事，兩條都有效。所以整理新的對話時，要把已有的主題一起送過去，請它沿用：</p>
+<pre data-lang="text">&lt;existing&gt;
+- 金額單位：資料庫的金額單位是分
+- 退款資料：退款看 orders.status = refunded
+- 營收定義：營收 = 訂單總額 - 退款
+- 關帳日：每月 5 日關帳，之後數字不變
+&lt;/existing&gt;
+&lt;transcript&gt;
+[s2#1] user：這週開始，退款改記在 refunds 表，orders.status 不再更新。
+&lt;/transcript&gt;</pre>
+<p>這樣能減少問題，不能完全避免。剩下的要靠定期整理時，由模型找出意思相同的筆記再合併（M2-07）。</p>
+<h3>新的一定是對的嗎？</h3>
+<p>不一定。如果新的說法來自模型自己的猜測，舊的來自財務部，就不該取代。判斷依據的可靠程度，也是 M2-07 的內容。這課先假設每條都有人確認過。</p>
+
+<h2>做法二：把筆記整理成 wiki</h2>
+<p>問題的答案常常分散在好幾條筆記。「12 月的銷售額怎麼算？現在可以寄出去嗎？」需要營收的定義、退款的查法、單位，還有關帳日。只用搜尋，你得先猜到這四個關鍵字。</p>
+<figure><img src="../../assets/img/memory-notes-wiki.svg" width="1000" height="440" alt="左邊 transcript 整理成筆記，同主題的舊筆記被標成被取代；右邊筆記整理成 wiki，index 連到營收與關帳，營收再連到退款資料；查詢時先看 index，再沿連結讀需要的頁面">
+<figcaption>左半邊讓每個主題只有一個答案；右半邊讓相關的答案找得到彼此。</figcaption></figure>
+<p>Wiki 的每一頁整理一個主題，主張後面附出處，相關的頁面互相連結：</p>
+<pre data-lang="text">index      - [[營收]]：定義與算法
+           - [[退款資料]]：去哪裡查
+           - [[關帳]]：數字什麼時候確定
+
+營收       營收 = 訂單總額 - 退款（s1#2）。單位是分，要除以 100（s1#1）。
+           退款的查法見 [[退款資料]]。
+
+退款資料   查 refunds 表（s2#1）。舊做法是看 orders.status，已停止更新（s1#2）。
+           用在 [[營收]]。</pre>
+<p>查詢時，<code>system</code> 只放 index。模型看到「營收：定義與算法」，就知道「銷售額」該從那裡查起，再沿著連結讀下去：</p>
+<pre data-lang="json">{ "type": "tool_use", "id": "call_1", "name": "page_read", "input": { "name": "營收" } }
+
+{ "type": "tool_result", "tool_use_id": "call_1",
+  "content": "營收 = 訂單總額 - 退款（s1#2）。單位是分，要除以 100（s1#1）。退款的查法見 [[退款資料]]。" }</pre>
+<p>範例依序讀了營收、退款資料、關帳三頁，才答得完整：怎麼算，以及 1/5 關帳前數字還會變，建議之後再寄。這就是 M1-04 的按需載入，連結告訴它下一步可以往哪裡走。</p>
+
+<h3>Wiki 是慢慢長出來的</h3>
+<p>第一版很少完整。模型常常先寫下連結，以為之後會有那一頁，或用了不同的頁名。範例的第一輪就有一個：</p>
+<pre data-lang="text">營收 連到不存在的頁面 退款</pre>
+<p>這種問題<b>程式就查得出來</b>。把清單交給下一輪，模型補上「退款資料」頁，並改掉連結。Anthropic 的實驗也遇過一樣的狀況：九個連結指向不存在的頁面，第二輪改指到同一份文件的正確頁面，還新增了索引頁。</p>
+<p>整理是持續的工作，不是做一次就好。他們用一家公司約 35 萬個內部檔案做實驗，準備 25 題，反覆整理 128 個 session：</p>
+<table><thead><tr><th></th><th>整理 2 個 session 後</th><th>整理 128 個 session 後</th></tr></thead><tbody>
+<tr><td>只用 wiki</td><td>13%</td><td>48%</td></tr>
+<tr><td>Wiki 加搜尋工具</td><td>54%</td><td>61%</td></tr>
+<tr><td>只用搜尋工具</td><td colspan="2">53%（不受 wiki 影響）</td></tr></tbody></table>
+<p>數字是符合評分標準的比例。可以讀出兩件事：<b>wiki 補充搜尋，不是取代搜尋</b>；只整理一點點時，幾乎沒有幫助。兩個一起用，每題也省下約 20,000 tokens。但整理本身也要花 token，這筆帳要一起算。</p>
+
+<h2>什麼時候 wiki 沒有用？</h2>
+<p>同一篇文章也列出了效果不好的情況：</p>
+<table><thead><tr><th>情況</th><th>結果</th><th>原因</th></tr></thead><tbody>
+<tr><td>答案分散在好幾份文件，還要判斷或計算</td><td>有明顯幫助：87% 對 73%</td><td>關聯已經事先整理好</td></tr>
+<tr><td>答案都在同一份文件，搜尋就找得到</td><td>沒有明顯差別</td><td>不需要地圖也找得到</td></tr>
+<tr><td>Wiki 寫得比原始資料還多</td><td>失去意義</td><td>什麼都抄進去，等於沒有整理</td></tr></tbody></table>
+<p>最後一種實際發生過：115 KB 的文件，做出 203 KB 的 wiki，是原本的 1.77 倍。像畫了一張和城市一樣大的地圖。</p>
+<p>以下情況先不要做 wiki：</p>
+<ul>
+<li><b>筆記只有幾十條。</b>直接搜尋，或全部載入。</li>
+<li><b>內容每天都在變。</b>整理的速度追不上，讀到的永遠是舊的。</li>
+<li><b>已經有人維護的文件。</b>直接讓 agent 搜尋那一份，不要再做一個會不同步的副本。</li>
+<li><b>必須逐字精確。</b>合約條款要引用原文，摘要會漏掉關鍵的字。</li>
+</ul>
+<h3>多個 agent 一起整理，會互相覆蓋</h3>
+<p>為了加快速度，你可能讓四個 agent 同時整理四份合約，寫進同一張表。文章裡的例子，57 項重要條款最後只留下 41 項。原因有兩個：後存的蓋掉先存的（lost update），而且條款被改寫成摘要。</p>
+<p>改成<b>一份合約一頁、一頁只由一個 agent 寫，並逐字引用</b>之後，57 項全部留下。和 M1-06 一樣，先把要寫的地方分開，就不需要處理鎖定。</p>
+<p>這也說明整理的指示要寫出<b>什麼最重要</b>。一開始的指示沒有提到條款要完整，模型就當成一般內容摘要掉了。</p>
+<h3>其他代價</h3>
+<ul>
+<li><b>整理可能出錯。</b>Wiki 是模型寫的，看起來越完整，越容易讓人直接相信。所以每個主張都要留出處。</li>
+<li><b>筆記更新了，wiki 還是舊的。</b>它是另一份副本，要記得一起更新。</li>
+<li><b>多幾次來回。</b>沿著連結讀三頁，就是三次請求。</li>
+</ul>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/02-harnesses-and-memory/06-memory-notes-and-wiki/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>三段：筆記取代、建立 wiki、沿連結查詢。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>6 項測試，確認三段的結果</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：筆記管理器</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
+<tr><td><code>../05-memory-layers-and-transcripts/main.ts</code></td><td>沿用 M2-05 的 <code>TranscriptLog</code></td></tr></tbody></table>
+
+<h3>哪些是真的，哪些是假的？</h3>
+<ul>
+<li><b>整理筆記、寫 wiki、查詢都用 <code>fakeLlm</code>。</b>主題剛好取得一致、第二輪剛好修好連結，都是劇本。真的模型可能取不同的名稱、漏掉重點。</li>
+<li><b>搜尋只比對文字。</b>用「銷售額」找不到任何筆記，雖然「營收」那一條就是答案。真實環境會用全文檢索或語意搜尋。語意搜尋處理得了同義詞，但也會找到「意思相近、其實不相干」的內容，而且這裡沒有示範。</li>
+<li><b><code>lint</code> 只檢查結構</b>：連結存不存在、出處有沒有這個編號、從 index 走不走得到。寫錯的內容它看不出來。</li>
+<li><b>沒有同時寫入。</b>更新遺失只在課文說明，程式沒有重現。</li>
+<li><b>練習沒有模型</b>，主題由測試直接給。Token 是 <code>approxTokens</code> 的估算值，不是計費依據。</li>
+</ul>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">以下片段的換行、註解、型別與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：取代。</b></p>
+<pre data-lang="ts">const note: Note = { id: `n${notes.length + 1}`, ...input };
+const old = notes.find((n) =&gt; n.topic === input.topic &amp;&amp; !n.supersededBy);
+if (old) old.supersededBy = note.id;
+notes.push(note);</pre>
+<p>這個版本會<b>自動</b>取代同主題的舊筆記，寫起來方便，但呼叫的人可能沒發現自己蓋掉了什麼。練習改成兩個分開的操作：<code>add</code> 遇到重複就報錯，要取代必須明確呼叫 <code>supersede</code>。</p>
+<p><b>第二段：全部檢查完，才開始寫入。</b></p>
+<pre data-lang="ts">for (const n of found) if (!log.get(n.source)) throw new Error(`沒有 ${n.source} 這筆紀錄`); // 全部檢查完才寫入
+return found.map((n) =&gt; record(notes, n));</pre>
+<p>如果邊檢查邊寫，第三條出錯時，前兩條已經進去了，重跑一次又會再寫一遍。</p>
+<p><b>第三段：檢查 wiki 的結構。</b></p>
+<pre data-lang="ts">const seen = new Set(["index"]);
+for (const name of seen) for (const l of linksOf(wiki[name] ?? "")) seen.add(l); // 走訪時加入的項目，也會被走訪到
+return [...problems, ...Object.keys(wiki).filter((n) =&gt; !seen.has(n)).map((n) =&gt; `從 index 走不到 ${n}`)];</pre>
+<p>從 index 出發，把走得到的頁面都記下來。JavaScript 的 <code>Set</code> 在走訪途中加入新項目，也會輪到它，所以一個迴圈就能走完整張圖。走不到的頁面等於不存在，因為 agent 只會從 index 開始找。</p>
+<p>檢查結果會放進下一輪的輸入，這就是 M0-07 的回饋迴圈，只是評估的一方是程式。</p>
+
+<h2>確認你真的懂了</h2>
+<p>前四題判斷：這條新資訊進來時，該怎麼處理？</p>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：做一個不會自相矛盾的筆記管理器</h2>
+<p>打開 <code>exercise.ts</code>，完成 <code>createNotes(hasSource)</code>。它回傳四個方法，共用函式裡的一個陣列。</p>
+<h3>1. <code>add</code> 與 <code>supersede</code></h3>
+<p>兩者的檢查大部分相同，先寫一個共用的函式：<b>只檢查並建立新筆記，不寫入</b>。所有檢查都通過之後，才修改陣列。這樣失敗時自然不會留下任何改變。</p>
+<table><thead><tr><th>呼叫</th><th>結果</th></tr></thead><tbody>
+<tr><td><code>add</code> 主題 <code>Refund</code></td><td>建立 n1</td></tr>
+<tr><td>再 <code>add</code> 主題 <code>" refund "</code></td><td>拋出錯誤，訊息提到 n1，因為是同一個主題</td></tr>
+<tr><td><code>supersede("n1", …)</code></td><td>建立 n2，n1 改成 <code>superseded</code> 並指向 n2</td></tr>
+<tr><td>再 <code>supersede("n1", …)</code></td><td>拋出錯誤，n1 已經不是目前的答案</td></tr></tbody></table>
+<p>最後一列為什麼要擋？假設兩個程式都讀到 n1，也都想更新它。如果都允許，就會出現兩條有效的筆記。拒絕第二個，它就必須重新讀取最新的 n2 再決定。這和資料庫的樂觀鎖（更新時檢查版本還是不是我讀到的那一版）是同一個想法。</p>
+<h3>2. <code>history</code> 與 <code>search</code></h3>
+<ul>
+<li>新的在前：反轉新增的順序就好。不要用 <code>id</code> 的字串排序，那會讓 <code>n10</code> 排在 <code>n9</code> 的後面。</li>
+<li>兩個上限都要遵守，剛好等於可以。遇到放不下的就停，<b>不跳過</b>。</li>
+<li><code>more</code> 告訴呼叫的人還有幾條沒看到，所以就算第一條就放不下，也不會誤以為沒有資料。</li>
+</ul>
+<p>為什麼 M2-05 可以跳過太長的，這裡不行？那裡依重要性排，少一條、多一條都行，而且會註明。這裡依新舊排，跳過最新的一條，讀到的人會把第二新的當成最新。</p>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>每個來源都要存在；失敗不會用掉編號</td></tr>
+<tr><td>2</td><td>大小寫與前後空白不同，仍是同一個主題</td></tr>
+<tr><td>3</td><td>連續取代兩次的歷史正確，不能取代舊的或別的主題</td></tr>
+<tr><td>4</td><td>取代失敗時，原本的仍然有效</td></tr>
+<tr><td>5</td><td>不含被取代的，順序、數量與 token 上限都正確</td></tr>
+<tr><td>6</td><td>改傳入或回傳的物件，都影響不到裡面</td></tr></tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 6 項全過：</p>
+<pre data-lang="sh">node --test 02-harnesses-and-memory/06-memory-notes-and-wiki/exercise.test.ts</pre>
+<p>還沒動手時，6 項都顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 顯示「沒有擋下：其中一個來源不存在」：只檢查了第一個來源。</li>
+<li>測試 2 顯示「「 refund 」是同一個主題，訊息要寫出 n1」：比較前沒有去掉空白或統一大小寫。</li>
+<li>測試 3 顯示「已經被取代的，不能再取代一次」：沒有檢查 <code>status</code>。</li>
+<li>測試 4 顯示「失敗後不可以留下一半的改變」：先改了舊的，才檢查新的。</li>
+<li>測試 5 顯示「不含被取代的 n11，而且 n10 比 n9 新」：混入舊的筆記，或用字串排序。</li>
+<li>測試 5 顯示「遇到放不下的就停，不跳過」：用了 <code>continue</code>，應該停止。</li>
+<li>測試 6 顯示「改 history 回傳的物件」：沒有複製，或只複製外層，<code>sources</code> 還是同一個陣列。</li>
+</ul>
+<p>想看筆記、兩輪 wiki 與查詢的過程，可以執行：</p>
+<pre data-lang="sh">node 02-harnesses-and-memory/06-memory-notes-and-wiki/main.ts</pre>
+
+<h2>回想前幾課</h2>
+<p>1. M1-08 的 skill 也有索引和內文。它和 wiki 頁面存的東西有什麼不同？<br>2. M2-04 把談定的契約凍結，這課的筆記卻可以被取代。為什麼？<br>3. M1-02 說工具回傳要註明「還有幾筆」。這課的哪個欄位做同樣的事？</p>
+<details><summary>看答案</summary><ol><li>Skill 存「怎麼做」，是可以執行的步驟；wiki 存「是什麼」，是事實與它們的關聯。載入的方式相同，都是先看索引，再讀內文。</li><li>契約是驗收的標準，中途改變就失去作用。筆記描述外面的世界，世界變了就要更新。但兩者都不允許無聲地改掉：筆記要留下舊版本。</li><li><code>search</code> 的 <code>more</code>。</li></ol></details>
+
+<h2>接下來</h2>
+<p>這課的整理工作都是我們手動呼叫的。真實環境裡，誰來對照原文、合併重複、修好連結？使用者在等答案時做這些，太慢；完全交給模型，又可能把猜測寫成事實。<a href="07-memory-dreaming-and-lifecycle.html">M2-07</a> 把它移到背景執行，並在寫入前設一道程式的關卡。</p>
+<p><b>找一條你團隊文件裡已經過期的說明</b>，寫出新的版本、出處，以及舊的該怎麼標示，貼給我，我來看半年後的人會不會誤用。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/components-of-agent-memory#dreaming-can-build-new-memory-representations">The components of agent memory</a>〉的 Dreaming can build new memory representations 與之後兩節。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "兩條都留": { steps: [
+    ["code", "記憶裡有兩條退款的筆記，都沒有標示新舊"],
+    ["model", "搜尋「退款」，剛好只讀了第一條"],
+    ["model", "要求用 orders.status 查退款"],
+    ["code", "欄位已經停止更新，只回傳改版前的退款"],
+    ["model", "回答一個看起來很合理的數字"]],
+    sum: "沒有任何錯誤訊息，營收卻多算了。這種錯最難發現。" },
+  "直接覆寫": { steps: [
+    ["code", "新的筆記蓋掉舊的，只剩 refunds 表"],
+    ["model", "用 refunds 表計算，12 月的數字正確"],
+    ["model", "被問到：「11 月的報表為什麼對不起來？」"],
+    ["code", "舊的做法已經不見了，查不到"]],
+    sum: "現在是對的，但說不出以前為什麼不同。新的那條若是寫錯，也回不去。" },
+  "標成被取代": { steps: [
+    ["code", "n5 取代 n2，n2 留著並指向 n5"],
+    ["model", "搜尋只看得到 n5，用 refunds 表計算"],
+    ["model", "被問到 11 月，改查「退款資料」的歷史"],
+    ["code", "回傳 n2 → n5，以及各自的出處"],
+    ["model", "回答：11 月用舊欄位計算，12 月改版後換了資料表"]],
+    sum: "平常只有一個答案，需要時又查得到過去。" }
+});
+quiz(document.getElementById("quiz"), ["新增一條", "取代舊的", "不寫入"], [
+  { q: "已有「關帳日：每月 5 日」。財務部通知：從明年起改成每月 3 日。", a: 1, why: "同一個主題有了新的答案。舊的留著，之後查去年的報表還用得到。" },
+  { q: "已有「金額單位」。使用者說：「報表的時區要用台北時間。」", a: 0, why: "這是新的主題，和單位沒有衝突。" },
+  { q: "剛才查到 12 月目前有 3 筆退款。", a: 2, why: "隨時查得到，而且明天就變了。記下來只會過期。" },
+  { q: "已有「退款資料：看 refunds 表」。Agent 自己推測：「退款可能也記在 logs 裡。」", a: 2, why: "沒有依據的推測，不能取代確認過的規則。先去查證，有了出處再寫。" },
+  { q: "兩個程式同時讀到 n1，都想更新它。第二個呼叫 supersede(\"n1\") 時該發生什麼事？", options: ["成功，以最後寫入的為準", "拋出錯誤，要它重新讀取最新的那條", "兩條都標成有效，之後再整理"], a: 1, why: "第二個程式看到的已經是舊資料。以最後寫入為準，會默默蓋掉第一個的更新；兩條都有效，就回到一開始的問題。" },
+  { q: "你有 40 份產品規格，問題多半是「A 產品的重量是多少」，答案都在單一份文件裡。該做 wiki 嗎？", options: ["做，整理過一定比較好找", "先不要，搜尋就夠了", "做，並把所有規格都抄進去"], a: 1, why: "Wiki 的好處在於串起分散的資訊。答案集中在一份文件時，實驗沒有看到明顯的幫助，只是多花整理的成本。" },
+  { q: "四個 agent 要一起整理 20 份合約。哪一種安排比較好？", options: ["一起寫同一張總表，方便比較", "每份合約一頁，一頁只由一個 agent 寫", "輪流修改同一頁，最後再校對"], a: 1, why: "分開寫就不會互相覆蓋。需要總表時，等每一頁都完成，再由一個 agent 或程式彙整。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</body></html>

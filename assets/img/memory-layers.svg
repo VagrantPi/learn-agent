@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="470" fill="#fff"/>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M400 358V326"/><path d="M400 248V216"/><path d="M400 138V106"/></g>
+<rect x="280" y="20" width="240" height="84" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="400" y="57" font-weight="700" fill="#5a4fae">Injected context</text><text x="400" y="85" font-size="17" fill="#5b5d54">幾條規則，加上索引</text>
+<rect x="220" y="130" width="360" height="84" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="400" y="167" font-weight="700" fill="#3f7a1d">Memory representation</text><text x="400" y="195" font-size="17" fill="#5b5d54">例如 wiki，整理成頁面</text>
+<rect x="150" y="240" width="500" height="84" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="400" y="277" font-weight="700" fill="#3f7a1d">Memory notes</text><text x="400" y="305" font-size="17" fill="#5b5d54">一條一條的結論，附上出處</text>
+<rect x="70" y="350" width="660" height="90" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="400" y="390" font-weight="700" fill="#33342f">Transcript</text><text x="400" y="418" font-size="17" fill="#5b5d54">完整的原始紀錄，只新增、不修改</text>
+<g stroke="#d9dad2" stroke-width="2" stroke-dasharray="6 6"><path d="M530 62H760"/><path d="M590 172H760"/><path d="M660 282H760"/><path d="M740 395H760"/></g>
+<g fill="#33342f" font-size="18"><text x="875" y="56">每個 session</text><text x="875" y="80">自動載入</text><text x="875" y="166">需要某個主題時</text><text x="875" y="190">才讀那幾頁</text><text x="875" y="276">需要時搜尋</text><text x="875" y="300">目前有效的結論</text><text x="875" y="389">查證，或找回</text><text x="875" y="413">沒記下的細節</text></g>
+</svg>

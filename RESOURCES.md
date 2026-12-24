@@ -64,12 +64,16 @@
   包含跨多個 context 工作的現行官方建議。用於：M2-01，撰寫開工 prompt 前查證。
 - [Harness design for long-running application development（Anthropic，2026-03-24）](https://www.anthropic.com/research/harness-design-long-running-apps)
   把規劃、實作與驗收分給不同角色，以及如何簡化 harness。單元 2B 的主線。用於：M2-03、M2-04。
+- [The components of agent memory（Anthropic，2026-11-06）](https://www.anthropic.com/research/components-of-agent-memory)
+  四層記憶、什麼值得記，以及在背景整理記憶。單元 2C 的主線。用於：M2-05 到 M2-07。
+- [Cookbook: Dreaming with a dynamic workflow（Anthropic）](https://platform.claude.com/cookbook/managed-agents-cma-dreaming-with-a-dynamic-workflow)
+  背景整理的範例實作。用於：M2-07 之後，用真的模型試一次。
 
 ## Roadmap
 
 還沒整合進課程的來源：
 
-- 單元 2C（下一個）：[The components of agent memory（Anthropic，2026-11-06）](https://www.anthropic.com/research/components-of-agent-memory)
+- 單元 3A（下一個，Module 3 的開始）：[Demystifying evals for AI agents（Anthropic，2026-01-09）](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)
 
 ## Wisdom (Communities)
 
