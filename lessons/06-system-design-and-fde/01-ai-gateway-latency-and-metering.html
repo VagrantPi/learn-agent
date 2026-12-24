@@ -288,5 +288,5 @@ quiz(document.getElementById("quiz"), [], [
   { q: "回答已經串流了一半，供應商斷線。最好的處理是？", options: ["標示回答中斷，讓使用者重試", "悄悄換備援，接著送完後半段", "把狀態碼改成 500 再送出"], a: 0, why: "狀態碼已經送出，改不了。備援會重新寫一份，和前半段接不起來。只有第一個字送出之前，才能悄悄換。" },
   { q: "兩個相同 requestId 的請求幾乎同時抵達。只檢查「帳本裡有沒有這個 ID」，會怎樣？", options: ["第二個會收到錯誤訊息", "兩個都會呼叫，並各記一筆", "第二個會等第一個完成"], a: 1, why: "檢查的當下，第一個還沒記帳，所以兩個都以為自己是第一個。要在開始執行的那一刻就登記，讓後來的等同一個結果。" }
 ]);
-</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/zoom.js"></script><script src="../../assets/install.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/zoom.js"></script><script src="../../assets/terms.js"></script><script src="../../assets/install.js"></script>
 </body></html>

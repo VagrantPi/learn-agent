@@ -105,6 +105,17 @@ nav[aria-label="課程目錄"]{position:sticky;top:0;z-index:10;background:var(-
 .viewer::backdrop{background:#141512}
 .viewer img{position:absolute;left:50%;top:50%;max-width:none;border-radius:0;-webkit-touch-callout:none}
 .viewer-close{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:52px;height:52px;padding:0;border-color:#fff6;border-radius:50%;background:#20211dcc;color:#fff;font-size:18px}
+/* terms.js 術語彈窗 */
+.term-sheet{width:100%;max-width:640px;max-height:75dvh;margin:auto auto 0;padding:0;border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;background:var(--bg);color:var(--ink);overflow:auto;overscroll-behavior:contain}
+.term-sheet::backdrop{background:#0006}
+html:has(.term-sheet[open]){overflow:hidden}
+.term-card{padding:20px 20px calc(16px + env(safe-area-inset-bottom))}
+.term-card h2{margin:0 0 12px;font-size:21px}
+.term-body p{margin:0 0 12px;line-height:1.7}.term-body b{display:block;color:var(--soft);font-size:14px}
+.term-actions{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:8px;background:var(--bg)}
+.term-actions a{padding:10px 0;font-size:15px}
+@media(prefers-reduced-motion:no-preference){.term-sheet[open]{transition:transform .2s ease-out}@starting-style{.term-sheet[open]{transform:translateY(100%)}}}
+@media(min-width:1100px){.term-sheet{margin:auto;border-bottom:1px solid var(--line);border-radius:12px}}
 /* home.js 首頁 */
 .stats{display:flex;flex-wrap:wrap;gap:8px 28px;margin:20px 0;padding:0;list-style:none;color:var(--soft)}
 .stats b{margin-right:6px;font-size:26px;color:var(--ink)}

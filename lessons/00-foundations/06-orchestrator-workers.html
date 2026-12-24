@@ -257,5 +257,5 @@ quiz(document.getElementById("quiz"), ["固定分工", "動態分工"], [
   { q: "讀程式：計畫有 11 個任務，超過 MAX_TASKS。這時已經呼叫模型幾次？", options: ["1 次，只有規劃", "11 次，每個任務一次", "13 次，全部跑完才檢查"], a: 0, why: "檢查在 plan() 的最後，任何 worker 開始之前。所以超過上限時，只浪費了一次呼叫。" },
   { q: "worker 把期限改錯了，因為指示只寫「更新期限」。最該改哪裡？", options: ["讓每個 worker 都看到全部文章", "要求 orchestrator 寫清楚改成什麼"], a: 1, why: "worker 只看得到自己的指示，缺的資訊要由計畫提供。給它全部文章只會更貴，而且文章裡也沒有新的期限。" }
 ]);
-</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/zoom.js"></script><script src="../../assets/install.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/zoom.js"></script><script src="../../assets/terms.js"></script><script src="../../assets/install.js"></script>
 </body></html>
