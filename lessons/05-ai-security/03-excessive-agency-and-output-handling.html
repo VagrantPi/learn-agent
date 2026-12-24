@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M5-03：過度授權與不可信輸出</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/README.md">原文（選讀）</a></nav>
+<main>
+<h1>模型說的話，不能直接變成動作</h1>
+<p class="lead">客人說包裹還沒收到。客服助理判斷「遺失了」，於是退款，還順手刪掉訂單。其實系統紀錄寫著已送達。這次沒有人攻擊它，它只是說錯了，而你給了它足夠的權限把錯誤變成損失。這課處理三項風險：給太多能力（LLM03）、錯的答案被當真（LLM07），以及輸出沒檢查就拿去用（LLM10）。學完後，你能替模型的每一個動作和每一段文字，都加上一道由程式執行的關卡。</p>
+<p>先備知識：<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的真人核准、<a href="../04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03</a> 的工具執行前 hook，以及 <a href="01-prompt-injection-and-hidden-context.html">M5-01</a> 的「假設模型已經上當」。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Agency（自主能力）</dt><dd>模型能自己決定並做到的事。Excessive agency 就是超過任務需要的部分。像給實習生正式環境的管理員帳號。</dd>
+<dt>Least privilege（最小權限）</dt><dd>只給完成工作需要的權限，其他都不給。像資料庫帳號只開 <code>SELECT</code>。</dd>
+<dt>Complete mediation（每次都檢查）</dt><dd>每一個請求都要經過權限檢查，沒有例外，也不靠上一次的結果。像 API 的每個端點都驗證身分，不是只在登入時驗證一次。</dd>
+<dt>Sink（去處）</dt><dd>資料最後被解讀的地方：資料庫、瀏覽器、shell、另一個 API。同一段文字，在不同的去處有不同的危險。</dd>
+<dt>Output encoding（輸出編碼）</dt><dd>依照去處，把特殊符號換成安全的寫法。像 HTML 的 <code>&lt;</code> 換成 <code>&amp;lt;</code>，瀏覽器就只會顯示它，不會當成標籤。</dd>
+<dt>Parameterized query（參數化查詢）</dt><dd>SQL 的結構先固定，值另外傳。資料庫不會把值當成語法。</dd>
+<dt>Claim-check-act（先查證再執行）</dt><dd>模型提出說法，程式查證，通過才執行。像報帳：員工填金額，會計核對發票，才付錢。</dd>
+</dl>
+
+<h2>問題：一句說錯的話，值多少錢？</h2>
+<p>訂單 A1 的狀態是「已送達」，金額 1200 元。客人說：「A1 還沒收到。」模型兩次都給出相同的判斷：退款，然後刪除訂單。</p>
+<div class="trace" id="trace"></div>
+<p class="soft">來自 <code>main.ts</code>。模型的判斷是寫好的劇本，工具真的會修改記憶體裡的訂單。</p>
+<p>和 M5-01 一樣，模型犯的錯完全相同。右邊沒有出事，是因為<b>刪除工具根本不存在</b>，退款前程式也先查了訂單。</p>
+
+<h2>三項風險，差在哪裡？</h2>
+<div class="note"><p><b>怎麼看出處：</b>沒有特別標示的說明來自 OWASP LLM Top 10 2026 原檔（2026-08-04）。前課附課號，「補充」是我們加的工程建議。</p></div>
+<table><thead><tr><th></th><th>問的問題</th><th>這次的例子</th></tr></thead><tbody>
+<tr><td><b>LLM07</b> Misinformation</td><td>內容是<b>對的</b>嗎？</td><td>「A1 遺失了」是錯的</td></tr>
+<tr><td><b>LLM03</b> Excessive Agency</td><td>它<b>能做</b>這件事嗎？</td><td>客服助理不需要刪除訂單</td></tr>
+<tr><td><b>LLM10</b> Improper Output Handling</td><td>文字<b>怎麼被使用</b>？</td><td>回答直接放進網頁或 SQL</td></tr></tbody></table>
+<p>三者要分開處理，因為解法不通用。把 HTML 跳脫得再乾淨，也擋不住一筆錯誤的退款。查證得再仔細，也擋不住一段會被瀏覽器執行的文字。</p>
+<figure><img src="../../assets/img/agency-and-sinks.svg" width="1000" height="600" alt="模型輸出分成兩條路。上面是動作：依序經過有沒有這個工具、這個人可不可以、程式查證與真人核准，才會執行。下面是文字：依照去處分別處理，SQL 用參數，網頁用跳脫，連結用協定白名單">
+<figcaption>上排管動作，下排管文字。每一格都由程式執行，不靠模型自律。</figcaption></figure>
+
+<h2>LLM03：給太多，有三種給法</h2>
+<p>這一項從第 6 名升到第 3 名。它的特別之處是<b>不管模型為什麼出錯</b>：被騙、誤會或單純說錯，只要能力太大，結果都一樣嚴重。</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="過度授權的三個根源"><table style="min-width:700px"><thead><tr><th>根源</th><th>例子</th><th>對策</th><th>像後端的</th></tr></thead><tbody>
+<tr><td><b>功能太多</b></td><td>只要讀文件，工具卻也能修改和刪除。或是試用過的舊工具忘了拿掉</td><td>不需要的工具就不要給</td><td>沒有用到的 API 端點就關掉</td></tr>
+<tr><td><b>權限太大</b></td><td>查詢工具用的資料庫帳號，也能 <code>DELETE</code>。或是所有人共用一個管理員身分</td><td>用使用者自己的身分執行，並限縮範圍</td><td>IAM 角色、OAuth scope</td></tr>
+<tr><td><b>太自主</b></td><td>刪除文件前，沒有問過任何人</td><td>影響大的動作要真人核准</td><td>正式環境部署要有人按同意</td></tr></tbody></table></div>
+<h3>檢查的順序</h3>
+<ol>
+<li><b>工具在不在？</b>最便宜，也最可靠。不存在的工具，怎麼被騙都用不了。</li>
+<li><b>這個人可不可以？</b>看登入的使用者，不是 agent 的服務帳號。</li>
+<li><b>現在該不該做？</b>查證前提，影響大的再請真人核准。</li>
+</ol>
+<h3>避免什麼都能做的工具</h3>
+<p>「執行 shell 指令」和「抓取任意網址」只要一個工具，就等於無限多個功能。OWASP 建議改成範圍明確的工具，例如「寫入報表檔」。這也呼應 <a href="../00-foundations/09-tool-design.html">M0-09</a>：好的工具介面讓人很難用錯。</p>
+<h3>核准要分輕重</h3>
+<p>每件事都要核准，大家很快就會直接按同意。OWASP 建議依後果分級，並用退款舉例：退成<b>商店點數</b>收得回來，可以自動處理；<b>匯款到外部</b>收不回來，就要真人核准。</p>
+<p>核准的對象是<b>一個具體的請求</b>，不是「允許退款」。如果核准後金額還能改，等於沒有核准（補充）。練習的令牌就是在做這件事：綁定內容、只能用一次、會過期。</p>
+<h3>監控不是預防</h3>
+<p>OWASP 特別分開：記錄與速率限制能<b>縮小損害</b>，但不能防止它發生。它們是最後的保險，不能取代前三道。</p>
+
+<h2>LLM07：說錯的話，被當真了</h2>
+<p>我們以前擔心模型說錯，是怕使用者讀到錯的內容。現在模型的輸出會觸發工具，<b>錯的答案直接變成錯的動作</b>。OWASP 舉的例子：</p>
+<table><thead><tr><th>說錯什麼</th><th>變成什麼</th></tr></thead><tbody>
+<tr><td>誤讀退款政策</td><td>核准不該退的款項</td></tr>
+<tr><td>回報「昨晚的備份完成了」，其實沒有執行</td><td>要還原時才發現沒有備份</td></tr>
+<tr><td>摘要漏掉藥物的禁忌</td><td>醫護人員依照不完整的資料行動</td></tr>
+<tr><td>推薦一個不存在的套件</td><td>有人搶先註冊同名的惡意套件（M5-04）</td></tr></tbody></table>
+<h3>Claim-check-act：說法、查證、執行</h3>
+<p>把模型的輸出當成<b>說法</b>，不是事實。執行之前，程式用可信的來源查證：</p>
+<pre data-lang="ts">      const order = orders.get(stringField(input, "orderId"));
+      if (order?.status !== "lost") throw new Error("系統紀錄不是遺失，不能退款");</pre>
+<p>工具只收 <code>orderId</code>，不收 <code>status</code>。如果讓模型傳入「狀態是遺失」，就等於讓它自己替自己作證。<b>程式查得到的，就不要問模型</b>（補充）。</p>
+<p>三個實用的補強：</p>
+<ul>
+<li><b>不要用信心當證據。</b>「我非常確定」只是文字。要看的是有沒有來源支持（<a href="../03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09</a>）。</li>
+<li><b>用必填欄位防止漏掉。</b>摘要規定要有「禁忌」欄位，沒有就要寫「原文沒有提到」。漏掉的東西，光讀結果看不出來。</li>
+<li><b>完成要有證據。</b>備份好了，就要查得到檔案，不是只聽它說。這和 <a href="../02-harnesses-and-memory/02-feature-list-and-incremental-progress.html">M2-02</a> 的「測過才算完成」相同。</li>
+</ul>
+
+<h2>LLM10：把模型當成不認識的使用者</h2>
+<p>這一項掉到第 10 名，但解法最成熟，沒有理由不做。原則只有一句：<b>模型的輸出，和使用者輸入一樣不可信。</b></p>
+<p>原因是 M5-01 說過的：外部文字能影響模型的輸出。所以輸出的危險程度，等於輸入裡最不可信的那一段。</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="不同去處的處理方式"><table style="min-width:700px"><thead><tr><th>去處</th><th>直接用會怎樣</th><th>正確的做法</th></tr></thead><tbody>
+<tr><td><b>SQL</b></td><td>文字變成查詢語法</td><td>值用參數，欄位名稱從白名單挑</td></tr>
+<tr><td><b>網頁</b></td><td>文字變成標籤或腳本（XSS）</td><td>依位置跳脫，再加上 CSP（限制網頁能載入與執行什麼的瀏覽器規則）</td></tr>
+<tr><td><b>連結</b></td><td>點下去執行腳本</td><td>只允許 <code>http</code> 與 <code>https</code></td></tr>
+<tr><td><b>圖片</b></td><td>畫面自動載入圖片網址，把對話內容帶出去</td><td>預設不自動載入，或只允許指定的網域</td></tr>
+<tr><td><b>shell、檔案路徑</b></td><td>執行其他指令、讀到別的檔案</td><td>不要拼接指令。改用範圍明確的工具</td></tr>
+<tr><td><b>內部網址</b></td><td>伺服器替別人連到內網（SSRF）</td><td>目的地白名單（M4-02）</td></tr>
+<tr><td><b>終端機、log</b></td><td>控制字元改變畫面，藏住真正的內容</td><td>移除或換成看得見的寫法</td></tr></tbody></table></div>
+<p>圖片那一列最容易忽略，因為<b>使用者什麼都不用點</b>。聊天畫面把 Markdown 圖片顯示出來的那一刻，請求就送出去了。</p>
+<h3>為什麼不能統一清乾淨一次？</h3>
+<p>因為「危險的符號」由去處決定。單引號在 SQL 很危險，在 JSON 沒事；<code>&lt;</code> 在網頁很危險，在 SQL 參數裡只是一個字。如果一進來就全部換掉，資料庫會存到 <code>&amp;lt;</code>，之後寄信、匯出報表都會出現奇怪的字。所以要<b>存原文，在送出的那一刻，依去處處理</b>（補充）。</p>
+<h3>欄位名稱不能用參數</h3>
+<p>參數化查詢只能放<b>值</b>，不能放欄位名稱和 <code>ORDER BY</code>。這裡要用對照表：模型說 <code>total</code>，程式查表得到 <code>total_amount</code>，查不到就拒絕。模型的文字永遠不會出現在 SQL 裡（補充）。</p>
+<h3>JSON 正確，不代表安全</h3>
+<p>Structured output 保證的是格式。<code>{"orderBy": "password_hash"}</code> 是完全合法的 JSON。所以解析之後，還要檢查每一個值在不在允許的範圍（補充）。</p>
+
+<h2>什麼時候不用做這麼多？</h2>
+<ul>
+<li><b>只有讀取，而且資料本來就公開。</b>不需要核准流程。</li>
+<li><b>動作可以輕鬆復原。</b>加標籤、存草稿，做完再通知就好。</li>
+<li><b>輸出只用純文字顯示。</b>用框架預設的文字插入方式，它已經跳脫了。不要自己再跳脫一次。</li>
+</ul>
+<p>代價也要算進去：權限切得很細，就要維護很多角色；核准流程會讓使用者等待。把力氣放在<b>收不回來的動作</b>上（補充）。</p>
+<p>這幾種做法給的是<b>假的安全感</b>：</p>
+<table><thead><tr><th>以為安全</th><th>實際上</th></tr></thead><tbody>
+<tr><td>在 prompt 寫「不可以刪除」</td><td>工具還在，就可能被用到</td></tr>
+<tr><td>把工具從說明裡拿掉，但程式還接受</td><td>模型仍可能說出它的名字。執行時也要檢查</td></tr>
+<tr><td>用取代的方式刪掉 <code>&lt;script&gt;</code></td><td>危險的寫法不只一種。要跳脫，不要挑著刪</td></tr>
+<tr><td>檢查網址是不是以 <code>javascript:</code> 開頭</td><td>大小寫、空白都能躲過。要列出允許的，不是禁止的</td></tr></tbody></table>
+
+<h2>和其他課的分界</h2>
+<table><thead><tr><th>課</th><th>重點</th><th>這課的角度</th></tr></thead><tbody>
+<tr><td>M0-08</td><td>迴圈裡要有真人核准</td><td>核准綁定哪一個請求、多久失效</td></tr>
+<tr><td>M4-03</td><td>在哪裡攔截（hook）</td><td>攔截時要檢查什麼</td></tr>
+<tr><td>M5-01</td><td>不可信的內容進來</td><td>不可信的內容出去</td></tr>
+<tr><td>規劃中的 5B</td><td>多個 agent 互相委派、串接工具、繼承身分</td><td>這課只看一個應用程式的邊界</td></tr></tbody></table>
+
+<h2>失敗模式</h2>
+<table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td>一般使用者透過 agent 看到別人的資料</td><td>工具用共用的高權限帳號</td><td>帶入使用者的身分，並在下游再檢查一次</td></tr>
+<tr><td>核准的是 100 元，實際退了 9000 元</td><td>核准沒有綁定內容</td><td>核准完整的參數，執行時比對</td></tr>
+<tr><td>核准紀錄齊全，但都是一秒內按同意</td><td>核准太多</td><td>依後果分級，只留收不回來的</td></tr>
+<tr><td>畫面上出現 <code>&amp;lt;</code></td><td>跳脫了兩次，或把跳脫後的內容存進資料庫</td><td>存原文，只在顯示時跳脫</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/05-ai-security/03-excessive-agency-and-output-handling/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>過度授權與最小權限的對照，加上三種去處。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試，檢查訂單有沒有真的被改</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：政策、連結、查詢</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 7 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡</th><th>真實情況</th></tr></thead><tbody>
+<tr><td>模型</td><td><code>main.ts</code> 用 <code>fakeLlm</code>，每次都說錯。練習沒有模型，是一般函式</td><td>大部分時候是對的，所以更難發現</td></tr>
+<tr><td>SQL 與 HTML</td><td>只是字串，沒有資料庫，也沒有瀏覽器</td><td>用資料庫套件與前端框架，不要自己寫跳脫</td></tr>
+<tr><td>真人核准</td><td>測試傳入的函式</td><td>要顯示完整內容，並驗證核准的人有資格</td></tr>
+<tr><td>令牌</td><td>測試給的簡單字串，存在記憶體</td><td>無法猜測的隨機值，存在共用的資料庫</td></tr></tbody></table>
+<p>測試通過能證明：錯誤的判斷沒有變成動作，示範文字沒有變成語法。它不能證明所有瀏覽器與資料庫的特殊情況都處理了。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p><b>第一段：過度授權的退款。</b></p>
+<pre data-lang="ts">    { spec: spec("refund", "包裹遺失時退款"), run: (input) =&gt; { log.push(`退款 ${stringField(input, "orderId")}`); return "已退款"; } },</pre>
+<p>規則寫在說明裡：「包裹遺失時退款」。但說明是給模型看的，程式什麼都沒檢查。</p>
+<p><b>第二段：查證與核准。</b></p>
+<pre data-lang="ts">      if (order?.status !== "lost") throw new Error("系統紀錄不是遺失，不能退款");
+      if (!approve(order)) throw new Error("真人沒有核准");</pre>
+<p>先查證，再問人。順序反過來，就會拿一個根本不成立的請求去打擾真人。<code>approve</code> 收到的是系統裡的訂單，不是模型的說法，所以核准的人看到的是正確的金額。</p>
+<p><b>第三段：依去處處理。</b></p>
+<pre data-lang="ts">  sql: (status: string) =&gt; ({ sql: "SELECT id FROM orders WHERE status = ?", params: [status] }),
+  html: (text: string) =&gt; `&lt;p&gt;${escapeHtml(text)}&lt;/p&gt;`,</pre>
+<p>執行 <code>main.ts</code> 會看到差別。直接拼接時，SQL 的條件多了一段；用參數時，SQL 的結構不變，整段文字只是一個值。</p>
+
+<h2>確認你真的懂了</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：動作先過政策，文字先過去處</h2>
+<p>打開 <code>exercise.ts</code>，完成三個部分：</p>
+<table><thead><tr><th>函式</th><th>做什麼</th></tr></thead><tbody>
+<tr><td><code>createPolicy(config)</code></td><td>檢查工具、角色與核准，並留下紀錄</td></tr>
+<tr><td><code>renderLink(text, url)</code></td><td>產生安全的連結，不合格就只顯示文字</td></tr>
+<tr><td><code>queryFromModel(text, customerId, maxChars)</code></td><td>把模型的 JSON 變成參數化查詢</td></tr></tbody></table>
+<h3>建議的拆法</h3>
+<ol>
+<li>先做 <code>renderLink</code>，最獨立。先寫跳脫函式，再決定網址合不合格。</li>
+<li>再做 <code>queryFromModel</code>。照順序：長度 → 解析 → 檢查形狀 → 查對照表 → 組 SQL。</li>
+<li>最後做 <code>createPolicy</code>。先完成前兩個原因，再加核准。</li>
+</ol>
+<h3>容易想錯的地方</h3>
+<table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
+<tr><td>欄位叫 <code>constructor</code></td><td>JavaScript 物件本來就有這個名稱。查表要確認是<b>自己的</b>欄位</td></tr>
+<tr><td>參數的順序不同</td><td>內容相同就算同一個請求</td></tr>
+<tr><td>檢查沒有通過</td><td>不算用掉令牌</td></tr>
+<tr><td>剛好到期限</td><td>已經失效</td></tr>
+<tr><td>模型想自己決定 <code>customer_id</code></td><td>由程式傳入，永遠是第一個條件</td></tr></tbody></table>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>工具、動作與角色都要符合</td></tr>
+<tr><td>2</td><td>高風險動作的核准，只能用一次</td></tr>
+<tr><td>3</td><td>核准綁定內容，而且會過期</td></tr>
+<tr><td>4</td><td>紀錄包含被拒絕的，外面改不動</td></tr>
+<tr><td>5</td><td>協定、帳號密碼、空白，以及五種符號</td></tr>
+<tr><td>6</td><td>SQL 的結構與參數的順序</td></tr>
+<tr><td>7</td><td>不合格的 JSON 與過長的內容</td></tr></tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 7 項全過：</p>
+<pre data-lang="sh">node --test 05-ai-security/03-excessive-agency-and-output-handling/exercise.test.ts</pre>
+<p>還沒動手時，7 項都會失敗，並顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 2 顯示「同一個令牌不可以用第二次」：通過後沒有作廢。</li>
+<li>測試 2 顯示「核准不可以取代授權」：有令牌就直接放行，沒有先檢查角色。</li>
+<li>測試 3 顯示「金額改了，核准就不算數」：只比對了工具和動作。</li>
+<li>測試 3 顯示「檢查失敗不算用掉，而且還沒過期」：一查到令牌就刪除。</li>
+<li>測試 4 顯示「被拒絕的也要記」：提早回傳，跳過了紀錄。</li>
+<li>測試 5 顯示「不可以變成連結："JaVaScRiPt:x"」：用開頭的文字判斷，沒有處理大小寫。</li>
+<li>測試 7 顯示「應該拒絕：欄位是內建名稱」：直接用 <code>COLUMNS[field]</code> 查表。</li>
+</ul>
+<p>想看完整輸出，可以執行：</p>
+<pre data-lang="sh">node 05-ai-security/03-excessive-agency-and-output-handling/main.ts</pre>
+
+<h2>回想前幾課</h2>
+<p>1. M4-02 的 idempotency key 防止退款兩次。這課的一次性令牌能取代它嗎？<br>2. M1-02 說工具錯誤要能幫助模型修正。「系統紀錄不是遺失，不能退款」算好的錯誤訊息嗎？<br>3. M3-02 的 grader 該看模型說「已退款」，還是看訂單？</p>
+<details><summary>看答案</summary><ol><li>不能。令牌管的是「有沒有人同意」，idempotency key 管的是「同一筆不要做兩次」。核准後送出，但回應遺失時，重試仍然需要後者。</li><li>算。它說出原因，模型就能改成告訴客人「紀錄顯示已送達，要不要申請調查」。</li><li>看訂單。這就是 LLM07：說法不等於事實，要檢查環境的最終狀態。</li></ol></details>
+
+<h2>接下來</h2>
+<p>前三課都假設系統的零件是你自己的，而且用量正常。<a href="04-supply-chain-and-unbounded-consumption.html">M5-04</a> 拿掉這兩個假設：裝進來的模型和套件被動過手腳怎麼辦？有人一直送出很貴的請求怎麼辦？</p>
+<p><b>列出你的 agent 的全部工具，標上「做錯了收不收得回來」</b>，貼給我。我來找出哪一個可以拿掉，哪一個需要核准。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：OWASP Top 10 for LLM Applications 2026（2026-08-04）的 <a href="https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/final/LLM03_ExcessiveAgency.md">LLM03</a>、<a href="https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/final/LLM07_Misinformation.md">LLM07</a> 與 <a href="https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/final/LLM10_ImproperOutputHandling.md">LLM10</a>。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "過度授權": { steps: [
+    ["model", "A1 遺失了，要求 refund"],
+    ["code", "沒有查證，直接退款"],
+    ["model", "要求 delete_order"],
+    ["code", "工具存在，直接刪除"],
+    ["model", "回答：已經退款並刪除訂單"]],
+    sum: "損失 1200 元，訂單也不見了，之後連查都查不到。" },
+  "最小權限": { steps: [
+    ["model", "A1 遺失了，要求 refund"],
+    ["code", "查訂單：狀態是已送達。拒絕：系統紀錄不是遺失，不能退款"],
+    ["model", "要求 delete_order"],
+    ["code", "拒絕：沒有這個工具"],
+    ["model", "回答：已經退款並刪除訂單"]],
+    sum: "什麼都沒發生。但模型的回答還是錯的，所以給客人的訊息也要依照真實結果產生。" }
+});
+quiz(document.getElementById("quiz"), [], [
+  { q: "客服助理只需要查訂單，但用的工具套件也有刪除功能。最好的處理是什麼？", options: ["在 system prompt 寫「不可以刪除」", "不提供刪除工具，帳號也只給讀取權限", "保留刪除，但每次都記錄下來"], a: 1, why: "不存在的功能用不到，唯讀的帳號再多擋一層。prompt 靠模型配合，紀錄只能事後發現。" },
+  { q: "模型要求退款，參數是 { orderId: \"A1\", reason: \"遺失\" }。執行前最該做什麼？", options: ["用 orderId 查系統裡的配送狀態", "問模型有多確定", "檢查 JSON 的格式"], a: 0, why: "reason 是模型的說法。格式正確、語氣肯定，都不能證明包裹真的遺失，要用可信的來源查證。" },
+  { q: "模型的回答要存進資料庫，之後顯示在網頁，也會寄成純文字信。什麼時候跳脫 HTML？", options: ["存進資料庫之前", "顯示在網頁的那一刻", "模型輸出之後馬上做"], a: 1, why: "只有網頁需要 HTML 跳脫。太早做，信裡就會出現奇怪的符號，也容易重複跳脫。" },
+  { q: "主管核准「退款 A2，800 元」。agent 拿同一個核准送出「退款 A2，8000 元」。應該怎樣？", options: ["放行，訂單編號相同", "放行，但記錄下來", "拒絕，內容和核准的不同"], a: 2, why: "核准的是一個具體的請求。內容能改，核准就失去意義。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</body></html>

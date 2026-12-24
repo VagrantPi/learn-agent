@@ -9,7 +9,7 @@
 - 沒串過 LLM API，從 [M0-00 LLM API 與 tool_use](lessons/00-foundations/00-llm-api-basics.html) 開始，後面每一課都建立在它上面
 - 遇到不認識的詞，查[術語表](reference/glossary.html)，每個詞都有白話定義、後端類比與出處
 
-目前所有已上線的課程（共 39 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-10、M4-01 到 M4-03），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)與 [Evals 常見問題速查](reference/evals-faq.html)，都已符合這個標準。
+目前所有已上線的課程（共 43 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-10、M4-01 到 M4-03、M5-01 到 M5-04），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)與 [OWASP LLM Top 10 速查](reference/owasp-llm-2026.html)，都已符合這個標準。
 
 ## 怎麼上課
 
@@ -138,21 +138,33 @@ Module 3 的三個單元（3A、3B、3C）都已完成。
 
 Module 4 的兩個單元（4A、4B）都已完成。
 
+### Module 5：AI 應用安全與威脅建模
+
+單元 5A 的來源是 [OWASP Top 10 for LLM Applications 2026](https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/README.md)（OWASP GenAI Security Project，2026-08-04），十項風險的原檔都已讀完並分進四課。
+
+| 課 | 程式 | 對應原文 |
+|---|---|---|
+| M5-01 [注入與隱藏內容](lessons/05-ai-security/01-prompt-injection-and-hidden-context.html) | `code/05-ai-security/01-prompt-injection-and-hidden-context/` | LLM01 Prompt Injection、LLM08 Hidden Context Exposure |
+| M5-02 [敏感資料與向量檢索](lessons/05-ai-security/02-sensitive-data-and-vector-weaknesses.html) | `code/05-ai-security/02-sensitive-data-and-vector-weaknesses/` | LLM02 Sensitive Information Disclosure、LLM09 Vector and Embedding Weaknesses |
+| M5-03 [過度授權與輸出處理](lessons/05-ai-security/03-excessive-agency-and-output-handling.html) | `code/05-ai-security/03-excessive-agency-and-output-handling/` | LLM03 Excessive Agency、LLM07 Misinformation、LLM10 Improper Output Handling |
+| M5-04 [供應鏈與用量上限](lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html) | `code/05-ai-security/04-supply-chain-and-unbounded-consumption/` | LLM04 Supply Chain、LLM05 Data and Model Poisoning、LLM06 Unbounded Consumption |
+
+十項風險另外整理成 [OWASP LLM Top 10 速查](reference/owasp-llm-2026.html)，設計審查時可以直接對照。
+
 ### Roadmap
 
 以下尚未開始：
 
 Module 5：AI 應用安全與威脅建模
 
-- 單元 5A（下一個）：[OWASP Top 10 for LLM Applications 2026](https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/README.md)
-- 單元 5B：[OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/)
+- 單元 5B（下一個）：[OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/)（[PDF](https://genai.owasp.org/wp-content/uploads/2026/11/OWASP-Top-10-for-Agentic-Applications-2026-12.6-1-1.pdf)）
 - 單元 5C：[Patterns for Building Cybersecurity Evals](https://eugeneyan.com/writing/cybersecurity-evals)（Eugene Yan）
 
 Module 6：系統設計與前線落地
 
 - Amit Shekhar Roadmap 中，前面沒有涵蓋的部分
 
-複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)
+複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)、[OWASP LLM Top 10 速查](reference/owasp-llm-2026.html)
 
 ## 安裝到手機
 
@@ -172,7 +184,7 @@ assets/curriculum.js          課程結構的唯一資料來源
 lessons/<模組>/<課號>-<名稱>.html
 code/<模組>/<課號>-<名稱>/      該課的範例、練習與測試
 code/shared/                  各課共用的程式
-reference/                    術語表、Pattern 速查表與 Evals 常見問題
+reference/                    術語表、Pattern 速查表、Evals 常見問題與 OWASP LLM Top 10
 manifest.webmanifest、sw.js    安裝成 App 與離線閱讀，新增課程時不用改
 TEACHING_SPEC.md              課文的寫作規格與檢查清單
 ```
@@ -211,6 +223,8 @@ M3-08 的快取在記憶體裡，相似度只比對共用的字，不是 embeddi
 M4-01、M4-02 的 sandbox、網路、vault 與付款服務都是記憶體裡的函式，沒有真的隔離、TLS 或分散式鎖。它們驗證的是接續、去除重複與網址檢查的規則，不能證明隔離安全，也不能證明速度變快。
 
 M4-03 沒有安裝或呼叫 Claude Agent SDK，也沒有真的執行 bash 或讀寫磁碟。它驗證的是檢查、拒絕、上限與稽核的規則，不代表官方 SDK 的行為。官方的 hook 同時執行，出錯時預設放行，和練習不同。
+
+M5-01 到 M5-04 的攻擊內容都是無害的佔位文字，模型上當的過程是寫好的劇本。它們驗證的是上當之後的權限、過濾、跳脫、審查與用量規則，不能證明真的模型擋得住注入。向量檢索用標籤比對代替，SQL 與 HTML 只是字串，token 數是近似估算。
 
 在 `code/` 執行全部測試：`npm run typecheck && npm test && npm run test:solutions`
 

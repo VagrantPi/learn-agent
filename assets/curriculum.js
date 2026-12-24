@@ -176,9 +176,19 @@ const CURRICULUM = {
       label: "Module 5",
       title: "AI 應用安全與威脅建模",
       summary: "用公開的風險清單，系統化地檢查 agent 會怎麼被攻擊。",
-      status: "planned",
+      status: "in-progress",
       units: [
-        { code: "5A", title: "OWASP Top 10 for LLM Applications 2026", sourceUrl: "https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/README.md", lessons: [] },
+        {
+          code: "5A",
+          title: "OWASP GenAI LLM Top 10 2026（2026/08）",
+          sourceUrl: "https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/README.md",
+          lessons: [
+            { code: "M5-01", title: "模型一定會被騙，所以先想好後果", short: "注入與隱藏內容", summary: "外部文字會變成指令，祕密不該放進 prompt。假設模型上當，限制後果。", path: "lessons/05-ai-security/01-prompt-injection-and-hidden-context.html", codePath: "code/05-ai-security/01-prompt-injection-and-hidden-context" },
+            { code: "M5-02", title: "模型看過的，就算外洩了", short: "敏感資料與向量檢索", summary: "權限寫進查詢條件，刪除要連向量一起，只有向量外流也算外洩。", path: "lessons/05-ai-security/02-sensitive-data-and-vector-weaknesses.html", codePath: "code/05-ai-security/02-sensitive-data-and-vector-weaknesses" },
+            { code: "M5-03", title: "模型說的話，不能直接變成動作", short: "過度授權與輸出處理", summary: "動作先查證再執行，文字依去處處理，不需要的能力就拿掉。", path: "lessons/05-ai-security/03-excessive-agency-and-output-handling.html", codePath: "code/05-ai-security/03-excessive-agency-and-output-handling" },
+            { code: "M5-04", title: "裝進來的要審查，花出去的要有上限", short: "供應鏈與用量上限", summary: "釘選與審查裝進來的零件，替用量設硬上限，附上線前檢查表。", path: "lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html", codePath: "code/05-ai-security/04-supply-chain-and-unbounded-consumption" },
+          ],
+        },
         { code: "5B", title: "OWASP Top 10 for Agentic Applications 2026", sourceUrl: "https://genai.owasp.org/top-10-for-agentic-applications-2026/", lessons: [] },
         { code: "5C", title: "Patterns for Building Cybersecurity Evals", sourceUrl: "https://eugeneyan.com/writing/cybersecurity-evals", lessons: [] },
       ],
@@ -198,6 +208,7 @@ const CURRICULUM = {
     { title: "Pattern 速查表", summary: "要選架構或設計工具時看這張", path: "reference/patterns.html" },
     { title: "術語表", summary: "課程用語的定義", path: "reference/glossary.html" },
     { title: "Evals 常見問題速查", summary: "做評估時卡住，來這裡找答案", path: "reference/evals-faq.html" },
+    { title: "OWASP LLM Top 10 速查", summary: "檢查 LLM 應用的安全風險時看這張", path: "reference/owasp-llm-2026.html" },
     // GitHub Pages 不會把 .md 轉成網頁，所以連到 GitHub 上的版本
     { title: "延伸資源", summary: "每一課的來源、官方文件與社群", url: "https://github.com/VagrantPi/learn-agent/blob/main/RESOURCES.md" },
   ],

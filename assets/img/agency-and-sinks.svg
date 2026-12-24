@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="600" fill="#fff"/>
+<text x="30" y="40" font-size="20" fill="#5a4fae" text-anchor="start" font-weight="700">動作：能不能做</text>
+<rect x="30" y="215" width="170" height="120" rx="14" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="115.0" y="271.0" font-weight="700" fill="#33342f">模型的輸出</text><text x="115.0" y="298.0" font-size="17" fill="#5b5d54">一律不可信</text>
+<rect x="270" y="70" width="160" height="95" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="350.0" y="113.5" font-weight="700" fill="#5a4fae">有這個工具？</text><text x="350.0" y="140.5" font-size="17" fill="#5b5d54">沒有就用不到</text>
+<rect x="465" y="70" width="160" height="95" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="545.0" y="113.5" font-weight="700" fill="#5a4fae">這個人可以？</text><text x="545.0" y="140.5" font-size="17" fill="#5b5d54">看登入的身分</text>
+<rect x="660" y="70" width="160" height="95" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="740.0" y="113.5" font-weight="700" fill="#5a4fae">查證與核准</text><text x="740.0" y="140.5" font-size="17" fill="#5b5d54">收不回來要問人</text>
+<rect x="855" y="70" width="115" height="95" rx="14" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="912.5" y="125.5" font-weight="700" fill="#3f7a1d">執行</text>
+<g fill="none" stroke="#a3a294" stroke-width="3"><path d="M115 213V117H264" marker-end="url(#a)"/><path d="M432 117H459" marker-end="url(#a)"/><path d="M627 117H654" marker-end="url(#a)"/><path d="M822 117H849" marker-end="url(#a)"/></g>
+<text x="620" y="200" font-size="17" fill="#5b5d54" text-anchor="middle" font-weight="400">任何一格不通過：拒絕，並留下紀錄</text>
+<text x="30" y="290" font-size="20" fill="#5a4fae" text-anchor="start" font-weight="700"></text>
+<text x="270" y="300" font-size="20" fill="#5a4fae" text-anchor="start" font-weight="700">文字：會被誰解讀</text>
+<rect x="270" y="325" width="200" height="70" rx="14" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="370.0" y="368.0" font-weight="700" fill="#33342f">資料庫</text>
+<rect x="270" y="415" width="200" height="70" rx="14" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="370.0" y="458.0" font-weight="700" fill="#33342f">網頁</text>
+<rect x="270" y="505" width="200" height="70" rx="14" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="370.0" y="548.0" font-weight="700" fill="#33342f">連結</text>
+<rect x="560" y="325" width="410" height="70" rx="14" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="765.0" y="368.0" font-weight="700" fill="#3f7a1d">值用參數，欄位從清單挑</text>
+<rect x="560" y="415" width="410" height="70" rx="14" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="765.0" y="458.0" font-weight="700" fill="#3f7a1d">顯示的那一刻才跳脫</text>
+<rect x="560" y="505" width="410" height="70" rx="14" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="765.0" y="548.0" font-weight="700" fill="#3f7a1d">只允許 http 與 https</text>
+<g fill="none" stroke="#a3a294" stroke-width="3"><path d="M115 337V540H264" marker-end="url(#a)"/><path d="M115 360H264" marker-end="url(#a)"/><path d="M115 450H264" marker-end="url(#a)"/><path d="M472 360H554" marker-end="url(#a)"/><path d="M472 450H554" marker-end="url(#a)"/><path d="M472 540H554" marker-end="url(#a)"/></g>
+</svg>

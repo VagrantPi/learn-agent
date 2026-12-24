@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="600" fill="#fff"/>
+<text x="30" y="40" font-size="20" fill="#5a4fae" text-anchor="start" font-weight="700">安裝之前：審查一次</text>
+<rect x="30" y="65" width="170" height="95" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="115.0" y="108.5" font-weight="700" fill="#5a4fae">名稱與來源</text><text x="115.0" y="135.5" font-size="17" fill="#5b5d54">在核准清單</text>
+<rect x="240" y="65" width="170" height="95" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="325.0" y="108.5" font-weight="700" fill="#5a4fae">精確版本</text><text x="325.0" y="135.5" font-size="17" fill="#5b5d54">不接受 latest</text>
+<rect x="450" y="65" width="170" height="95" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="535.0" y="108.5" font-weight="700" fill="#5a4fae">內容雜湊</text><text x="535.0" y="135.5" font-size="17" fill="#5b5d54">自己算</text>
+<rect x="660" y="65" width="130" height="95" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="725.0" y="108.5" font-weight="700" fill="#5a4fae">權限</text><text x="725.0" y="135.5" font-size="17" fill="#5b5d54">沒有多要</text>
+<rect x="830" y="65" width="140" height="95" rx="14" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="900.0" y="120.5" font-weight="700" fill="#3f7a1d">安裝</text>
+<g fill="none" stroke="#a3a294" stroke-width="3"><path d="M202 112H234" marker-end="url(#a)"/><path d="M412 112H444" marker-end="url(#a)"/><path d="M622 112H654" marker-end="url(#a)"/><path d="M792 112H824" marker-end="url(#a)"/></g>
+<text x="500" y="195" font-size="17" fill="#5b5d54" text-anchor="middle" font-weight="400">內容變了，就算版本號相同，也要重新審查</text>
+<path d="M30 230H970" stroke="#d9dad2" stroke-width="2" stroke-dasharray="8 8"/>
+<text x="30" y="275" font-size="20" fill="#5a4fae" text-anchor="start" font-weight="700">每次呼叫：先算，再送</text>
+<rect x="30" y="300" width="170" height="95" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="115.0" y="343.5" font-weight="700" fill="#5a4fae">熔斷中？</text><text x="115.0" y="370.5" font-size="17" fill="#5b5d54">連續失敗就先停</text>
+<rect x="240" y="300" width="170" height="95" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="325.0" y="343.5" font-weight="700" fill="#5a4fae">單次上限</text><text x="325.0" y="370.5" font-size="17" fill="#5b5d54">輸入與輸出</text>
+<rect x="450" y="300" width="170" height="95" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="535.0" y="343.5" font-weight="700" fill="#5a4fae">速率</text><text x="535.0" y="370.5" font-size="17" fill="#5b5d54">一段時間幾次</text>
+<rect x="660" y="300" width="310" height="95" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="815.0" y="343.5" font-weight="700" fill="#5a4fae">預算</text><text x="815.0" y="370.5" font-size="17" fill="#5b5d54">用最壞的情況先預留</text>
+<g fill="none" stroke="#a3a294" stroke-width="3"><path d="M202 347H234" marker-end="url(#a)"/><path d="M412 347H444" marker-end="url(#a)"/><path d="M622 347H654" marker-end="url(#a)"/></g>
+<rect x="660" y="460" width="310" height="95" rx="14" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="815.0" y="515.5" font-weight="700" fill="#3f7a1d">呼叫模型</text>
+<rect x="240" y="460" width="310" height="95" rx="14" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="395.0" y="503.5" font-weight="700" fill="#33342f">結算</text><text x="395.0" y="530.5" font-size="17" fill="#5b5d54">退還沒用到的額度</text>
+<g fill="none" stroke="#a3a294" stroke-width="3"><path d="M815 397V454" marker-end="url(#a)"/><path d="M658 507H556" marker-end="url(#a)"/></g>
+<g fill="none" stroke="#a3a294" stroke-width="3"><path d="M238 507H115V401" marker-end="url(#a)"/></g>
+<text x="130" y="540" font-size="17" fill="#5b5d54" text-anchor="middle" font-weight="400">成功或失敗</text>
+</svg>

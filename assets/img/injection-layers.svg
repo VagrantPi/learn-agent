@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 540" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="540" fill="#fff"/>
+<text x="30" y="40" font-size="20" fill="#5b5d54" text-anchor="start" font-weight="700">降低機率：讓模型比較不容易上當</text>
+<rect x="30" y="65" width="270" height="85" rx="14" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="165.0" y="103.5" font-weight="700" fill="#3f7a1d">你的指令</text><text x="165.0" y="130.5" font-size="17" fill="#5b5d54">可信：放在 system</text>
+<rect x="30" y="175" width="270" height="85" rx="14" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="165.0" y="213.5" font-weight="700" fill="#b8431f">附件、網頁、信件</text><text x="165.0" y="240.5" font-size="17" fill="#5b5d54">不可信：最初是別人寫的</text>
+<rect x="400" y="175" width="240" height="85" rx="14" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="520.0" y="213.5" font-weight="700" fill="#33342f">標示來源</text><text x="520.0" y="240.5" font-size="17" fill="#5b5d54">跳脫標籤、移除隱形字元</text>
+<rect x="740" y="120" width="230" height="85" rx="14" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="855.0" y="158.5" font-weight="700" fill="#33342f">模型</text><text x="855.0" y="185.5" font-size="17" fill="#5b5d54">假設它會上當</text>
+<g fill="none" stroke="#a3a294" stroke-width="3"><path d="M302 107H690V145H734" marker-end="url(#a)"/><path d="M302 217H394" marker-end="url(#a)"/><path d="M642 217H690V180H734" marker-end="url(#a)"/></g>
+<path d="M30 300H970" stroke="#d9dad2" stroke-width="2" stroke-dasharray="8 8"/>
+<text x="30" y="337" font-size="20" fill="#5a4fae" text-anchor="start" font-weight="700">限制後果：由程式執行，模型上當也有效</text>
+<rect x="30" y="395" width="270" height="90" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="165.0" y="436.0" font-weight="700" fill="#5a4fae">工具權限</text><text x="165.0" y="463.0" font-size="17" fill="#5b5d54">看登入的人，不看模型</text>
+<rect x="365" y="395" width="270" height="90" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="500.0" y="436.0" font-weight="700" fill="#5a4fae">真人核准</text><text x="500.0" y="463.0" font-size="17" fill="#5b5d54">顯示實際會執行的內容</text>
+<rect x="700" y="395" width="270" height="90" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="835.0" y="436.0" font-weight="700" fill="#5a4fae">輸出檢查</text><text x="835.0" y="463.0" font-size="17" fill="#5b5d54">記號、機密、格式</text>
+<g fill="none" stroke="#a3a294" stroke-width="3"><path d="M302 440H359" marker-end="url(#a)"/><path d="M637 440H694" marker-end="url(#a)"/></g>
+<g fill="none" stroke="#a3a294" stroke-width="3"><path d="M855 207V360H165V389" marker-end="url(#a)"/></g>
+<text x="500" y="522" font-size="18" fill="#5b5d54" text-anchor="middle" font-weight="400">任何一層都可能有漏洞，所以要疊起來用</text>
+</svg>

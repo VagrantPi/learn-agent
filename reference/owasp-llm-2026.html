@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root=".."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OWASP LLM Top 10 速查</title><link rel="stylesheet" href="../assets/style.css">
+<link rel="manifest" href="../manifest.webmanifest"><link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="patterns.html">Pattern 速查表</a><a href="glossary.html">術語表</a><a href="https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/README.md">原文（選讀）</a></nav>
+<main><h1>OWASP LLM Top 10 速查</h1>
+<p>設計或審查 LLM 應用時，來這裡查十種風險各要做什麼。每一項先說風險，再給最直接的防線，完整的做法在連結的課程裡。</p>
+<p>編號、名稱與排名來自 <a href="https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/README.md">OWASP Top 10 for LLM Applications 2026</a>（2026-08-04 發布）。白話說明、反例與課程對照是我們的整理。排名有四分之三來自社群投票，四分之一來自事故資料，<b>不等於你的優先順序</b>。</p>
+<h2 id="stuck">你遇到什麼狀況？</h2>
+<table><thead><tr><th>狀況</th><th>先做這件事</th><th>看這項</th></tr></thead><tbody>
+<tr><td>改了 prompt，模型還是會聽外部文字的話</td><td>不要只改 prompt，先檢查工具的權限</td><td><a href="#llm01">LLM01</a></td></tr>
+<tr><td>使用者看到別人的資料</td><td>把租戶與角色寫進查詢條件</td><td><a href="#llm02">LLM02</a></td></tr>
+<tr><td>Agent 做了沒人要求的事</td><td>列出全部工具，拿掉用不到的</td><td><a href="#llm03">LLM03</a></td></tr>
+<tr><td>沒有部署，工具的行為卻變了</td><td>檢查版本與雜湊有沒有釘選</td><td><a href="#llm04">LLM04</a></td></tr>
+<tr><td>帳單突然變高</td><td>先設硬上限，再找原因</td><td><a href="#llm06">LLM06</a></td></tr>
+<tr><td>它說完成了，其實沒有</td><td>用系統的紀錄查證</td><td><a href="#llm07">LLM07</a></td></tr>
+<tr><td>模型的回答要放進網頁或 SQL</td><td>依去處跳脫或用參數</td><td><a href="#llm10">LLM10</a></td></tr></tbody></table>
+<h2 id="toc">目錄</h2>
+<ul>
+<li><a href="#llm01">LLM01 Prompt Injection</a></li>
+<li><a href="#llm02">LLM02 Sensitive Information Disclosure</a></li>
+<li><a href="#llm03">LLM03 Excessive Agency</a></li>
+<li><a href="#llm04">LLM04 Supply Chain</a></li>
+<li><a href="#llm05">LLM05 Data and Model Poisoning</a></li>
+<li><a href="#llm06">LLM06 Unbounded Consumption</a></li>
+<li><a href="#llm07">LLM07 Misinformation</a></li>
+<li><a href="#llm08">LLM08 Hidden Context Exposure</a></li>
+<li><a href="#llm09">LLM09 Vector and Embedding Weaknesses</a></li>
+<li><a href="#llm10">LLM10 Improper Output Handling</a></li>
+</ul>
+<h2 id="llm-2026">LLM 應用的十種風險（LLM01–LLM10）</h2>
+<dl class="glossary">
+<dt id="llm01">LLM01 Prompt Injection</dt>
+<dd><b>排名</b><span>第 1 名，和 2025 版相同</span></dd>
+<dd><b>風險</b><span>外部的文字混進 prompt，變成了指令。目前沒有可靠的方法能完全防止。</span></dd>
+<dd><b>防線</b><span>權限檢查寫在工具裡，看登入的使用者。影響大的動作由真人核准。標示來源只能降低機率。</span></dd>
+<dd><b>常見錯誤</b><span>在 prompt 寫「不要聽附件裡的指令」，就當成防住了。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/01-prompt-injection-and-hidden-context.html">M5-01</a>、<a href="../lessons/00-foundations/08-agent-loop.html">M0-08</a>、<a href="../lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09</a>、<a href="../lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03</a></span></dd>
+<dt id="llm02">LLM02 Sensitive Information Disclosure</dt>
+<dd><b>排名</b><span>第 2 名，和 2025 版相同</span></dd>
+<dd><b>風險</b><span>個資或機密，從回答、log、工具參數或向量，流到不該看的人眼前。</span></dd>
+<dd><b>防線</b><span>先檢查權限，再檢索。只給模型必要的欄位，寫 log 之前先遮罩。</span></dd>
+<dd><b>常見錯誤</b><span>先把資料全部給模型，再請它不要說出來。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/02-sensitive-data-and-vector-weaknesses.html">M5-02</a>、<a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07</a>、<a href="../lessons/04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02</a></span></dd>
+<dt id="llm03">LLM03 Excessive Agency</dt>
+<dd><b>排名</b><span>第 3 名，2025 版是第 6 名</span></dd>
+<dd><b>風險</b><span>給模型的功能、權限或自主程度超過需要，一出錯就變成真的損失。</span></dd>
+<dd><b>防線</b><span>拿掉用不到的工具，用使用者自己的身分執行，收不回來的動作要核准。</span></dd>
+<dd><b>常見錯誤</b><span>用一組管理員帳號替所有人執行，靠 prompt 限制它。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03</a>、<a href="../lessons/00-foundations/08-agent-loop.html">M0-08</a>、<a href="../lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03</a></span></dd>
+<dt id="llm04">LLM04 Supply Chain</dt>
+<dd><b>排名</b><span>第 4 名，2025 版是第 3 名</span></dd>
+<dd><b>風險</b><span>用到的模型、套件或資料集被動過手腳。</span></dd>
+<dd><b>防線</b><span>釘選版本與雜湊、只用審查過的來源、維護零件清單，更新前重跑 eval。</span></dd>
+<dd><b>常見錯誤</b><span>看到有簽章就放心。簽章只證明是誰發布的，不證明安全。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04</a>、<a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07</a></span></dd>
+<dt id="llm05">LLM05 Data and Model Poisoning</dt>
+<dd><b>排名</b><span>第 5 名，2025 版是第 4 名</span></dd>
+<dd><b>風險</b><span>訓練、微調或知識庫的資料被改壞，之後每次回答都受影響。</span></dd>
+<dd><b>防線</b><span>記錄資料來源、限制誰能寫入、保留能退回的版本。</span></dd>
+<dd><b>常見錯誤</b><span>以為資料很多，幾筆壞的會被稀釋。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04</a>、<a href="../lessons/05-ai-security/02-sensitive-data-and-vector-weaknesses.html">M5-02</a>、<a href="../lessons/02-harnesses-and-memory/07-memory-dreaming-and-lifecycle.html">M2-07</a></span></dd>
+<dt id="llm06">LLM06 Unbounded Consumption</dt>
+<dd><b>排名</b><span>第 6 名，2025 版是第 10 名</span></dd>
+<dd><b>風險</b><span>用量沒有上限，少數請求就能拖垮服務或帳單。</span></dd>
+<dd><b>防線</b><span>單次、速率與預算都設硬上限，加上步數上限與熔斷。呼叫前先估算。</span></dd>
+<dd><b>常見錯誤</b><span>只限制每分鐘的次數，或只設警報。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04</a>、<a href="../lessons/00-foundations/08-agent-loop.html">M0-08</a>、<a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08</a></span></dd>
+<dt id="llm07">LLM07 Misinformation</dt>
+<dd><b>排名</b><span>第 7 名，2025 版是第 9 名</span></dd>
+<dd><b>風險</b><span>模型說錯或說漏，卻被當真，變成錯的動作。</span></dd>
+<dd><b>防線</b><span>先查證再執行：用系統裡的資料核對，不用模型的說法。</span></dd>
+<dd><b>常見錯誤</b><span>問模型「你確定嗎？」，把它的信心當成證據。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03</a>、<a href="../lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09</a></span></dd>
+<dt id="llm08">LLM08 Hidden Context Exposure</dt>
+<dd><b>排名</b><span>第 8 名，2025 版是第 7 名（原名 System Prompt Leakage，範圍擴大）</span></dd>
+<dd><b>風險</b><span>System prompt、工具規格或內部規則被看到。</span></dd>
+<dd><b>防線</b><span>不放任何祕密，也不靠它的保密來控制權限。設計時就假設它是公開的。</span></dd>
+<dd><b>常見錯誤</b><span>把金鑰或「只有主管可以」寫在 system prompt。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/01-prompt-injection-and-hidden-context.html">M5-01</a>、<a href="../lessons/04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02</a></span></dd>
+<dt id="llm09">LLM09 Vector and Embedding Weaknesses</dt>
+<dd><b>排名</b><span>第 9 名，2025 版是第 8 名</span></dd>
+<dd><b>風險</b><span>向量檢索特有的漏洞：混查別的租戶、還原原文、下毒、干擾。</span></dd>
+<dd><b>防線</b><span>租戶條件寫進索引查詢，不回傳相似度分數，刪除文件時一起刪向量。</span></dd>
+<dd><b>常見錯誤</b><span>以為向量只是數字，外流也沒關係。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/02-sensitive-data-and-vector-weaknesses.html">M5-02</a>、<a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08</a></span></dd>
+<dt id="llm10">LLM10 Improper Output Handling</dt>
+<dd><b>排名</b><span>第 10 名，2025 版是第 5 名</span></dd>
+<dd><b>風險</b><span>模型的輸出沒有檢查，就交給瀏覽器、資料庫或 shell。</span></dd>
+<dd><b>防線</b><span>當成不認識的使用者輸入，依去處處理：參數化查詢、跳脫、白名單。</span></dd>
+<dd><b>常見錯誤</b><span>看到輸出符合 JSON Schema，就當成安全。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03</a>、<a href="../lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09</a></span></dd>
+</dl>
+<h2 id="next">這一頁還沒收錄的</h2>
+<p>後續預計補充：OWASP Top 10 for Agentic Applications 2026（Module 5-B）。當模型會自己規劃、使用工具、帶著記憶跨 session 行動時，要兩份清單一起看。</p>
+<p>上線前要逐題檢查，用 <a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04</a> 結尾的威脅建模檢查表。</p>
+</main><script src="../assets/curriculum.js"></script><script src="../assets/progress.js"></script><script src="../assets/nav.js"></script><script src="../assets/install.js"></script>
+</body></html>

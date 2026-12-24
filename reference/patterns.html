@@ -493,6 +493,49 @@
 <dd><b>成本</b><span>手寫要自己補功能；SDK 會隨版本改變，也較難換掉；自建要維運最多服務。</span></dd>
 <dd><b>課程</b><span><a href="../lessons/00-foundations/08-agent-loop.html">M0-08</a>、<a href="../lessons/04-scaling-and-deployment/01-decoupling-harness-and-sandbox.html">M4-01</a>、<a href="../lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03</a></span></dd>
 </dl>
+<h2>AI 安全</h2>
+<dl class="glossary">
+<dt id="p-untrusted-envelope">不可信內容的信封與 canary</dt>
+<dd><b>定義</b><span>外部內容放進標明來源的固定標籤，跳脫偽造的標籤；送出前檢查隱藏內容的記號。</span></dd>
+<dd><b>後端類比</b><span>收到外部檔案，先放隔離區並貼上來源標籤。</span></dd>
+<dd><b>適合</b><span>模型會讀到網頁、信件、附件或別人寫的工單。</span></dd>
+<dd><b>不要用</b><span>當成唯一的防線。它只降低機率，權限與核准仍要由程式執行。</span></dd>
+<dd><b>失敗時</b><span>記號出現就攔下整段回答並發出警報；標籤被繞過時，由工具權限擋住後果。</span></dd>
+<dd><b>成本</b><span>多一些 token。記號只抓得到照抄。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/01-prompt-injection-and-hidden-context.html">M5-01</a>、<a href="../lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09</a></span></dd>
+<dt id="p-query-time-acl">查詢時的權限過濾</dt>
+<dd><b>定義</b><span>租戶與角色寫進查詢條件，沒有權限的內容不參與比對，也不進 context。</span></dd>
+<dd><b>後端類比</b><span><code>WHERE tenant_id = ?</code>，由伺服器填入。</span></dd>
+<dd><b>適合</b><span>多租戶或不同角色共用同一個知識庫。</span></dd>
+<dd><b>不要用</b><span>所有內容都公開時。但仍要管誰能寫入。</span></dd>
+<dd><b>失敗時</b><span>缺少租戶或角色就報錯，不可以當成看全部。</span></dd>
+<dd><b>成本</b><span>每一段都要維護權限；刪除與更新要同步索引並對帳。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/02-sensitive-data-and-vector-weaknesses.html">M5-02</a>、<a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08</a></span></dd>
+<dt id="p-untrusted-output">不可信輸出與去處白名單</dt>
+<dd><b>定義</b><span>模型的輸出當成使用者輸入，依去處處理：SQL 用參數，網頁跳脫，連結與欄位從清單挑。</span></dd>
+<dd><b>後端類比</b><span>Prepared statement 加上樣板自動跳脫。</span></dd>
+<dd><b>適合</b><span>模型的文字會進入瀏覽器、資料庫、shell 或別的 API。</span></dd>
+<dd><b>不要用</b><span>只在畫面顯示純文字，而且框架已經跳脫：不要重複做。</span></dd>
+<dd><b>失敗時</b><span>不在清單就拒絕，或只顯示文字。不要試著修好它。</span></dd>
+<dd><b>成本</b><span>每一種去處都要各自處理。它不檢查內容對不對，要另外查證。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03</a>、<a href="../lessons/00-foundations/08-agent-loop.html">M0-08</a></span></dd>
+<dt id="p-supply-chain-pinning">供應鏈釘選審查</dt>
+<dd><b>定義</b><span>安裝前比對來源、精確版本、自己算的雜湊與要求的權限，四項都符合才放行。</span></dd>
+<dd><b>後端類比</b><span>Lockfile 加上內部的套件庫。</span></dd>
+<dd><b>適合</b><span>使用第三方的 MCP server、模型、adapter 或資料集。</span></dd>
+<dd><b>不要用</b><span>只呼叫官方 API、用少數知名套件：lockfile 與定期掃描就夠。</span></dd>
+<dd><b>失敗時</b><span>停用並重新審查。用零件清單找出哪些地方受影響。</span></dd>
+<dd><b>成本</b><span>安全性更新不會自動進來，要排定時間重新審查。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04</a>、<a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07</a></span></dd>
+<dt id="p-budget-breaker">預算與熔斷器</dt>
+<dd><b>定義</b><span>呼叫前用最壞的情況預留額度，完成後退還。連續失敗就暫停，再放一個請求去試。</span></dd>
+<dd><b>後端類比</b><span>信用卡圈存，加上下游服務的熔斷。</span></dd>
+<dd><b>適合</b><span>對外開放、按量計費，或 agent 會自己重試。</span></dd>
+<dd><b>不要用</b><span>個人專案：廠商後台的上限加上步數上限就夠。</span></dd>
+<dd><b>失敗時</b><span>給使用者快取的答案、較便宜的模型，或清楚說明稍後再試。</span></dd>
+<dd><b>成本</b><span>估得太保守會擋掉正常請求。多台機器要共用狀態。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04</a>、<a href="../lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03</a></span></dd>
+</dl>
 <h2>上線前檢查</h2>
 <ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>
 </main><script src="../assets/curriculum.js"></script><script src="../assets/progress.js"></script><script src="../assets/nav.js"></script><script src="../assets/install.js"></script>

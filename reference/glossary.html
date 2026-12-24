@@ -23,6 +23,7 @@
 <li><a href="#s-13">錯誤分析與評估營運</a></li>
 <li><a href="#s-14">產品化：快取、護欄與評分偏差</a></li>
 <li><a href="#s-15">規模化與部署</a></li>
+<li><a href="#s-16">AI 安全</a></li>
 <li><a href="#s-quick">快速判斷</a></li></ul>
 <h2 id="s-1">LLM API 基礎</h2>
 <p>一次請求與回應裡會看到的詞。</p>
@@ -1383,6 +1384,137 @@
 <dd><b>定義</b><span>檢查時是安全的，真正使用前內容卻被改掉。全名是 time of check to time of use。</span></dd>
 <dd><b>後端類比</b><span>先查餘額再扣款，中間被另一個請求扣走。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03 Agent SDK 的邊界</a></span></dd>
+</dl>
+<h2 id="s-16">AI 安全</h2>
+<dl class="glossary">
+<dt id="g-owasp-llm-top-10">OWASP Top 10 for LLM Applications</dt>
+<dd><b>定義</b><span>OWASP 整理的清單，列出使用 LLM 的應用最重要的十種風險。2026 版的編號是 LLM01 到 LLM10。</span></dd>
+<dd><b>後端類比</b><span>網站版的 OWASP Top 10，對象換成 LLM。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/01-prompt-injection-and-hidden-context.html">M5-01 注入與隱藏內容</a></span></dd>
+<dt id="g-threat-modeling">Threat modeling（威脅建模）</dt>
+<dd><b>定義</b><span>先畫出資料怎麼流動，再問每一段誰能動手腳、會壞成什麼樣。</span></dd>
+<dd><b>後端類比</b><span>上線前的架構審查，專門找會被濫用的地方。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/01-prompt-injection-and-hidden-context.html">M5-01 注入與隱藏內容</a></span></dd>
+<dt id="g-trust-boundary">Trust boundary（信任邊界）</dt>
+<dd><b>定義</b><span>可信與不可信的資料交會的地方，跨過去之前要檢查。</span></dd>
+<dd><b>後端類比</b><span>API 的入口：進來的東西都要驗證。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/01-prompt-injection-and-hidden-context.html">M5-01 注入與隱藏內容</a></span></dd>
+<dt id="g-indirect-prompt-injection">Indirect prompt injection（間接注入）</dt>
+<dd><b>定義</b><span>影響模型的文字不是使用者打的，而是藏在它讀到的網頁、信件或工具結果裡。</span></dd>
+<dd><b>後端類比</b><span>Stored XSS：先存進資料庫，別人打開頁面時才發作。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/01-prompt-injection-and-hidden-context.html">M5-01 注入與隱藏內容</a></span></dd>
+<dt id="g-hidden-context">Hidden context exposure（隱藏內容外洩）</dt>
+<dd><b>定義</b><span>使用者看不到的 system prompt、工具規格或內部規則被說出來。設計時就要假設它會被看到。</span></dd>
+<dd><b>後端類比</b><span>前端打包後的 JavaScript：畫面上沒有，但找得到。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/01-prompt-injection-and-hidden-context.html">M5-01 注入與隱藏內容</a></span></dd>
+<dt id="g-canary">Canary（金絲雀記號）</dt>
+<dd><b>定義</b><span>故意放進隱藏內容的獨特字串。出現在回答裡，就代表外洩。只抓得到照抄，抓不到換句話說。</span></dd>
+<dd><b>後端類比</b><span>資料表裡的假客戶，有人寄信給他就代表名單外流。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/01-prompt-injection-and-hidden-context.html">M5-01 注入與隱藏內容</a></span></dd>
+<dt id="g-lethal-trifecta">Lethal trifecta（致命三要素）</dt>
+<dd><b>定義</b><span>同時讀得到私人資料、會讀不可信的內容、能對外傳送。拿掉任何一個，外洩的路就斷了。</span></dd>
+<dd><b>後端類比</b><span>有資料庫權限、又執行外部輸入、還能連外網的服務。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/01-prompt-injection-and-hidden-context.html">M5-01 注入與隱藏內容</a></span></dd>
+<dt id="g-vector-store">Vector store（向量資料庫）</dt>
+<dd><b>定義</b><span>存放向量，並快速找出最像的幾筆。</span></dd>
+<dd><b>後端類比</b><span>資料庫的索引，只是比的是相似度，不是相等。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/02-sensitive-data-and-vector-weaknesses.html">M5-02 敏感資料與向量檢索</a></span></dd>
+<dt id="g-chunk">Chunk（段落）</dt>
+<dd><b>定義</b><span>文件切成的小段。每一段有自己的向量，也要有自己的權限。</span></dd>
+<dd><b>後端類比</b><span>資料分頁：查詢拿到的是一頁，不是整張表。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/02-sensitive-data-and-vector-weaknesses.html">M5-02 敏感資料與向量檢索</a></span></dd>
+<dt id="g-pre-retrieval-acl">Pre-retrieval ACL（檢索前的權限過濾）</dt>
+<dd><b>定義</b><span>先用租戶與角色縮小範圍，再找最像的內容。沒有權限的，從頭到尾都不參與比對。</span></dd>
+<dd><b>後端類比</b><span>把 <code>tenant_id = ?</code> 寫進 <code>WHERE</code>，不是查完再篩。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/02-sensitive-data-and-vector-weaknesses.html">M5-02 敏感資料與向量檢索</a></span></dd>
+<dt id="g-embedding-inversion">Embedding inversion（向量還原）</dt>
+<dd><b>定義</b><span>從向量推回原本的文字。所以只有向量外流，也要當成原文外流。</span></dd>
+<dd><b>後端類比</b><span>可以解壓縮的副本，不是單向的雜湊。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/02-sensitive-data-and-vector-weaknesses.html">M5-02 敏感資料與向量檢索</a></span></dd>
+<dt id="g-membership-inference">Membership inference（成員推論）</dt>
+<dd><b>定義</b><span>看不到內容，但能從分數或時間判斷某份資料在不在裡面。</span></dd>
+<dd><b>後端類比</b><span>登入頁面顯示「這個 Email 已經註冊」。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/02-sensitive-data-and-vector-weaknesses.html">M5-02 敏感資料與向量檢索</a></span></dd>
+<dt id="g-retrieval-jamming">Retrieval jamming（檢索干擾）</dt>
+<dd><b>定義</b><span>混進會讓模型拒絕回答的文件，使系統對某些問題沉默。</span></dd>
+<dd><b>後端類比</b><span>塞滿垃圾的佇列，正常的工作排不進來。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/02-sensitive-data-and-vector-weaknesses.html">M5-02 敏感資料與向量檢索</a></span></dd>
+<dt id="g-excessive-agency">Excessive agency（過度授權）</dt>
+<dd><b>定義</b><span>給模型的功能、權限或自主程度超過任務需要。不管它為什麼出錯，後果都會變大。</span></dd>
+<dd><b>後端類比</b><span>給實習生正式環境的管理員帳號。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03 過度授權與輸出處理</a></span></dd>
+<dt id="g-least-privilege">Least privilege（最小權限）</dt>
+<dd><b>定義</b><span>只給完成工作需要的權限，其他都不給。</span></dd>
+<dd><b>後端類比</b><span>唯讀的資料庫帳號。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03 過度授權與輸出處理</a></span></dd>
+<dt id="g-complete-mediation">Complete mediation（每次都檢查）</dt>
+<dd><b>定義</b><span>每個請求都經過權限檢查，不靠上一次的結果，也不靠模型判斷。</span></dd>
+<dd><b>後端類比</b><span>每個 API 端點都驗證身分。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03 過度授權與輸出處理</a></span></dd>
+<dt id="g-misinformation">Misinformation（錯誤資訊）</dt>
+<dd><b>定義</b><span>模型說錯、說漏，但看起來可信，於是被當真，變成錯的決定或動作。</span></dd>
+<dd><b>後端類比</b><span>沒有核對發票就付款。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03 過度授權與輸出處理</a></span></dd>
+<dt id="g-claim-check-act">Claim-check-act（先查證再執行）</dt>
+<dd><b>定義</b><span>模型的輸出只是說法。程式用可信的來源查證，通過才執行。</span></dd>
+<dd><b>後端類比</b><span>報帳：填金額、核對發票、才付錢。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03 過度授權與輸出處理</a></span></dd>
+<dt id="g-improper-output-handling">Improper output handling（輸出處理不當）</dt>
+<dd><b>定義</b><span>模型的輸出沒有檢查或跳脫，就交給瀏覽器、資料庫或 shell。</span></dd>
+<dd><b>後端類比</b><span>把使用者輸入直接拼進 SQL。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03 過度授權與輸出處理</a></span></dd>
+<dt id="g-sink">Sink（去處）</dt>
+<dd><b>定義</b><span>資料最後被解讀的地方。同一段文字，在不同的去處有不同的危險。</span></dd>
+<dd><b>後端類比</b><span>資料庫、瀏覽器、shell、另一個 API。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03 過度授權與輸出處理</a></span></dd>
+<dt id="g-output-encoding">Output encoding（輸出編碼）</dt>
+<dd><b>定義</b><span>在送出的那一刻，依照去處把特殊符號換成安全的寫法。</span></dd>
+<dd><b>後端類比</b><span>樣板引擎自動跳脫 HTML。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03 過度授權與輸出處理</a></span></dd>
+<dt id="g-parameterized-query">Parameterized query（參數化查詢）</dt>
+<dd><b>定義</b><span>SQL 的結構先固定，值另外傳，所以值不會變成語法。欄位名稱不能用參數，要從清單挑。</span></dd>
+<dd><b>後端類比</b><span>Prepared statement。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03 過度授權與輸出處理</a></span></dd>
+<dt id="g-supply-chain">Supply chain（供應鏈）</dt>
+<dd><b>定義</b><span>你沒有自己寫、但系統會用到的套件、模型、資料集與工具。</span></dd>
+<dd><b>後端類比</b><span><code>npm install</code> 帶進來的所有東西。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04 供應鏈與用量上限</a></span></dd>
+<dt id="g-hash-pinning">Hash pinning（雜湊釘選）</dt>
+<dd><b>定義</b><span>記下審查時內容的雜湊，之後每次比對。證明內容沒變，不證明內容安全。</span></dd>
+<dd><b>後端類比</b><span>Lockfile 的 <code>integrity</code> 欄位。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04 供應鏈與用量上限</a></span></dd>
+<dt id="g-sbom">SBOM／AI-BOM（零件清單）</dt>
+<dd><b>定義</b><span>列出系統用了哪些零件與版本。AI-BOM 再加上模型、adapter 與資料集。</span></dd>
+<dd><b>後端類比</b><span>食品的成分表，出事時查得到哪裡有用。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04 供應鏈與用量上限</a></span></dd>
+<dt id="g-slopsquatting">Slopsquatting（搶註幻覺套件名）</dt>
+<dd><b>定義</b><span>模型常建議一些不存在的套件，有人就搶先註冊同名的惡意套件。</span></dd>
+<dd><b>後端類比</b><span>打錯字就連到假網站的網域搶註。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04 供應鏈與用量上限</a></span></dd>
+<dt id="g-lora-adapter">LoRA adapter</dt>
+<dd><b>定義</b><span>裝在現成模型上的一小包額外權重，用來改變它的行為。</span></dd>
+<dd><b>後端類比</b><span>外掛：檔案很小，影響很大。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04 供應鏈與用量上限</a></span></dd>
+<dt id="g-data-poisoning">Data poisoning（資料下毒）</dt>
+<dd><b>定義</b><span>在模型學習或引用的資料裡動手腳，讓它之後持續做出錯的行為。</span></dd>
+<dd><b>後端類比</b><span>被改壞的種子資料，每個環境都會載入。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04 供應鏈與用量上限</a></span></dd>
+<dt id="g-backdoor">Backdoor（後門）</dt>
+<dd><b>定義</b><span>平常完全正常，遇到特定的觸發條件才出問題，所以整體分數看不出來。</span></dd>
+<dd><b>後端類比</b><span>只在特定日期才執行的程式碼。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04 供應鏈與用量上限</a></span></dd>
+<dt id="g-unbounded-consumption">Unbounded consumption（用量沒有上限）</dt>
+<dd><b>定義</b><span>沒有限制 token、步數或費用，讓少數請求耗光資源或預算。</span></dd>
+<dd><b>後端類比</b><span>沒有 rate limit 與 timeout 的 API。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04 供應鏈與用量上限</a></span></dd>
+<dt id="g-denial-of-wallet">Denial of Wallet（錢包阻斷）</dt>
+<dd><b>定義</b><span>不讓服務停掉，而是讓帳單爆掉。</span></dd>
+<dd><b>後端類比</b><span>DoS 的按量計費版本。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04 供應鏈與用量上限</a></span></dd>
+<dt id="g-circuit-breaker">Circuit breaker（熔斷器）</dt>
+<dd><b>定義</b><span>連續失敗就暫停一段時間，再放一個請求去試，成功才恢復。</span></dd>
+<dd><b>後端類比</b><span>呼叫下游服務時的熔斷機制。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04 供應鏈與用量上限</a></span></dd>
 </dl>
 <h2 id="s-quick">快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>

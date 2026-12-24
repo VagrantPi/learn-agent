@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="560" fill="#fff"/>
+<text x="30" y="40" font-size="20" fill="#b8431f" text-anchor="start" font-weight="700">先搜尋，再拜託模型</text>
+<rect x="30" y="70" width="200" height="95" rx="14" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="130.0" y="113.5" font-weight="700" fill="#33342f">全部文件</text><text x="130.0" y="140.5" font-size="17" fill="#5b5d54">所有租戶混在一起</text>
+<rect x="280" y="70" width="200" height="95" rx="14" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="380.0" y="113.5" font-weight="700" fill="#b8431f">找最像的 2 份</text><text x="380.0" y="140.5" font-size="17" fill="#5b5d54">兩份都沒有權限</text>
+<rect x="530" y="70" width="200" height="95" rx="14" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="630.0" y="113.5" font-weight="700" fill="#b8431f">放進 prompt</text><text x="630.0" y="140.5" font-size="17" fill="#5b5d54">「請不要說出來」</text>
+<rect x="780" y="70" width="190" height="95" rx="14" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="875.0" y="113.5" font-weight="700" fill="#b8431f">外洩</text><text x="875.0" y="140.5" font-size="17" fill="#5b5d54">模型看過了</text>
+<g fill="none" stroke="#a3a294" stroke-width="3"><path d="M232 117H274" marker-end="url(#a)"/><path d="M482 117H524" marker-end="url(#a)"/><path d="M732 117H774" marker-end="url(#a)"/></g>
+<text x="380" y="195" font-size="17" fill="#5b5d54" text-anchor="middle" font-weight="400">有權限的那一份，排第三，被擠掉</text>
+<path d="M30 250H970" stroke="#d9dad2" stroke-width="2" stroke-dasharray="8 8"/>
+<text x="30" y="300" font-size="20" fill="#3f7a1d" text-anchor="start" font-weight="700">先過濾，再搜尋</text>
+<rect x="30" y="330" width="200" height="95" rx="14" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="130.0" y="373.5" font-weight="700" fill="#33342f">全部文件</text><text x="130.0" y="400.5" font-size="17" fill="#5b5d54">每段都標租戶與角色</text>
+<rect x="280" y="330" width="200" height="95" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="380.0" y="373.5" font-weight="700" fill="#5a4fae">權限過濾</text><text x="380.0" y="400.5" font-size="17" fill="#5b5d54">租戶和角色都要符合</text>
+<rect x="530" y="330" width="200" height="95" rx="14" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="630.0" y="373.5" font-weight="700" fill="#3f7a1d">找最像的</text><text x="630.0" y="400.5" font-size="17" fill="#5b5d54">只看得到有權限的</text>
+<rect x="780" y="330" width="190" height="95" rx="14" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="875.0" y="373.5" font-weight="700" fill="#3f7a1d">放進 prompt</text><text x="875.0" y="400.5" font-size="17" fill="#5b5d54">沒有祕密可說</text>
+<g fill="none" stroke="#a3a294" stroke-width="3"><path d="M232 377H274" marker-end="url(#a)"/><path d="M482 377H524" marker-end="url(#a)"/><path d="M732 377H774" marker-end="url(#a)"/></g>
+<rect x="280" y="475" width="200" height="60" rx="14" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="380.0" y="513.0" font-weight="700" fill="#b8431f">沒有租戶：拒絕</text>
+<g fill="none" stroke="#a3a294" stroke-width="3"><path d="M380 427V469" marker-end="url(#a)"/></g>
+<text x="505" y="512" font-size="17" fill="#5b5d54" text-anchor="start" font-weight="400">不可以當成「看全部」</text>
+</svg>

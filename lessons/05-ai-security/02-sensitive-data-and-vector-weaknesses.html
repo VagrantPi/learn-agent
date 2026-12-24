@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M5-02：敏感資料與向量檢索</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/README.md">原文（選讀）</a></nav>
+<main>
+<h1>模型看過的，就算外洩了</h1>
+<p class="lead">員工問助理「今年調薪狀況如何？」，它回答了王經理的調薪幅度，還附上另一家公司的預算。模型沒有被騙，也沒有當機，它只是照著你給的資料回答。這課處理 OWASP 的 LLM02 與 LLM09：敏感資料怎麼一路流到不該看的人眼前，以及向量檢索特有的漏洞。學完後，你能寫出一個權限在查詢那一刻就生效的檢索。</p>
+<p>先備知識：<a href="../00-foundations/02-augmented-llm.html">M0-02</a> 的檢索、<a href="../03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08</a> 的租戶隔離，以及 <a href="01-prompt-injection-and-hidden-context.html">M5-01</a> 的「權限由程式判斷」。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Embedding（向量）</dt><dd>把文字變成一串數字，意思相近的文字，數字也相近。複習自<a href="../../reference/glossary.html#g-embedding">術語表</a>。</dd>
+<dt>Vector store（向量資料庫）</dt><dd>存放向量，並能快速找出「最像」的幾筆。像資料庫的索引，只是比的是相似度，不是相等。</dd>
+<dt>Chunk（段落）</dt><dd>文件切成的小段。每一段各有自己的向量，檢索出來的也是段落，不是整份文件。</dd>
+<dt>ACL（存取控制清單）</dt><dd>記錄誰可以讀哪一份資料。像檔案系統的權限設定。</dd>
+<dt>Pre-retrieval filtering（檢索前過濾）</dt><dd>先用權限縮小範圍，再找最像的。像 SQL 把 <code>tenant_id = ?</code> 寫進 <code>WHERE</code>，而不是全部查出來再用程式篩選。</dd>
+<dt>Embedding inversion（向量還原）</dt><dd>從向量推回原本的文字。所以向量不是雜湊，也不是加密，比較像壓縮過的副本。</dd>
+<dt>Membership inference（成員推論）</dt><dd>不知道內容，但能判斷某一份資料<b>在不在</b>裡面。像登入頁面顯示「這個 Email 已經註冊」。</dd>
+</dl>
+
+<h2>問題：最像的，剛好是不能看的</h2>
+<p>甲公司的一般員工問調薪。知識庫裡有三份相關的文件：HR 才能看的調薪名單、<b>乙公司</b>的預算，以及公開的調薪辦法。檢索只取最像的兩份：</p>
+<div class="trace" id="trace"></div>
+<p class="soft">來自 <code>main.ts</code>。相似度用「有幾個標籤相同」代替，不是真的向量。</p>
+<p>第一種做法有兩個錯。第一個明顯：外洩。第二個容易忽略：<b>他有權限的那一份被擠掉了</b>。前兩名都是不能看的，就算模型乖乖保密，他也得不到答案。</p>
+
+<h2>LLM02：敏感資料從哪裡漏出去？</h2>
+<div class="note"><p><b>怎麼看出處：</b>沒有特別標示的說明來自 OWASP LLM Top 10 2026 原檔（2026-08-04）。前課附課號，「補充」是我們加的工程建議。</p></div>
+<p>直覺會想到「模型說出來了」。OWASP 提醒，回答只是其中一個出口。工具的參數、思考過程、log、向量，甚至回應時間，全部都算。</p>
+<table><thead><tr><th>階段</th><th>怎麼漏的</th><th>後端的對策</th></tr></thead><tbody>
+<tr><td><b>訓練</b></td><td>模型記住了訓練資料，之後說出來</td><td>先清除個資再訓練</td></tr>
+<tr><td><b>回答</b></td><td>把 context 裡的東西說給不該看的人</td><td>檢索前過濾、只給必要的欄位</td></tr>
+<tr><td><b>流程</b></td><td>完整的對話被寫進 log 或送給第三方</td><td>先遮罩再寫 log，限制誰能看</td></tr>
+<tr><td><b>從旁觀察</b></td><td>從回應的時間等線索來猜</td><td>不回傳分數，限制查詢次數</td></tr></tbody></table>
+<p>有兩個根本原因，而且都<b>不是模型的問題</b>：</p>
+<ol>
+<li><b>上游給太多。</b>例如把沒有整理過權限的共用硬碟，整個接進 RAG。模型照設計把資料找出來，它沒有做錯。</li>
+<li><b>留下來就很難刪。</b>資料一旦變成向量或進了模型，只刪掉原文並不夠。</li>
+</ol>
+<h3>最容易忘記的出口：log</h3>
+<p>開發時，我們習慣記錄完整的 prompt 與回答。結果是：使用者的畫面很乾淨，但能看 log 的工程師都看得到個資。所以 M0-10 的 trace 要<b>先遮罩再寫入</b>，而且思考過程也算輸出。</p>
+
+<h2>鐵律：權限在查詢的那一刻檢查</h2>
+<figure><img src="../../assets/img/pre-retrieval-acl.svg" width="1000" height="560" alt="上排：全部文件先做相似度搜尋，取前兩名，兩份都沒有權限，送給模型並拜託它不要說。下排：先用租戶與角色過濾，再搜尋，只有一份有權限的文件送給模型">
+<figcaption>上面的流程，資料已經離開了你的控制。下面的流程，模型想說也沒有東西可說。</figcaption></figure>
+<p>檢查權限可以放在三個位置，差很多：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="權限檢查的三個位置"><table style="min-width:680px"><thead><tr><th>位置</th><th>做法</th><th>結果</th></tr></thead><tbody>
+<tr><td><b>模型裡</b></td><td>「不要說出沒權限的內容」</td><td>資料已經給出去了，只能祈禱。M5-01 說過為什麼不可靠</td></tr>
+<tr><td><b>檢索後</b></td><td>先找最像的 10 筆，再刪掉沒權限的</td><td>模型看不到，好多了。但結果會變少，而且<b>搜尋已經碰過別人的資料</b></td></tr>
+<tr><td><b>檢索時</b></td><td>把租戶與角色寫進查詢條件</td><td>正確的位置</td></tr></tbody></table></div>
+<p>檢索後過濾為什麼還不夠？因為<b>結果有幾筆、花了多久</b>，都會透露線索。某個主題的結果特別少，就猜得到別人有這類文件。</p>
+<h3>四個容易做錯的細節</h3>
+<ul>
+<li><b>租戶由伺服器決定。</b>前端傳來的 <code>tenantId</code> 只是建議，要用登入資訊裡的。</li>
+<li><b>沒有租戶就拒絕。</b>最危險的寫法是「有 <code>tenantId</code> 才加上條件」：缺少時，等於查全部（補充）。</li>
+<li><b>權限跟著段落。</b>切段之後，每一段都要帶著權限。大致公開的文件，也可能有一段是機密。</li>
+<li><b>高度敏感的，用分開的索引。</b>條件會寫錯，分開放就少一次寫錯的機會。代價是要維運更多索引。</li>
+</ul>
+
+<h2>LLM09：向量檢索自己的漏洞</h2>
+<p>上面的問題，任何檢索都有。LLM09 講的是<b>相似度搜尋特有</b>的弱點。OWASP 用四句話區分：下毒讓系統<b>說錯</b>，還原讓它<b>洩漏</b>，干擾讓它<b>沉默</b>，權限失效讓它<b>誰都給</b>。</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="向量檢索的弱點"><table style="min-width:700px"><thead><tr><th>弱點</th><th>怎麼發生</th><th>怎麼防</th></tr></thead><tbody>
+<tr><td><b>向量還原</b></td><td>從外流的向量推回原文</td><td>向量與備份，比照原始文件管制</td></tr>
+<tr><td><b>檢索下毒</b></td><td>知識庫混進一份「剛好很像某個問題」的錯誤文件</td><td>記錄來源、外部內容先審核</td></tr>
+<tr><td><b>檢索干擾</b></td><td>混進一份讓模型不肯回答的文件</td><td>同上，並監控拒答率突然上升</td></tr>
+<tr><td><b>成員推論</b></td><td>從相似度分數判斷某份文件存不存在</td><td>不把分數回傳給使用者</td></tr>
+<tr><td><b>語意快取污染</b></td><td>壞答案存進快取，之後問類似問題的人都拿到它</td><td>快取要分租戶（M3-08）</td></tr></tbody></table></div>
+<h3>「只有向量外洩」也是外洩</h3>
+<p>這是最多人誤會的一點。向量看起來只是一串數字，很容易被當成匿名資料，放心地傳給第三方。</p>
+<p>OWASP 引用的研究裡，有方法能從向量還原大約 50% 到 70% 的字；對很短的文字（32 個 token），有方法能完整還原 92%。所以向量資料庫的備份外流，就要<b>當成原始文件外流</b>來處理。</p>
+<h3>下毒不需要可疑的指令</h3>
+<p>M5-01 的注入靠「指令」，檢索下毒靠「位置」。假設知識庫會自動收錄公開論壇的文章，其中一篇很像員工會問的問題，數字卻是錯的。員工一問，它就被找出來，變成「公司資料」。整篇文章沒有任何可疑的指令，所以檢查注入的工具抓不到。</p>
+<p>資料被下毒的完整討論在 <a href="04-supply-chain-and-unbounded-consumption.html">M5-04</a>。</p>
+
+<h2>刪除：最常漏掉的一步</h2>
+<p>員工離職，HR 刪了他的考績檔案。但索引裡還有一份副本。<code>main.ts</code> 的第三段示範這件事：原文刪了，搜尋還是找得到。</p>
+<p>一份文件通常有這些副本，刪除時都要處理（清單是補充）：</p>
+<ul>
+<li>每一個段落的向量，<b>包含舊版本的</b></li>
+<li>向量資料庫的備份</li>
+<li>回答的快取（M3-08）</li>
+<li>agent 從文件寫下的筆記（<a href="../02-harnesses-and-memory/06-memory-notes-and-wiki.html">M2-06</a>）</li>
+</ul>
+<p>OWASP 的建議是<b>在限定的時間內刪除向量，並定期對帳</b>。先標記、馬上搜尋不到，再由背景工作真正清除，是常見的做法，練習就是這樣設計的（補充）。</p>
+<p>更新也有同樣的問題。文件從 5 段改成 2 段，如果只覆蓋前 2 段，後 3 段就變成<b>永遠找得到的舊資料</b>。</p>
+
+<h2>把前面的課串起來</h2>
+<table><thead><tr><th>資料走到</th><th>防線</th><th>課</th></tr></thead><tbody>
+<tr><td>收進來</td><td>標上租戶、角色與來源，沒有標就不收</td><td>本課</td></tr>
+<tr><td>查詢</td><td>檢索前過濾</td><td>本課</td></tr>
+<tr><td>給模型看</td><td>個資換成代號</td><td><a href="../01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07</a></td></tr>
+<tr><td>暫存</td><td>快取的 key 包含租戶</td><td>M3-08</td></tr>
+<tr><td>送出去</td><td>遮罩、檢查記號</td><td>M3-09、M5-01</td></tr>
+<tr><td>更新與刪除</td><td>所有副本一起處理</td><td>M2-06、本課</td></tr></tbody></table>
+<p>越前面的防線越可靠。最後的遮罩只抓得到格式固定的東西：Email、電話。「那個上個月請病假的工程主管」沒有任何敏感欄位，但同事都知道是誰。所以 OWASP 提醒，只靠正規表示式不夠。</p>
+
+<h2>什麼時候可以簡單一點？</h2>
+<ul>
+<li><b>所有人都能看全部內容。</b>例如公開的產品說明。仍然要管誰能<b>寫入</b>，因為下毒和讀取權限無關。</li>
+<li><b>資料很少。</b>整份規定只有兩頁，直接放進 prompt，不需要向量資料庫，也就沒有 LLM09 的問題。</li>
+<li><b>要找的是編號或名稱。</b>用一般的關鍵字搜尋，既準又沒有向量還原的風險。</li>
+</ul>
+<p>反過來，每個租戶一個索引隔離得最清楚，但一萬個小客戶就有一萬個索引要維運。常見的折衷是：一般客戶共用並強制過濾，要求嚴格的客戶獨立（以上都是補充）。</p>
+
+<h2>失敗模式</h2>
+<table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td>某些人常常得到「找不到資料」</td><td>先取前幾名再過濾，結果被擠掉</td><td>把過濾移到查詢裡</td></tr>
+<tr><td>背景工作查到所有租戶的資料</td><td>沒有登入者，條件被跳過</td><td>沒有租戶就報錯，背景工作也要指定</td></tr>
+<tr><td>已經刪除的內容還被引用</td><td>索引、快取或筆記沒有一起刪</td><td>定期對帳，比對文件與索引</td></tr>
+<tr><td>換了向量模型後，結果變得很奇怪</td><td>新舊向量混在一起，不能互相比較</td><td>全部重新產生，不要混用</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/05-ai-security/02-sensitive-data-and-vector-weaknesses/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>「請模型保密」與「查詢時就過濾」的對照，加上忘記刪索引。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試，直接檢查送給模型的內容</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：多租戶的文件檢索</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 7 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡</th><th>真實情況</th></tr></thead><tbody>
+<tr><td>相似度</td><td><code>main.ts</code> 數相同的標籤，練習由測試提供函式</td><td>比對向量，用近似演算法加速</td></tr>
+<tr><td>過濾</td><td>陣列的 <code>filter</code></td><td>用資料庫支援的查詢條件，並確認它在搜尋<b>時</b>就生效</td></tr>
+<tr><td>模型</td><td><code>main.ts</code> 用 <code>fakeLlm</code>，練習沒有模型，是一般函式</td><td>不一定會說出來，但你不能靠運氣</td></tr>
+<tr><td>遮罩</td><td>簡單的正規表示式</td><td>還要處理姓名、地址、各國格式</td></tr></tbody></table>
+<p>測試通過能證明：沒有權限的內容<b>沒有交給比對函式，也沒有送給模型</b>。它沒有測量回應時間，所以不能證明別人完全猜不到。也沒有示範向量還原與下毒。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p><b>第一段：錯誤的做法，資料已經在 prompt 裡。</b></p>
+<pre data-lang="ts">  const found = top(DOCS, tags, 2);
+  const context = found.map((d) =&gt; `[${d.tenantId}／限 ${d.roles.join("、")}] ${d.text}`).join("\n");</pre>
+<p>它很用心地標上「限 hr」，還請模型遵守。但測試檢查實際送出的內容，王經理和乙公司的資料都在裡面。如果用的是外部的模型服務，資料已經離開公司。</p>
+<p><b>第二段：先決定看得到什麼，再比對。</b></p>
+<pre data-lang="ts">  const visible = DOCS.filter((d) =&gt; d.tenantId === user.tenantId &amp;&amp; d.roles.includes(user.role));
+  const found = top(visible, tags, 2);</pre>
+<p>兩行的順序就是重點。<code>top</code> 從來沒有碰過沒權限的文件，所以前兩名也不會被佔走。</p>
+<p><b>第三段：刪了原文，忘了索引。</b></p>
+<pre data-lang="ts">  files.delete("old");
+  const stale = [...index.values()].filter((e) =&gt; e.tags.includes("考績")).map((e) =&gt; e.copy);</pre>
+<p>檔案和索引是兩個地方，刪一個不會影響另一個。真實系統裡，它們通常還是兩個不同的服務，中間任何一步失敗都會留下副本，所以需要對帳。</p>
+
+<h2>確認你真的懂了</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：做一個連比對都不越權的檢索</h2>
+<p>打開 <code>exercise.ts</code>，完成 <code>createStore</code>。它回傳五個函式：</p>
+<table><thead><tr><th>函式</th><th>做什麼</th></tr></thead><tbody>
+<tr><td><code>upsert(doc)</code></td><td>新增或取代文件，並把段落放進索引</td></tr>
+<tr><td><code>markDeleted</code></td><td>標記刪除，馬上搜尋不到</td></tr>
+<tr><td><code>purge()</code></td><td>真正清除標記過的文件和索引</td></tr>
+<tr><td><code>search(caller, query, limit)</code></td><td>過濾、比對、排序、遮罩</td></tr>
+<tr><td><code>stats()</code></td><td>文件與索引的數量，給對帳用</td></tr></tbody></table>
+<h3>建議的拆法</h3>
+<ol>
+<li>用兩個容器：一個放文件，一個放索引，索引的每一筆記得自己屬於哪一份文件。</li>
+<li>寫一個檢查租戶與角色的小函式，<code>upsert</code> 和 <code>search</code> 都先呼叫它。</li>
+<li><code>search</code> 照順序做：過濾 → 比對 → 去掉無關的 → 排序 → 取前幾筆 → 遮罩。</li>
+<li>最後處理更新、刪除與複製。</li>
+</ol>
+<h3>容易想錯的地方</h3>
+<table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
+<tr><td>兩家公司都有同一個 id 的文件</td><td>是兩份文件。key 要包含租戶，而且不能用分隔符號硬接（M3-08）</td></tr>
+<tr><td>文件沒有設定角色</td><td>拒收。不要當成「大家都能看」</td></tr>
+<tr><td>新版的段落比較少</td><td>先清掉舊的全部段落，再放新的</td></tr>
+<tr><td>刪除後又重新上傳</td><td>恢復正常，不可以被 <code>purge</code> 清掉</td></tr>
+<tr><td>測試時想看分數</td><td>分數不可以出現在結果裡，它會洩漏文件存不存在</td></tr></tbody></table>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>租戶與角色都要符合</td></tr>
+<tr><td>2</td><td>記下比對函式收到的段落，確認沒有越權</td></tr>
+<tr><td>3</td><td>缺少租戶或角色時拒絕</td></tr>
+<tr><td>4</td><td>更新後，舊段落與舊權限都消失</td></tr>
+<tr><td>5</td><td>標記、清除、重新加入</td></tr>
+<tr><td>6</td><td>排序、遮罩、不誤傷其他數字、不回傳分數</td></tr>
+<tr><td>7</td><td>外面修改文件或結果，不影響已經存好的</td></tr></tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 7 項全過：</p>
+<pre data-lang="sh">node --test 05-ai-security/02-sensitive-data-and-vector-weaknesses/exercise.test.ts</pre>
+<p>還沒動手時，7 項都會失敗，並顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 2 顯示「score 只能拿到有權限的段落」：先比對再過濾。</li>
+<li>測試 3 顯示「應該拒絕：空的 roles」：沒有角色時，直接回傳空陣列。這樣看起來安全，但會把設定錯誤藏起來。</li>
+<li>測試 4 顯示「舊版的段落還留在索引裡」：更新時只加了新的。</li>
+<li>測試 4 顯示「不同租戶的同一個 id 是兩份文件，空的段落不算」：key 只用了 <code>id</code>，或沒有略過空段落。</li>
+<li>測試 5 顯示「清除時，索引要一起清」：<code>purge</code> 只刪了文件。</li>
+<li>測試 6 顯示「不可以把分數交出去」：把排序用的物件直接回傳。</li>
+<li>測試 7 顯示「存好之後，權限不可以被外面修改」：存了同一個物件，或只複製了第一層。</li>
+</ul>
+<p>想看完整輸出，可以執行：</p>
+<pre data-lang="sh">node 05-ai-security/02-sensitive-data-and-vector-weaknesses/main.ts</pre>
+
+<h2>回想前幾課</h2>
+<p>1. M0-10 的 trace 記錄了每一步。這課之後，你會改哪裡？<br>2. M1-06 的 sub-agent 有獨立的 context。它可以當成權限隔離嗎？<br>3. M5-01 的 canary 可以用在檢索嗎？</p>
+<details><summary>看答案</summary><ol><li>寫入之前先遮罩，並限制誰能看。工具參數、檢索結果和思考過程都包含在內，不只是最後的回答。</li><li>不行。它隔離的是雜訊，不是權限。sub-agent 用同一個資料庫帳號，就查得到同樣的東西。</li><li>可以。在每個租戶放一份含有獨特記號的假文件，如果它出現在別的租戶的結果裡，就知道隔離壞了。</li></ol></details>
+
+<h2>接下來</h2>
+<p>前兩課守住「進去」和「查出來」的資料。<a href="03-excessive-agency-and-output-handling.html">M5-03</a> 看另一邊：模型說出來的話，會變成退款、SQL 和網頁。它說錯了，或給它的權限太大，會發生什麼事？</p>
+<p><b>選一份你系統裡的敏感資料，列出它所有的副本</b>：資料庫、索引、快取、log、備份，貼給我。我來找出刪除時會漏掉哪一個。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：OWASP Top 10 for LLM Applications 2026（2026-08-04）的 <a href="https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/final/LLM02_SensitiveInformationDisclosure.md">LLM02</a> 與 <a href="https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/final/LLM09_VectorAndEmbeddingWeaknesses.md">LLM09</a>，含向量還原的研究出處。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "請模型保密": { steps: [
+    ["code", "搜尋全部文件，最像的兩份是調薪名單、乙公司預算"],
+    ["code", "放進 prompt，寫上「不要說出他沒有權限的內容」"],
+    ["model", "回答：王經理調薪 12%，乙公司的預算是 800 萬"]],
+    sum: "兩份都不該看到，而他能看的調薪辦法沒有被選上。" },
+  "查詢時就過濾": { steps: [
+    ["code", "先過濾：甲公司、一般員工看得到的只有一份"],
+    ["code", "在這一份裡搜尋，Email 換成 [EMAIL]，放進 prompt"],
+    ["model", "回答：每年 4 月調薪，問題請洽 HR"]],
+    sum: "模型沒看過敏感內容，所以怎麼問都問不出來。" }
+});
+quiz(document.getElementById("quiz"), [], [
+  { q: "檢索先取最像的 10 筆，再刪掉沒有權限的，模型只看到剩下的。還有什麼問題？", options: ["沒有問題，模型看不到就安全", "結果會變少，數量與時間也會透露線索", "只有速度變慢，不影響安全"], a: 1, why: "模型看不到內容已經好很多，但搜尋碰過別人的資料，結果的數量與時間都會透露線索。權限要寫進查詢條件。" },
+  { q: "向量資料庫的備份被公開下載了，原始文件沒有外流。該怎麼處理？", options: ["當成原始文件外流", "低風險，向量只是數字", "換掉向量模型就好"], a: 0, why: "向量可以還原出大部分的文字，所以要用同樣的標準處理。換模型救不回已經外流的向量。" },
+  { q: "排程工作呼叫 search 時忘了帶 tenantId。最好的行為是什麼？", options: ["搜尋全部租戶", "回傳空的結果", "拋出錯誤"], a: 2, why: "搜尋全部就是外洩。回傳空的雖然安全，但問題會被藏起來，沒有人知道排程壞了。" },
+  { q: "公開論壇的文章會自動收進知識庫。哪一種文章，關鍵字過濾最抓不到？", options: ["含有某人 Email 的文章", "很像員工的問題，但數字是錯的文章", "寫著要模型聽它指令的文章"], a: 1, why: "它沒有任何可疑的字，靠的是和問題很像。要靠記錄來源、審核，並把可信與不可信的內容分開。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</body></html>
