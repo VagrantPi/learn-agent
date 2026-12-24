@@ -21,6 +21,7 @@
 <li><a href="#s-11">跨 session 的記憶</a></li>
 <li><a href="#s-12">Agent 的評估</a></li>
 <li><a href="#s-13">錯誤分析與評估營運</a></li>
+<li><a href="#s-14">產品化：快取、護欄與評分偏差</a></li>
 <li><a href="#s-quick">快速判斷</a></li></ul>
 <h2 id="s-1">LLM API 基礎</h2>
 <p>一次請求與回應裡會看到的詞。</p>
@@ -1155,6 +1156,133 @@
 <dd><b>定義</b><span>把目標拆成一層比一層難的能力，看目前卡在哪一層。</span></dd>
 <dd><b>後端類比</b><span>轉換漏斗：進站、加入購物車、結帳。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07 合成資料與線上評估</a></span></dd>
+</dl>
+<h2 id="s-14">產品化：快取、護欄與評分偏差</h2>
+<dl class="glossary">
+<dt id="g-exact-cache">Exact cache（完全比對的快取）</dt>
+<dd><b>定義</b><span>key 完全相同才命中，回傳存好的整個回答。</span></dd>
+<dd><b>後端類比</b><span>Redis 的 <code>GET</code>／<code>SET</code>。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08 快取與防禦性 UX</a></span></dd>
+<dt id="g-semantic-cache">Semantic cache（語意快取）</dt>
+<dd><b>定義</b><span>意思「夠像」就命中，拿別題的答案來用，所以可能給錯。</span></dd>
+<dd><b>後端類比</b><span>用模糊比對找主鍵，找到的不一定是你要的那筆。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08 快取與防禦性 UX</a></span></dd>
+<dt id="g-cache-key">Cache key</dt>
+<dd><b>定義</b><span>決定兩個請求能不能共用答案的值。會改變答案的東西都要放進去。</span></dd>
+<dd><b>後端類比</b><span>資料表的複合唯一鍵，少一欄就會撞在一起。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08 快取與防禦性 UX</a></span></dd>
+<dt id="g-cache-poisoning">Cache poisoning（快取污染）</dt>
+<dd><b>定義</b><span>錯的或別人的內容被存進快取，之後的人都會拿到。</span></dd>
+<dd><b>後端類比</b><span>CDN 把登入後的頁面快取起來，送給所有人。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08 快取與防禦性 UX</a></span></dd>
+<dt id="g-tenant">Tenant（租戶）</dt>
+<dd><b>定義</b><span>共用同一套系統、但資料必須互相隔離的客戶。</span></dd>
+<dd><b>後端類比</b><span>每個 SQL 查詢都要帶的 <code>tenant_id</code>。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08 快取與防禦性 UX</a></span></dd>
+<dt id="g-hit-rate">Cache hit rate（命中率）</dt>
+<dd><b>定義</b><span>所有請求裡，可以直接用快取的比例。</span></dd>
+<dd><b>後端類比</b><span>CDN 的命中率。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08 快取與防禦性 UX</a></span></dd>
+<dt id="g-ttl">TTL</dt>
+<dd><b>定義</b><span>存進去之後，多久就不能再用。</span></dd>
+<dd><b>後端類比</b><span>DNS 紀錄或 session 的有效時間。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08 快取與防禦性 UX</a></span></dd>
+<dt id="g-lru">LRU 淘汰</dt>
+<dd><b>定義</b><span>空間滿了時，先移除最久沒有使用的那一筆。</span></dd>
+<dd><b>後端類比</b><span>Redis 的 <code>allkeys-lru</code> 設定。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08 快取與防禦性 UX</a></span></dd>
+<dt id="g-power-law">Power law（集中的分布）</dt>
+<dd><b>定義</b><span>少數項目占了大部分的量。快取在這種流量下才划算。</span></dd>
+<dd><b>後端類比</b><span>少數幾支 API 占了大部分的請求。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08 快取與防禦性 UX</a></span></dd>
+<dt id="g-embedding">Embedding</dt>
+<dd><b>定義</b><span>把文字變成一串數字，意思接近的，數字也接近。</span></dd>
+<dd><b>後端類比</b><span>替文字算出座標，再找附近的點。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08 快取與防禦性 UX</a></span></dd>
+<dt id="g-defensive-ux">Defensive UX（防禦性 UX）</dt>
+<dd><b>定義</b><span>先假設 AI 會出錯，再設計畫面與備用的路。</span></dd>
+<dd><b>後端類比</b><span>呼叫外部 API 時，先寫好失敗的處理。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08 快取與防禦性 UX</a></span></dd>
+<dt id="g-attribution">Attribution（標示來源）</dt>
+<dd><b>定義</b><span>告訴使用者，答案根據哪一份資料。</span></dd>
+<dd><b>後端類比</b><span>錯誤訊息附上 request id，讓人自己去查。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08 快取與防禦性 UX</a></span></dd>
+<dt id="g-streaming">Streaming</dt>
+<dd><b>定義</b><span>模型邊寫邊顯示，使用者不用等到全部寫完。總時間沒有變短。</span></dd>
+<dd><b>後端類比</b><span>分段傳送的 HTTP 回應。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08 快取與防禦性 UX</a></span></dd>
+<dt id="g-input-guardrail">Input guardrail（輸入護欄）</dt>
+<dd><b>定義</b><span>模型看到內容之前的檢查，可以擋下或遮罩。</span></dd>
+<dd><b>後端類比</b><span>API gateway 或 WAF。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09 護欄與回饋</a></span></dd>
+<dt id="g-output-guardrail">Output guardrail（輸出護欄）</dt>
+<dd><b>定義</b><span>使用者看到內容之前的檢查，可以遮罩、重試或降級。</span></dd>
+<dd><b>後端類比</b><span>回應送出前，過濾掉密碼欄位。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09 護欄與回饋</a></span></dd>
+<dt id="g-redaction">Redaction（遮罩）</dt>
+<dd><b>定義</b><span>把敏感的部分換成代號，其他保留，而且換不回來。</span></dd>
+<dd><b>後端類比</b><span>Log 裡把卡號印成 <code>[卡號]</code>。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09 護欄與回饋</a></span></dd>
+<dt id="g-fail-closed">Fail-closed／fail-open</dt>
+<dd><b>定義</b><span>檢查自己壞掉時，擋下（closed）還是放行（open）。</span></dd>
+<dd><b>後端類比</b><span>停電時，金庫的門鎖住，逃生門打開。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09 護欄與回饋</a></span></dd>
+<dt id="g-over-blocking">Over-blocking（誤傷）</dt>
+<dd><b>定義</b><span>正常的請求被護欄擋掉。</span></dd>
+<dd><b>後端類比</b><span>WAF 規則太嚴，把真的客人當成攻擊。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09 護欄與回饋</a></span></dd>
+<dt id="g-selfcheck">SelfCheckGPT 的做法</dt>
+<dd><b>定義</b><span>同一題問好幾次，答案互相矛盾，就很可能是編的。一致也不保證正確。</span></dd>
+<dd><b>後端類比</b><span>同一個查詢跑三次，結果都不同，就知道有問題。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09 護欄與回饋</a></span></dd>
+<dt id="g-explicit-feedback">Explicit feedback（顯性回饋）</dt>
+<dd><b>定義</b><span>使用者明白表示好不好，例如倒讚。意思清楚，數量少。</span></dd>
+<dd><b>後端類比</b><span>使用者開的客服單。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09 護欄與回饋</a></span></dd>
+<dt id="g-implicit-feedback">Implicit feedback（隱性回饋）</dt>
+<dd><b>定義</b><span>從行為推測，例如重新產生。數量多，意思要猜。</span></dd>
+<dd><b>後端類比</b><span>從 access log 看使用者在哪一頁離開。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09 護欄與回饋</a></span></dd>
+<dt id="g-hybrid-retrieval">Hybrid retrieval（混合檢索）</dt>
+<dd><b>定義</b><span>關鍵字搜尋和 embedding 一起用。前者找得到 ID 與人名，後者找得到同義的說法。</span></dd>
+<dd><b>後端類比</b><span>全文索引加上推薦系統，各補對方的不足。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09 護欄與回饋</a></span></dd>
+<dt id="g-fine-tuning">Fine-tuning（微調）</dt>
+<dd><b>定義</b><span>用自己的例子繼續訓練模型，改變它本身。</span></dd>
+<dd><b>後端類比</b><span>不改設定檔，而是改了函式庫再重新編譯。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09 護欄與回饋</a></span></dd>
+<dt id="g-pairwise">Pairwise comparison（成對比較）</dt>
+<dd><b>定義</b><span>給兩份回答，選比較好的，不是各自打分數。</span></dd>
+<dd><b>後端類比</b><span>兩個設計稿放在一起選。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/10-judge-biases-and-llm-patterns.html">M3-10 評分偏差</a></span></dd>
+<dt id="g-position-bias">Position bias（位置偏差）</dt>
+<dd><b>定義</b><span>答案放在前面或後面，會影響被選中的機會。交換順序再問一次可以發現。</span></dd>
+<dd><b>後端類比</b><span>搜尋結果的第一名，總是比較多人點。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/10-judge-biases-and-llm-patterns.html">M3-10 評分偏差</a></span></dd>
+<dt id="g-verbosity-bias">Verbosity bias（冗長偏差）</dt>
+<dd><b>定義</b><span>比較長的回答容易被認為比較好。交換順序抓不到。</span></dd>
+<dd><b>後端類比</b><span>用程式碼行數評估工程師。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/10-judge-biases-and-llm-patterns.html">M3-10 評分偏差</a></span></dd>
+<dt id="g-self-enhancement">Self-enhancement bias（自我偏好）</dt>
+<dd><b>定義</b><span>模型評分時，偏好自己寫的內容。</span></dd>
+<dd><b>後端類比</b><span>自己 review 自己的 PR。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/10-judge-biases-and-llm-patterns.html">M3-10 評分偏差</a></span></dd>
+<dt id="g-model-family">Model family（模型家族）</dt>
+<dd><b>定義</b><span>同一家公司、用相近方式訓練的一系列模型，常有相似的習慣。</span></dd>
+<dd><b>後端類比</b><span>同一個團隊寫的程式，盲點也差不多。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/10-judge-biases-and-llm-patterns.html">M3-10 評分偏差</a></span></dd>
+<dt id="g-bleu-rouge">BLEU、ROUGE</dt>
+<dd><b>定義</b><span>比對回答和標準答案共用多少字詞。漏一個「不」，分數還是很高。</span></dd>
+<dd><b>後端類比</b><span>用 <code>diff</code> 的行數判斷兩段程式功能一不一樣。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/10-judge-biases-and-llm-patterns.html">M3-10 評分偏差</a></span></dd>
+<dt id="g-bertscore">BERTScore</dt>
+<dd><b>定義</b><span>比對回答和標準答案的意思有多接近。認得同義詞，但不保證事實正確。</span></dd>
+<dd><b>後端類比</b><span>能容忍改名的 diff，但不會執行程式。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/10-judge-biases-and-llm-patterns.html">M3-10 評分偏差</a></span></dd>
+<dt id="g-cascade">Cascade（逐級處理）</dt>
+<dd><b>定義</b><span>先用便宜快速的方法，處理不了才交給貴的。</span></dd>
+<dd><b>後端類比</b><span>一線客服處理不了，才升級給主管。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/10-judge-biases-and-llm-patterns.html">M3-10 評分偏差</a></span></dd>
 </dl>
 <h2 id="s-quick">快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>

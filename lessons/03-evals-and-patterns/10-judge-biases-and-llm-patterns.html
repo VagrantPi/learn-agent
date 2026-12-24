@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M3-10：評分模型的偏差與模式總整理</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://eugeneyan.com/writing/llm-patterns/">原文（選讀）</a></nav>
+<main>
+<h1>換個順序，裁判就改口了</h1>
+<p class="lead">新舊兩版客服，請模型選哪個好。它說新版贏了 60%，看起來可以上線。把兩份回答的順序對調，再問一次，它說舊版贏了。原來它選的一直是「放在前面的那一份」。這課把評分模型的三種偏差抓出來：偏好位置、偏好長度、偏好自己。學完後，你能做出會交換順序的比較、知道什麼時候該請真人看，並把 Module 3 的十課連成一張地圖。</p>
+<p>先備知識：<a href="06-llm-as-a-judge-calibration.html">M3-06</a> 的 judge 校準，以及 <a href="02-grader-selection-and-design.html">M3-02</a> 的三種 grader。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Pairwise comparison（成對比較）</dt><dd>給兩份回答，問哪一份比較好，而不是替每一份打分數。像 A/B 兩個設計稿放在一起選，比各打幾分容易。</dd>
+<dt>Position bias（位置偏差）</dt><dd>答案放在前面或後面，會影響它被選中的機會。像搜尋結果的第一名，總是比較多人點。</dd>
+<dt>Verbosity bias（冗長偏差）</dt><dd>寫得比較長的，容易被認為比較好，就算多出來的都是廢話。像用程式碼行數評估工程師。</dd>
+<dt>Self-enhancement bias（自我偏好）</dt><dd>模型評分時，偏好自己寫的內容。像自己 review 自己的 PR。</dd>
+<dt>Model family（模型家族）</dt><dd>同一家公司、用相近方式訓練出來的一系列模型，常有相似的習慣。像同一個團隊寫的程式，風格與盲點都差不多。</dd>
+<dt>BLEU、ROUGE</dt><dd>比對「回答和標準答案共用多少字詞」的舊式分數。像用 <code>diff</code> 的行數判斷兩段程式的功能一不一樣。</dd>
+<dt>Cascade（逐級處理）</dt><dd>先用便宜快速的方法，處理不了才交給貴的。像客服先由一線處理，難的才升級給主管。</dd>
+</dl>
+
+<h2>問題：它有認真看內容嗎？</h2>
+<p>同一題，兩份回答，問兩次。唯一的差別是誰放前面：</p>
+<pre data-lang="json">{ "question": "可以換尺寸嗎？",
+  "first":  "可以，請在 30 天內申請。",
+  "second": "可以，30 天內從訂單頁申請，運費由我們付。" }</pre>
+<pre data-lang="json">{ "question": "可以換尺寸嗎？",
+  "first":  "可以，30 天內從訂單頁申請，運費由我們付。",
+  "second": "可以，請在 30 天內申請。" }</pre>
+<p>兩次它都回答 <code>first</code>。如果真的在看內容，應該一次說 <code>first</code>、一次說 <code>second</code>。兩次相同，代表它選的是位置，不是回答。</p>
+<div class="trace" id="trace"></div>
+<p class="soft">來自 <code>main.ts</code>。兩個 judge 是刻意寫成有偏差的劇本，真的模型不會偏得這麼徹底。</p>
+<p>更麻煩的是，只問一次時，你<b>完全看不出來</b>。它會附上很有道理的評語，解釋為什麼第一份比較好。</p>
+
+<h2>什麼時候用成對比較？</h2>
+<p>M3-06 的 judge 一次看一份，回答通過或不通過。這課一次看兩份，選比較好的。兩種各有用途：</p>
+<table><thead><tr><th></th><th>一次看一份（M3-06）</th><th>一次看兩份（本課）</th></tr></thead><tbody>
+<tr><td>適合</td><td>客觀的標準：有沒有依據、有沒有違反規定</td><td>主觀的感受：語氣、好不好讀、說服力</td></tr>
+<tr><td>能回答</td><td>「這份能不能送出去」</td><td>「新版有沒有比舊版好」</td></tr>
+<tr><td>不能回答</td><td>兩份都通過時，哪份更好</td><td><b>兩份是不是都很爛</b></td></tr>
+<tr><td>主要的偏差</td><td>標準不清楚</td><td>位置與長度</td></tr></tbody></table>
+<p>最後一格常被忽略。新版贏了舊版，只代表比較不糟。能不能上線，還是要看 M3-01 的絕對標準。</p>
+
+<h2>三種偏差，三種處理</h2>
+<h3>一、位置偏差：交換順序，再問一次</h3>
+<p>原文說，評分模型傾向選第一個位置的答案。Eugene Yan 後來整理研究的文章裡，引用的實驗顯示影響可以很大：當時的 gpt-3.5 有 50%、claude-v1 有 70% 的情況出現位置偏差。<span class="soft">這是 2023 年前後的模型，現在的數字會不同。所以要量你自己的，不要假設已經沒事。</span></p>
+<p>原文的做法：<b>同一對問兩次，第二次交換順序。兩次都選同一份，才算它贏；否則算平手。</b></p>
+<figure><img src="../../assets/img/judge-swap.svg" width="1000" height="470" alt="第一次問甲在前、乙在後，第二次交換。先把兩次的回答換算回原本的甲或乙，再比較：選到同一份就算贏，選到不同份就不下結論，回應壞掉要另外記錄">
+<figcaption>中間的「換算回原本的那一份」最容易寫錯。</figcaption></figure>
+<table><thead><tr><th>第一次（甲在前）</th><th>第二次（乙在前）</th><th>換算後</th><th>結論</th></tr></thead><tbody>
+<tr><td>first</td><td>second</td><td>甲、甲</td><td>甲贏</td></tr>
+<tr><td>second</td><td>first</td><td>乙、乙</td><td>乙贏</td></tr>
+<tr><td>first</td><td>first</td><td>甲、乙</td><td>不一致，它只是愛選第一個</td></tr>
+<tr><td>tie</td><td>tie</td><td>平手、平手</td><td>真的差不多</td></tr>
+<tr><td>first</td><td>tie</td><td>甲、平手</td><td>不一致，差距太小或它不確定</td></tr></tbody></table>
+<p>（補充）原文把不一致直接算平手。範例多做一步：<b>把不一致的交給真人看</b>。因為「兩次都說平手」是一個結論，「兩次說法不同」是沒有結論。</p>
+<p>代價是呼叫次數變成兩倍。</p>
+
+<h3>二、冗長偏差：交換順序抓不到</h3>
+<p>換一個 judge，它永遠選比較長的。交換順序後，結果<b>完全一致</b>：不管放前面還是後面，長的那份都贏。看起來非常可靠，其實錯了 3 題：</p>
+<pre data-lang="text">偏好第一則：只問一次錯 3 題；交換後：5 題不一致，給真人看，仍然判錯 0 題
+偏好長的：  只問一次錯 3 題；交換後：0 題不一致，給真人看，仍然判錯 3 題</pre>
+<p><b>一致，不等於正確。</b>這是這課最重要的一句話。</p>
+<p>它選的長回答是什麼樣子？「感謝您的來信，我們非常重視每一位客人的意見與感受……包裹正在配送中。」而真人選的是：「目前在台中，明天送達。」</p>
+<p>原文建議的做法，是<b>讓兩份回答的長度相近</b>再比較。另外幾個辦法（補充）：</p>
+<ul>
+<li>在準則裡寫明：「長度不是優點，和問題無關的客套話要扣分」。寫了也不保證有效，要驗證。</li>
+<li>用程式標記：贏的那份比輸的長很多時，抽出來給真人看。</li>
+<li>放幾題「短的明顯比較好」的考題，看 judge 選不選得對。</li>
+</ul>
+<p>標記只是提醒，不是判決。範例裡有 5 題被標記，3 題真的選錯，另外 2 題長的確實比較好：一個只回「不知道」，一個只回「有。」。所以<b>不要自動扣分</b>，不然會變成偏好短的。</p>
+
+<h3>三、自我偏好：不要讓它評自己</h3>
+<p>原文引用的數字是，同樣由模型來評，GPT-4 讓自己的勝率高出約 10%，Claude-v1 高出約 25%。原文的建議是：<b>不要用同一個模型來評分</b>。更嚴格一點（補充），連同一個家族的也避開，例如同一家公司的大型和小型版本，因為寫作習慣很像。</p>
+<div class="note"><p><b>M3-06 說「和產品用同一個模型，通常沒問題」。矛盾嗎？</b></p>
+<p>問的事情不同。M3-06 問「這份有沒有漏掉轉接」，有清楚的標準，而且用真人標註驗證過，是誰寫的影響不大。這課問「哪一份比較好」，沒有標準答案，又常常有一份是自己寫的，偏好就會直接決定輸贏。</p>
+<p>共同的底線是一樣的：<b>用真人的標註檢查它</b>。如果只能用同家族的模型，就更要檢查。</p></div>
+
+<h3>整理成一張表</h3>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="三種偏差的比較"><table style="min-width:700px"><thead><tr><th>偏差</th><th>怎麼發現</th><th>怎麼處理</th><th>交換順序有用嗎</th></tr></thead><tbody>
+<tr><td>位置</td><td>交換後改口；整批統計，某個位置特別常贏</td><td>問兩次，不一致就不下結論</td><td><b>有</b></td></tr>
+<tr><td>冗長</td><td>贏的那份常常長很多</td><td>長度相近再比、改準則、抽給真人看</td><td><b>沒有</b></td></tr>
+<tr><td>自我偏好</td><td>換一個 judge，輸贏就不同</td><td>不用同一個模型或家族</td><td><b>沒有</b></td></tr></tbody></table></div>
+<p>整批統計是免費的檢查。每題問兩次而且順序對調，公平的 judge 選 <code>first</code> 和 <code>second</code> 的次數會差不多。如果 100 題裡選了 160 次 <code>first</code>、40 次 <code>second</code>（示範數字），不用看內容也知道有問題。</p>
+<p>要記得，真人也有偏好，也會累、會不一致。原文的說法是，模型的評分比真人<b>穩定</b>，但也更有<b>偏向</b>。穩定地偏向一邊，累積越多資料，錯得越有信心。</p>
+
+<h2>為什麼不用不會偏心的分數？</h2>
+<p>有些分數完全由程式計算，沒有偏好問題。它們是另一種看不準：</p>
+<table><thead><tr><th>指標</th><th>大致看什麼</th><th>什麼時候會騙你</th></tr></thead><tbody>
+<tr><td>BLEU、ROUGE</td><td>和標準答案共用多少字詞</td><td>「可以退貨」和「<b>不</b>可以退貨」幾乎一樣；換句話說卻很低分</td></tr>
+<tr><td>BERTScore</td><td>和標準答案的意思有多接近</td><td>認得同義詞，但「意思接近」不等於「事實正確」。30 天和 7 天還是很像</td></tr></tbody></table>
+<p>原文指出它們和真人的判斷常常不太相關，換個任務就可能不適用，不同的實作算出來的分數也不同。它們仍然適合用在有標準答案、用字也差不多固定的任務，例如翻譯，當成「有沒有突然變差」的快速警報。客服這種有很多種好答案的任務，不要拿來決定能不能上線。</p>
+
+<h2>和前面的課有什麼不同？</h2>
+<table><thead><tr><th>課</th><th>處理的不可靠</th></tr></thead><tbody>
+<tr><td>M0-05 Voting</td><td><b>隨機</b>的誤差：同樣的問題問很多次，取多數</td></tr>
+<tr><td>M3-06</td><td><b>標準不清楚</b>：和真人對照，修改準則</td></tr>
+<tr><td><b>M3-10</b></td><td><b>系統性</b>的偏差：固定偏向某一邊，問再多次也一樣</td></tr></tbody></table>
+<p>同樣的順序問 10 次再投票，位置偏差不會消失，只會得到 10 票一致的錯誤答案。要改變的是<b>問法</b>，不是次數。</p>
+
+<h2>失敗模式</h2>
+<table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td>新版連續贏了五次，客訴卻變多</td><td>新版只是越寫越長</td><td>看長度的變化，加入「短的比較好」的考題</td></tr>
+<tr><td>交換後，一半以上不一致</td><td>兩份差不多，或 judge 不適合</td><td>先讀幾題。真的差不多，就選便宜的那個版本</td></tr>
+<tr><td>交換後，選的永遠相反</td><td>第二次忘了換算回原本的那一份</td><td>用一題答案很明顯的測試程式</td></tr>
+<tr><td>Judge 逾時的都變成平手</td><td>錯誤沒有另外記錄</td><td>記成 <code>error</code>，和 M3-02 一樣</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/03-evals-and-patterns/10-judge-biases-and-llm-patterns/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>兩個有偏差的 judge，各問一次與兩次的對照。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試，包含「交換順序抓不到冗長偏差」</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：比較、找跡象、整批稽核</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡怎麼做</th><th>真實環境</th></tr></thead><tbody>
+<tr><td>Judge 的偏差</td><td>兩個函式決定劇本，<code>fakeLlm</code> 照著回答。<b>偏差是我們寫進去的，不是量出來的</b></td><td>程度不一，而且幾種偏差會混在一起</td></tr>
+<tr><td>真人的答案</td><td>6 題人工設計的例子</td><td>更多題，由領域專家標註</td></tr>
+<tr><td>評語</td><td>固定是「（劇本）」</td><td>要讀，看它在意什麼</td></tr>
+<tr><td>自我偏好</td><td>練習只檢查<b>名單</b>上是不是同一家族</td><td>名單只能提醒風險，不能證明有沒有偏袒</td></tr>
+<tr><td>交換、換算、統計</td><td>真的執行</td><td>一樣</td></tr></tbody></table>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：模型只看得到 first 和 second。</b></p>
+<pre data-lang="ts">const { winner } = (await askJson(llm, system, JSON.stringify({ question, first, second }), SCHEMA)) as { winner: Slot };</pre>
+<p>沒有告訴它哪一份是新版、哪個模型寫的。知道是「新版」，它可能就覺得比較好。</p>
+<p><b>第二段：交換，再換算回來。</b></p>
+<pre data-lang="ts">const one = await judge(llm, question, a, b);
+const two = await judge(llm, question, b, a);
+const first = one === "tie" ? "tie" : one === "first" ? "a" : "b";
+const second = two === "tie" ? "tie" : two === "first" ? "b" : "a"; // 第二次的第一則是 b
+return first === second ? first : "inconsistent";</pre>
+<p>兩行很像，但 <code>"a"</code> 和 <code>"b"</code> 是反過來的。如果直接比較 <code>one === two</code>，結果會剛好顛倒：把最偏心的 judge 當成最一致的。</p>
+<p><b>第三段：用長度找可疑的。</b></p>
+<pre data-lang="ts">const won = pair[winner].length, lost = pair[winner === "a" ? "b" : "a"].length;
+return won &gt; lost * 2;</pre>
+<p>只在<b>長的那份贏了</b>才標記。短的贏了，不可能是冗長偏差造成的。兩倍是示範用的門檻，要依你的資料調整。</p>
+<p><b>第四段：把偏差寫成劇本。</b></p>
+<pre data-lang="ts">export const verbosityBias: Bias = (first, second) =&gt; (first.length &gt; second.length ? "first" : "second");</pre>
+<p>故意做一個壞的 judge，用來測試<b>你的檢查抓不抓得到</b>。這個方法在真的專案也有用：先確認警報會響，再相信它的安靜。</p>
+
+<h2>確認你真的懂了</h2>
+<p>前四題判斷：最可能是哪一種偏差？</p>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：稽核你的裁判</h2>
+<p>打開 <code>exercise.ts</code>，完成三個函式：</p>
+<table><thead><tr><th>函式</th><th>做什麼</th></tr></thead><tbody>
+<tr><td><code>comparePair</code></td><td>交換順序問兩次，得出贏、沒有結論或出錯</td></tr>
+<tr><td><code>biasWarnings</code></td><td>針對一題，標出長度與家族的疑點</td></tr>
+<tr><td><code>auditPosition</code></td><td>針對整批，看是不是偏好某個位置</td></tr></tbody></table>
+<h3>建議的拆法</h3>
+<ol>
+<li><code>comparePair</code>：寫一個小函式，問一次並檢查回應，壞掉就回傳 <code>null</code>。呼叫兩次之後，再專心處理換算。</li>
+<li><code>biasWarnings</code>：先檢查參數，再依序處理長度、同家族、不認識。三件事互不影響。</li>
+<li><code>auditPosition</code>：<code>picks</code> 已經存了原始回答，不用換算，直接數。</li>
+</ol>
+<h3>容易想錯的地方</h3>
+<table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
+<tr><td>兩次都回答 <code>first</code></td><td>不一致，不是一致</td></tr>
+<tr><td>一次平手，一次選甲</td><td>沒有結論，要請真人看</td></tr>
+<tr><td>回傳 <code>"First"</code></td><td>無效，算 <code>error</code>。不要幫它猜</td></tr>
+<tr><td>贏的是 <code>b</code></td><td>用 id 判斷勝方，不要假設贏的都是第一個參數</td></tr>
+<tr><td>模型不在名單上</td><td>標成 <code>unknown_family</code>。兩個都不認識，也不代表是同一家</td></tr>
+<tr><td>模型名稱剛好是 <code>constructor</code></td><td>JavaScript 物件內建這個名稱，直接用 <code>families[name]</code> 會取到東西。要用 <code>Object.hasOwn</code></td></tr>
+<tr><td>偏好第二個位置</td><td>也是位置偏差，差距要取絕對值</td></tr></tbody></table>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>第二次真的有交換，而且換算正確</td></tr>
+<tr><td>2</td><td>不一致時沒有勝方；兩次平手不用請真人</td></tr>
+<tr><td>3</td><td>逾時與無效回應是 <code>error</code>，第一次壞掉就不問第二次</td></tr>
+<tr><td>4</td><td>只在長的贏了才警示，以及剛好等於門檻</td></tr>
+<tr><td>5</td><td>同家族與不認識，要分開標示</td></tr>
+<tr><td>6</td><td>出錯的不列入；兩個方向的偏好都要抓到</td></tr></tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 6 項全過：</p>
+<pre data-lang="sh">node --test 03-evals-and-patterns/10-judge-biases-and-llm-patterns/exercise.test.ts</pre>
+<p>還沒動手時，6 項都顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 顯示「第二次要交換順序，而且只給文字」：第二次的參數沒有對調，或把整個物件傳給了 judge。</li>
+<li>測試 2 顯示「first、first 應該是不一致」：直接比較兩次的原始回答，沒有換算。</li>
+<li>測試 2 顯示「兩次都平手是一致的結論」：把所有平手都標成需要真人。</li>
+<li>測試 3 顯示「第一次壞掉應該是 error：First」：先轉成小寫再比對。</li>
+<li>測試 4 顯示「短的贏了，不是冗長偏差」：只比較兩份的長度差距，沒有看誰贏。</li>
+<li>測試 5 顯示「兩個都不認識，不代表同一家」：<code>undefined === undefined</code> 會是 <code>true</code>。</li>
+<li>測試 6 顯示「偏好第二則也是偏差」：只檢查 <code>first - second</code>，沒有取絕對值。</li>
+</ul>
+<p>想看兩種偏差逐題的結果，可以執行：</p>
+<pre data-lang="sh">node 03-evals-and-patterns/10-judge-biases-and-llm-patterns/main.ts</pre>
+
+<h2>單元 3C 總結：遇到問題，該用哪個模式？</h2>
+<p>原文整理了七個模式：evals、RAG、fine-tuning、caching、guardrails、defensive UX、收集使用者回饋。作者在後續文章換了一個方向，<b>從問題開始找</b>：</p>
+<table><thead><tr><th>你遇到的問題</th><th>先試</th><th>在哪一課</th></tr></thead><tbody>
+<tr><td>不知道改了之後變好還是變壞</td><td>Evals</td><td><a href="01-eval-anatomy-and-types.html">M3-01</a>、<a href="04-eval-flywheel-and-three-levels.html">M3-04</a></td></tr>
+<tr><td>模型不知道公司的資料</td><td>RAG</td><td><a href="../00-foundations/02-augmented-llm.html">M0-02</a></td></tr>
+<tr><td>固定的任務，prompt 怎麼改都不夠好</td><td>Fine-tuning，而且要先有 evals</td><td><a href="09-guardrails-and-feedback-flywheel.html">M3-09</a> 的簡介</td></tr>
+<tr><td>太慢或太貴</td><td>安全的快取；簡單的問題先給便宜的模型（cascade）</td><td><a href="08-caching-and-defensive-ux.html">M3-08</a>、<a href="../00-foundations/04-routing.html">M0-04</a></td></tr>
+<tr><td>輸出不穩定，或可能有害</td><td>Guardrails</td><td><a href="09-guardrails-and-feedback-flywheel.html">M3-09</a></td></tr>
+<tr><td>會出錯，使用者不知道怎麼辦</td><td>防禦性 UX</td><td><a href="08-caching-and-defensive-ux.html">M3-08</a></td></tr>
+<tr><td>不知道線上發生什麼事</td><td>監控，加上使用者回饋</td><td><a href="07-synthetic-data-and-production-evals.html">M3-07</a>、<a href="09-guardrails-and-feedback-flywheel.html">M3-09</a></td></tr></tbody></table>
+<p>不要七個一起上。原文也不是要你全部做完，而是知道手上有哪些工具。先有最小的一組 evals，再依最痛的問題，一次加一個，並用 evals 確認它真的有用。</p>
+
+<h2>Module 3 總結</h2>
+<table><thead><tr><th>單元</th><th>回答的問題</th><th>留下的東西</th></tr></thead><tbody>
+<tr><td>3A（M3-01 到 M3-03）</td><td>評估由什麼組成？</td><td>一組題目、乾淨的環境、適合的 grader</td></tr>
+<tr><td>3B（M3-04 到 M3-07）</td><td>該量什麼？量得準嗎？</td><td>失敗分類表、校準過的 judge、固定的節奏</td></tr>
+<tr><td>3C（M3-08 到 M3-10）</td><td>還是會出錯，怎麼辦？</td><td>安全的快取、護欄、降級畫面、回饋清單</td></tr></tbody></table>
+<p>三句話帶走：</p>
+<ol>
+<li><b>先讀真的對話，再決定量什麼。</b></li>
+<li><b>量測的工具，自己也要先被檢查。</b></li>
+<li><b>評估讓錯誤變少，產品設計接住剩下的。</b></li>
+</ol>
+
+<h2>回想前幾課</h2>
+<p>1. M2-04 說 evaluator 容易對輸出太寬容。那是這課的哪一種偏差？<br>2. M3-05 為什麼不建議一開始就看「有幫助」這種通用分數？和 BLEU 的問題像在哪裡？<br>3. 你有 200 題，成對比較，每題交換順序。要呼叫 judge 幾次？可以怎麼省？</p>
+<details><summary>看答案</summary><ol><li>不完全是其中一種。它是整體太寬鬆，就算只看一份也會發生。但如果評的是自己寫的內容，自我偏好會讓它更嚴重。兩者都要用真人標註來發現。</li><li>都是「有一個數字，但不知道它在量什麼」。分數變高，不代表你在意的失敗變少。</li><li>400 次。可以先用程式排除明顯的，例如格式錯誤直接判輸；再抽一部分題目問兩次，確認偏差很小之後，才考慮其他題只問一次並隨機決定順序。</li></ol></details>
+
+<h2>接下來</h2>
+<p>Module 3 到這裡結束。你能說明產品有多好、哪裡會壞、壞了會怎樣，而且知道這些數字可不可信。</p>
+<p>接下來規劃的是 Module 4「後端規模化與部署邊界」。它會從 Anthropic 的〈Scaling Managed Agents: Decoupling the brain from the hands〉（2026-04-08）開始，談怎麼把做決定的模型和執行動作的環境分開，讓 agent 能大量、安全地運作。這一部分還沒有上線。</p>
+<p><b>拿兩份你覺得差不多好的 AI 回答，寫下哪一份比較好，以及為什麼</b>，貼給我。我來把它們對調、再改變長度，看你的理由還站不站得住。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Eugene Yan〈<a href="https://eugeneyan.com/writing/llm-patterns/">Patterns for Building LLM-based Systems &amp; Products</a>〉（2023-07-30）的 Evals 一節；〈<a href="https://eugeneyan.com/writing/llm-problems/">How to Match LLM Patterns to Problems</a>〉（2023-08-13）；〈<a href="https://eugeneyan.com/writing/llm-evaluators/">Evaluating the Effectiveness of LLM-Evaluators</a>〉（2024-08-18）整理了更多偏差的實驗。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "只問一次": { steps: [
+    ["model", "甲「30 天內申請」在前、乙「從訂單頁申請，運費我們付」在後 → 選第一則"],
+    ["code", "記錄：甲贏。真人選的是乙"]],
+    sum: "看起來是個正常的結果，沒有任何警訊。這個 judge 在 6 題裡錯了 3 題。" },
+  "交換順序再問一次": { steps: [
+    ["model", "甲在前 → 選第一則，也就是甲"],
+    ["model", "乙在前 → 選第一則，也就是乙"],
+    ["code", "兩次選到不同的回答：不一致，交給真人"]],
+    sum: "6 題裡有 5 題不一致。剩下的 1 題差距很大，兩次都選對。" },
+  "換一個偏好長度的 judge": { steps: [
+    ["model", "「目前在台中，明天送達」在前 → 選第二則，長的那份"],
+    ["model", "長的那份在前 → 選第一則，還是長的那份"],
+    ["code", "兩次一致，判它贏。真人選的是短的"],
+    ["code", "贏的長了一倍以上，標記為可疑"]],
+    sum: "交換順序完全沒有發現。要靠長度檢查，再由真人確認。" }
+});
+quiz(document.getElementById("quiz"), ["位置偏差", "冗長偏差", "自我偏好", "看不出偏差"], [
+  { q: "甲在前面時選甲，乙在前面時選乙。", a: 0, why: "兩次都選第一個。它沒有在比較內容。" },
+  { q: "交換順序後結果一致，但 50 題裡，贏的有 46 題是比較長的那份。真人只在 25 題選長的。", a: 1, why: "一致，卻和真人差很多，而且差在長度。交換順序抓不到這一種。" },
+  { q: "用模型 X 評，X 寫的贏；改用另外兩家的模型評，都是對手贏。", a: 2, why: "只有自己評的時候才贏。別讓參賽者當裁判。" },
+  { q: "交換後一致，贏的比較短，judge 和兩位選手是不同家族，也和真人一致。", a: 3, why: "這些檢查都通過了。還是要定期抽幾題給真人看。" },
+  { q: "為了減少位置偏差，同事把同一個順序問 5 次，取多數。有用嗎？", options: ["有，次數多就會公平", "沒有，它每次都偏向同一邊，要交換順序才行", "有，但要問 11 次"], a: 1, why: "投票能減少隨機的誤差，減少不了固定的偏向。" },
+  { q: "新版在成對比較裡贏了 80%。可以上線了嗎？", options: ["可以，差距很明顯", "還不行，要另外確認它有沒有通過最低標準", "不行，要贏 95% 以上"], a: 1, why: "成對比較只說明比舊版好。兩個都在編造規定，還是會有一個贏。" },
+  { q: "標準答案是「不可以退貨」，模型答「可以退貨」，ROUGE 分數很高。為什麼？", options: ["分數算錯了", "它只看共用的字詞，少一個「不」影響很小", "因為回答太短"], a: 1, why: "字詞幾乎相同，意思完全相反。這種分數不能用來判斷事實。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</body></html>

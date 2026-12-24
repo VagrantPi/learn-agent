@@ -405,6 +405,50 @@
 <dd><b>成本</b><span>CI 看題目數與 judge 的數量，監控看抽樣的比例。</span></dd>
 <dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07</a></span></dd>
 </dl>
+<h2>生產環境的模式</h2>
+<p>評估讓錯誤變少，這些做法接住剩下的。</p>
+<dl class="glossary">
+<dt id="p-safe-cache">安全的快取</dt>
+<dd><b>定義</b><span>把整個回答存起來重用。key 用確定的值，並包含所有會改變答案的東西：租戶、模型、prompt 版本與輸入。</span></dd>
+<dd><b>後端類比</b><span>Redis 快取，加上多租戶的 key 前綴與版本號。</span></dd>
+<dd><b>適合</b><span>少數問題占大部分流量，而且答案不常變。能先在離線時產生更好。</span></dd>
+<dd><b>不要用</b><span>價格、庫存、訂單狀態這種一變就會出事的資料，以及會執行動作的回應。不要只靠語意相似度決定命中。</span></dd>
+<dd><b>失敗時</b><span>給錯答案，先查 key 漏了什麼。命中率很低，就拿掉快取。</span></dd>
+<dd><b>成本</b><span>命中時省下整次呼叫，多一套系統與過期規則要維護。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08</a></span></dd>
+<dt id="p-defensive-ux">防禦性 UX</dt>
+<dd><b>定義</b><span>先假設 AI 會答錯、答得慢、答不出來，再設計畫面：標示來源、容易關閉、可以修正，並保留沒有 AI 也能走的路。</span></dd>
+<dd><b>後端類比</b><span>呼叫外部 API 時，先寫好逾時與失敗的處理。</span></dd>
+<dd><b>適合</b><span>任何直接給使用者看的 AI 內容，特別是退款、刪除這種高風險操作。</span></dd>
+<dd><b>不要用</b><span>不要在每個畫面都放一樣的免責聲明，也不要什麼都做成聊天框。</span></dd>
+<dd><b>失敗時</b><span>使用者還是誤信，就在沒有依據時明白說出來，並讓高風險操作先確認。</span></dd>
+<dd><b>成本</b><span>主要是設計與前端的時間，幾乎不增加模型費用。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08</a></span></dd>
+<dt id="p-online-guardrails">線上護欄</dt>
+<dd><b>定義</b><span>在模型的前後各放一道檢查。不合格就遮罩、帶原因重試、擋下或降級，檢查自己壞掉時也不放行。</span></dd>
+<dd><b>後端類比</b><span>API gateway 的請求驗證，加上回應送出前的過濾。</span></dd>
+<dd><b>適合</b><span>個資、編造規定、格式錯誤，這種送出去就收不回來的問題。</span></dd>
+<dd><b>不要用</b><span>語氣好不好這種主觀判斷。放在背景評估，不要讓每個人多等。</span></dd>
+<dd><b>失敗時</b><span>誤傷太多，抽讀被擋的案例，把規則改窄。一直重試，就修 prompt。</span></dd>
+<dd><b>成本</b><span>程式檢查幾乎免費；用模型檢查與重試，都會讓使用者多等一次呼叫。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09</a></span></dd>
+<dt id="p-user-feedback">使用者回饋迴圈</dt>
+<dd><b>定義</b><span>收集明說的（倒讚）與從行為看出來的（重新產生），排成要先讀的清單，再變成修正、測試題或護欄。</span></dd>
+<dd><b>後端類比</b><span>從客訴與 access log 找 bug，修好後補一個回歸測試。</span></dd>
+<dd><b>適合</b><span>已經上線，有真實使用者。</span></dd>
+<dd><b>不要用</b><span>把回饋直接當成標準答案，或只讀有人抱怨的。</span></dd>
+<dd><b>失敗時</b><span>訊號看不懂，先抽幾筆來讀，確認它代表什麼。同一個人重複按，只算一次。</span></dd>
+<dd><b>成本</b><span>收集很便宜，主要是真人閱讀的時間。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09</a></span></dd>
+<dt id="p-swap-comparison">交換順序的成對比較</dt>
+<dd><b>定義</b><span>給評分模型兩份回答，交換順序問兩次。兩次選到同一份才算贏，不一致就不下結論。</span></dd>
+<dd><b>後端類比</b><span>兩個人互換座位再考一次，排除座位的影響。</span></dd>
+<dd><b>適合</b><span>比較兩個版本的主觀品質，例如語氣或好不好讀。</span></dd>
+<dd><b>不要用</b><span>有明確標準的檢查，直接判斷通過或不通過。它也不能說明兩份是不是都很差。</span></dd>
+<dd><b>失敗時</b><span>一致但和真人不同，檢查是不是偏好比較長的，或在評自己寫的內容。</span></dd>
+<dd><b>成本</b><span>呼叫次數變成兩倍，不一致的還要真人看。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/10-judge-biases-and-llm-patterns.html">M3-10</a></span></dd>
+</dl>
 <h2>上線前檢查</h2>
 <ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>
 </main><script src="../assets/curriculum.js"></script><script src="../assets/progress.js"></script><script src="../assets/nav.js"></script><script src="../assets/install.js"></script>

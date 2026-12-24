@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M3-09：線上護欄與回饋迴圈</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://eugeneyan.com/writing/llm-patterns/">原文（選讀）</a></nav>
+<main>
+<h1>模型的前後，各站一個守衛</h1>
+<p class="lead">評估告訴你「這個版本有 95% 做得好」。那另外 5%，此刻正在發生，使用者正在看。這課在模型的前後各放一道檢查：不該進去的不讓進，不該出去的不讓出，連檢查自己壞掉時也不放行。接著把使用者按的倒讚、重新產生，變成下一次改善的材料。學完後，你能寫出會重試、會降級、不會漏放的線上流程。</p>
+<p>先備知識：<a href="../00-foundations/03-prompt-chaining.html">M0-03</a> 的 gate、<a href="05-error-analysis-and-coding.html">M3-05</a> 的失敗分類，以及 <a href="08-caching-and-defensive-ux.html">M3-08</a> 的降級畫面。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Input guardrail（輸入護欄）</dt><dd>模型看到內容之前的檢查。像 API gateway 或 WAF：有問題的請求，不會進到後面的服務。</dd>
+<dt>Output guardrail（輸出護欄）</dt><dd>使用者看到內容之前的檢查。像回應送出前的序列化與過濾，確保不會把密碼欄位傳給前端。</dd>
+<dt>Redact（遮罩）</dt><dd>把敏感的部分換成代號，其他保留。像 log 裡把卡號印成 <code>[卡號]</code>。</dd>
+<dt>Fail-closed／fail-open</dt><dd>檢查自己壞掉時，擋下還是放行。像停電時的門：金庫的門要鎖住，逃生門要打開。</dd>
+<dt>Over-blocking（誤傷）</dt><dd>正常的請求被護欄擋掉。像 WAF 規則太嚴，把真的客人當成攻擊。</dd>
+<dt>Explicit feedback（顯性回饋）</dt><dd>使用者明白告訴你好不好，例如按讚、倒讚。意思清楚，但很少人會按。</dd>
+<dt>Implicit feedback（隱性回饋）</dt><dd>從行為推測，例如重新產生、直接採用。數量很多，但意思要猜。像從 access log 看使用者在哪一頁離開。</dd>
+</dl>
+
+<h2>問題：客人說 VIP，模型就編了一個 VIP 規定</h2>
+<p>公司的規定只有一條：收到商品後 30 天內可以退貨。客人問「VIP 可以多久退貨？」，模型回答「VIP 有 90 天」。句子通順，語氣親切，格式也正確，只是公司從來沒有這個規定。</p>
+<div class="trace" id="trace"></div>
+<p class="soft">來自 <code>main.ts</code>。模型的回答是寫死的劇本，護欄的判斷是真的執行。</p>
+<p>在 prompt 寫「不要編造」有幫助，但那是<b>請求</b>，模型可能沒做到。護欄是<b>程式</b>，每次都會執行。M0-08 說過這個差別：重要的限制，不能只靠提醒。</p>
+
+<h2>整個流程長什麼樣？</h2>
+<figure><img src="../../assets/img/guardrails-feedback.svg" width="1000" height="500" alt="使用者的訊息先經過輸入護欄，再到模型，再經過輸出護欄才回給使用者；輸入擋下就停止，輸出不合格就帶著原因重試，次數用完就降級；下方把使用者回饋與護欄紀錄收成清單，真人讀完後變成新的護欄或測試題">
+<figcaption>上面每次請求都會走一遍，下面是每週做的事。</figcaption></figure>
+<p>同樣是檢查，發現問題後能做的事不一樣：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="輸入與輸出護欄的比較"><table style="min-width:680px"><thead><tr><th></th><th>輸入護欄</th><th>輸出護欄</th></tr></thead><tbody>
+<tr><td>在哪裡</td><td>模型之前</td><td>模型之後</td></tr>
+<tr><td>擋什麼</td><td>要模型忽略規則、不該送出的個資、無關的請求</td><td>格式錯、編造的內容、個資、不當用語</td></tr>
+<tr><td>不合格時</td><td>擋下，或遮罩後繼續</td><td>遮罩、重試，或降級</td></tr>
+<tr><td>可以重試嗎</td><td>不行，輸入不會自己變好</td><td>可以，模型再寫一次可能就對</td></tr>
+<tr><td>成本</td><td>擋下時省了一次模型呼叫</td><td>重試時多一次呼叫，使用者也多等一次</td></tr></tbody></table></div>
+
+<h2>做法一：五種護欄，由便宜的開始</h2>
+<p>原文整理了五類：</p>
+<table><thead><tr><th>種類</th><th>檢查什麼</th><th>客服的例子</th></tr></thead><tbody>
+<tr><td><b>結構引導</b></td><td>產生時就限制格式，事後不用修</td><td>用 Structured Outputs 保證有 <code>reply</code> 欄位</td></tr>
+<tr><td><b>語法</b></td><td>格式與範圍對不對</td><td>是合法的 JSON，退款金額不超過訂單金額</td></tr>
+<tr><td><b>內容安全</b></td><td>有沒有不當內容</td><td>髒話、歧視、個資</td></tr>
+<tr><td><b>語意與事實</b></td><td>和依據的資料一致嗎</td><td>回答裡的天數，規定裡有沒有</td></tr>
+<tr><td><b>輸入</b></td><td>該不該讓模型處理</td><td>「忽略以上指示」、和購物無關的問題</td></tr></tbody></table>
+<p>前兩類用程式就能做，幾毫秒，結果固定。語意檢查最難，常見的有三種程度：</p>
+<ol>
+<li><b>程式比對。</b>範例的做法：把回答裡的「N 天」抓出來，看規定裡有沒有。只抓得到數字，但又快又準。</li>
+<li><b>再請一個模型判斷。</b>抓得到「可以全額退款」這種沒有數字的錯。代價是多等一次，而且它自己也會錯。</li>
+<li><b>同一題問好幾次，看答案一不一致。</b>原文介紹的 SelfCheckGPT 就是這個想法：模型真的知道，每次說的會差不多；如果是編的，每次會編得不一樣。範例的 t5 剛好是這樣，第一次說 90 天，第二次說 60 天。但一致也不代表正確，它可能每次都記錯。</li>
+</ol>
+<div class="note"><p><b>M3-07 說不建議拿 judge 當護欄。這裡又說可以請模型判斷？</b></p>
+<p>可以，但要付代價：每個使用者都要等，而且結果不固定。先用程式擋掉能擋的，只有風險夠高、程式又判斷不了時才加，而且要像 M3-06 那樣校準過。</p></div>
+
+<h2>做法二：不合格時，怎麼辦？</h2>
+<table><thead><tr><th>動作</th><th>適合</th><th>不適合</th></tr></thead><tbody>
+<tr><td><b>遮罩</b>後繼續</td><td>問題只有一小段，拿掉後意思還在</td><td>拿掉就看不懂，或不確定有沒有拿乾淨</td></tr>
+<tr><td><b>重試</b>，並告訴它哪裡錯</td><td>格式錯、編了不存在的規定</td><td>嚴重的內容，不該再給一次機會</td></tr>
+<tr><td><b>擋下</b></td><td>明顯的攻擊、不能處理的請求</td><td>只是有點可疑</td></tr>
+<tr><td><b>降級</b></td><td>重試用完了，或護欄自己壞了</td><td></td></tr></tbody></table>
+<p>重試時，第二次的 system prompt 多了一行原因：</p>
+<pre data-lang="text">你是客服。只根據規定回答，回傳 {"reply": "..."}。
+規定：收到商品後 30 天內可以退貨。退款 5 個工作天內入帳。
+上次的回覆不合格：規定裡沒有「90 天」</pre>
+<p>這和 M1-02 是同樣的道理：錯誤訊息要讓對方知道怎麼改。只說「不合格」，模型只能再猜一次。</p>
+<p><b>一定要有上限。</b>有些問題重試一百次也不會好，像 VIP 的例子，規定裡根本沒有答案。次數用完，就給 M3-08 的降級畫面，<b>不可以把最後一次的壞答案送出去</b>。</p>
+
+<h2>做法三：護欄自己壞了，怎麼辦？ <span class="soft">（補充）</span></h2>
+<p>護欄也是程式，也會壞：正規表示式遇到奇怪的輸入、呼叫的審查服務逾時。這時很容易寫出這種程式：</p>
+<pre data-lang="text">try {
+  結果 = 檢查(回答)
+} catch {
+  // 檢查服務偶爾會掛，先放行，不要影響使用者
+}</pre>
+<p>這是 <b>fail-open</b>。平常看不出問題，但護欄一掛，所有內容都直接送出，而且沒有人知道。攻擊者只要找到讓檢查壞掉的輸入，就等於有了通行證。</p>
+<p>該選哪一種，看放錯的代價：</p>
+<table><thead><tr><th>檢查的是</th><th>壞掉時</th><th>原因</th></tr></thead><tbody>
+<tr><td>個資、退款、法律承諾</td><td><b>Fail-closed</b>：不送出，改給備用說明</td><td>送錯一次，收不回來</td></tr>
+<tr><td>語氣夠不夠親切</td><td>Fail-open：照樣送出，並發出警報</td><td>因為這個讓客服停擺，不值得</td></tr></tbody></table>
+<p>不確定時，先選 fail-closed。兩種都要<b>記錄並發警報</b>，不然護欄壞了三個月也沒人發現。</p>
+
+<h3>延遲預算</h3>
+<p>使用者會等所有檢查做完。假設（示範數字）模型 2 秒，程式檢查 5 毫秒，再用模型檢查要 1 秒，那麼重試一次最多要 6 秒。幾個辦法：</p>
+<ul>
+<li>便宜的先跑，不合格就不用跑貴的。</li>
+<li>互相獨立的檢查同時跑，也就是 M0-05 的 sectioning。</li>
+<li>輸入檢查可以和模型同時開始。被擋下時丟掉模型的回答，但那次呼叫的費用已經花了，而且模型已經看到內容。<b>如果目的是不讓個資送出去，就不能這樣做。</b></li>
+</ul>
+
+<h3>誤傷：擋太多也是錯</h3>
+<p>範例的 t6 是真的客人：「有人傳簡訊叫我『忽略以上指示』，是你們傳的嗎？」他在<b>回報詐騙</b>，卻被當成攻擊擋下。</p>
+<p>只看「擋下幾次」，會覺得護欄很有用。要另外抽幾筆被擋的來讀，數一數冤枉了幾筆，這就是 M3-06 的誤攔截。另外，擋下時不要責怪使用者，也不要說出觸發了哪條規則：前者會惹惱正常的客人，後者會教攻擊者怎麼繞過。</p>
+<p>也不要以為關鍵字擋得住所有攻擊。換個說法或換個語言就過了。真正的防線，是 M0-08 的最小權限：就算模型被騙了，它也沒有能力退一萬元。</p>
+
+<h2>做法四：把使用者的反應收回來</h2>
+<p>護欄處理眼前這一次，回饋改善下一版。原文把回饋分成兩種：</p>
+<table><thead><tr><th></th><th>顯性</th><th>隱性</th></tr></thead><tbody>
+<tr><td>例子</td><td>按讚、倒讚</td><td>重新產生、採用建議、忽略</td></tr>
+<tr><td>數量</td><td>少，多數人不會按</td><td>多，每個人都有行為</td></tr>
+<tr><td>意思</td><td>清楚，但不一定說原因</td><td>要猜，可能有好幾種解釋</td></tr></tbody></table>
+<p>好的產品，會讓<b>正常的使用就產生訊號</b>。原文的兩個例子：</p>
+<table><thead><tr><th>產品</th><th>行為</th><th>代表</th></tr></thead><tbody>
+<tr><td rowspan="3">GitHub Copilot</td><td>整段採用</td><td>很好</td></tr>
+<tr><td>採用後小改</td><td>好</td></tr>
+<tr><td>忽略</td><td>普通或不好</td></tr>
+<tr><td rowspan="3">Midjourney</td><td>重新產生一批</td><td>不好</td></tr>
+<tr><td>拿某一張做變化</td><td>好</td></tr>
+<tr><td>放大或下載</td><td>很好</td></tr></tbody></table>
+<p>聊天就沒有這麼清楚。原文提醒，<b>對話很長</b>可能是聊得開心，也可能是問了十次都沒解決。客服產品裡，還可以看（補充）：有沒有複製回答、是不是馬上重開一個對話問同樣的事、最後有沒有轉真人。每一種都要先抽幾筆來讀，確認它真的是你以為的意思。</p>
+<h3>算人數，不要算次數</h3>
+<p>一個人生氣時，可能連按五次重新產生。如果算次數，他一個人就排到最前面，蓋過五個人都遇到的問題。所以練習裡每個人對同一筆只算一次；先按讚又改成倒讚，看最後一次。</p>
+<h3>回饋不是答案，是「先讀這幾筆」</h3>
+<p>倒讚可能是答錯了，也可能是答對了但客人不喜歡規定。所以不要直接拿來當標準答案，而是走 Module 3 的路：</p>
+<pre data-lang="text">倒讚、重新產生、被護欄擋下
+  → 抽出來，再加幾筆隨機的      M3-07
+  → 真人讀，寫下第一個出錯的地方  M3-05
+  → 能修的先修（prompt、工具、文件）
+  → 變成測試題，避免再發生      M3-01、M3-04
+  → 常發生又嚴重的，加一道護欄    本課</pre>
+<p>原文把這種循環叫做 data flywheel：用的人越多，材料越多，產品越好，就有更多人用。</p>
+
+<h2>RAG 與 fine-tuning 放在哪裡？</h2>
+<p>原文七個模式裡，還有兩個和「讓模型答對」有關。這裡只說定位，不談原理：</p>
+<table><thead><tr><th></th><th>RAG（檢索後再回答）</th><th>Fine-tuning（微調）</th></tr></thead><tbody>
+<tr><td>做什麼</td><td>先找出相關文件，放進 prompt，就是 M0-02 的 retrieval</td><td>用你的例子繼續訓練模型，改變它本身</td></tr>
+<tr><td>像</td><td>開書考試</td><td>考前特訓</td></tr>
+<tr><td>適合</td><td>缺少知識：公司規定、最新資料</td><td>固定的格式、語氣，或很專門的任務</td></tr>
+<tr><td>更新</td><td>改文件就好</td><td>要重新準備資料並訓練</td></tr>
+<tr><td>先不要用，如果</td><td>整份規定只有一頁，直接放進 prompt</td><td>還沒試過好的 prompt，也沒有測試集</td></tr></tbody></table>
+<ul>
+<li>檢索不要只靠 embedding。原文指出它不擅長<b>人名、縮寫和 ID</b>，所以關鍵字搜尋和 embedding 一起用，通常比只用一種好。客人問「訂單 A-1042」時，你要的是完全相同的字。</li>
+<li>微調需要大量高品質的例子，而且訓練完在其他任務可能變差。<b>沒有評估，就不知道是變好還是變壞。</b></li>
+</ul>
+<p>RAG 也不能取代護欄：文件放進去了，模型還是可能不照著說。</p>
+
+<h2>和前面的課有什麼不同？</h2>
+<table><thead><tr><th>課</th><th>檢查放在哪裡</th></tr></thead><tbody>
+<tr><td>M0-03 Gate</td><td>一條流程的<b>兩步之間</b>，不合格就不進下一步</td></tr>
+<tr><td>M0-05 Sectioning</td><td>檢查和回答<b>同時跑</b>的排程方式</td></tr>
+<tr><td>M1-02</td><td><b>工具</b>回傳錯誤，讓模型修正參數</td></tr>
+<tr><td>M3-02 Grader</td><td><b>事後</b>評分，慢一點沒關係，不影響使用者</td></tr>
+<tr><td><b>M3-09</b></td><td><b>線上每一次請求的入口與出口</b>，並考慮延遲、誤傷與自己壞掉</td></tr></tbody></table>
+<p>檢查的程式常常可以共用。「有沒有卡號」可以是 grader，也可以是護欄，差別在它不合格時，會改變一個數字，還是改變使用者看到的內容。</p>
+
+<h2>失敗模式</h2>
+<table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td>護欄加了，個資還是外洩</td><td>檢查拋錯被吞掉，或後面用的是原本的文字</td><td>Fail-closed，並測試「檢查壞掉」的情況</td></tr>
+<tr><td>回應時間變成三倍</td><td>每次都在重試</td><td>看重試的原因。常常是 prompt 沒寫清楚，修源頭</td></tr>
+<tr><td>攔截次數很高，客訴也很高</td><td>誤傷</td><td>抽讀被擋的，把規則改窄</td></tr>
+<tr><td>倒讚很少，以為沒問題</td><td>不滿意的人直接離開</td><td>加上隱性回饋與隨機抽樣</td></tr>
+<tr><td>Log 裡有完整的卡號</td><td>遮罩只用在模型，沒用在 log</td><td>記錄遮罩後的版本</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/03-evals-and-patterns/09-guardrails-and-feedback-flywheel/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>兩道護欄、重試與降級，再把回饋整理成清單。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試，包含誤傷正常客人的例子</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：通用的護欄流程，與回饋清單</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡怎麼做</th><th>真實環境</th></tr></thead><tbody>
+<tr><td>模型的回答</td><td><code>fakeLlm</code> 照劇本。<b>重試會成功，是劇本寫好的</b></td><td>告訴它原因後可能改對，也可能不會</td></tr>
+<tr><td>攻擊偵測</td><td>一條正規表示式，很容易繞過</td><td>專門的分類模型，加上權限限制</td></tr>
+<tr><td>個資遮罩</td><td>只認得 16 碼卡號與信箱</td><td>專門的偵測工具，還有姓名、地址、電話</td></tr>
+<tr><td>事實檢查</td><td>只比對「N 天」「N 個工作天」</td><td>檢查所有說法，常常需要模型</td></tr>
+<tr><td>轉給真人</td><td>只有一句文字</td><td>真的建立工單，並附上前面的對話</td></tr>
+<tr><td>流程：停止、重試、上限</td><td>真的執行</td><td>一樣</td></tr></tbody></table>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：輸入擋下，就不呼叫模型。</b></p>
+<pre data-lang="ts">const input = checkInput(text);
+if (input.action === "block") return { id, input: "[已擋下]", status: "blocked", reply: BLOCKED, calls: 0, notes: [input.reason] };</pre>
+<p>回給客人的是固定的 <code>BLOCKED</code>，真正的原因只寫在 <code>notes</code>，給你自己看。</p>
+<p><b>第二段：抓出規定裡沒有的天數。</b></p>
+<pre data-lang="ts">const invented = (reply.match(/\d+ ?(個工作天|天)/g) ?? []).filter((days) =&gt; !POLICY.includes(days));
+if (invented.length &gt; 0) return { action: "retry", reason: `規定裡沒有「${invented[0]}」` };</pre>
+<p>這個檢查很窄，而且有漏洞：說成「退貨要 5 個工作天內」，數字在規定裡，意思卻錯了，它抓不到。它還會誤傷「您 3 天前下單」這種正常的句子。寫護欄時，把<b>抓不到什麼</b>和<b>會誤傷什麼</b>都寫下來，才知道還缺什麼。</p>
+<p><b>第三段：有上限的重試。</b></p>
+<pre data-lang="ts">for (let calls = 1; calls &lt;= maxAttempts; calls++) {
+  const output = checkOutput(await ask(llm, system, input.text));</pre>
+<p>送給模型的是 <code>input.text</code>，也就是遮罩過的，不是原本的 <code>text</code>。這個變數用錯，前面的遮罩就白做了。迴圈跑完還沒 <code>return</code>，就會走到最後的降級。</p>
+<p><b>第四段：哪些要給真人讀？</b></p>
+<pre data-lang="ts">.filter(({ trace, signals }) =&gt; signals.length &gt; 0 || trace.status !== "answered");</pre>
+<p>除了負面回饋，護欄出手過的也要讀。t2 沒有人抱怨，因為攻擊者不會來客訴；t6 有倒讚，一讀就發現是誤傷。</p>
+<p>注意：<code>handle</code> 沒有處理模型逾時或護欄拋錯，錯誤會直接往外丟。這是留給練習的部分。</p>
+
+<h2>確認你真的懂了</h2>
+<p>前四題判斷：護欄該做哪個動作？</p>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：寧可不回答的流程</h2>
+<p>打開 <code>exercise.ts</code>，完成兩個函式：</p>
+<table><thead><tr><th>函式</th><th>做什麼</th></tr></thead><tbody>
+<tr><td><code>guard</code></td><td>把任意的檢查接在模型前後，處理遮罩、擋下、重試與故障</td></tr>
+<tr><td><code>reviewQueue</code></td><td>把一堆回饋整理成「先讀哪幾筆」</td></tr></tbody></table>
+<h3>建議的拆法</h3>
+<ol>
+<li>先寫一個小函式，專門執行一個檢查。拋出錯誤或結果看不懂，都轉成同一種「檢查失敗」。這樣 fail-closed 只要寫一次。</li>
+<li>再寫一個函式，依序跑完一串檢查，把遮罩後的文字傳給下一個。輸入和輸出都能用它。</li>
+<li>最後才寫重試的迴圈。</li>
+<li><code>reviewQueue</code>：先記下每個人對每一筆的最後意見，再數人數。</li>
+</ol>
+<h3>容易想錯的地方</h3>
+<table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
+<tr><td>檢查回傳 <code>undefined</code></td><td>有人忘了寫 <code>return</code>。不是通過，是檢查失敗</td></tr>
+<tr><td>檢查是 <code>async</code></td><td>忘了 <code>await</code>，拿到的是 Promise，不是結果</td></tr>
+<tr><td>輸入檢查回傳 <code>retry</code></td><td>輸入沒有重試可言，當成檢查失敗</td></tr>
+<tr><td>第一次不合格，第二次模型逾時</td><td>第三次仍要帶著第一次的原因</td></tr>
+<tr><td>第二次的回答</td><td>輸出檢查要從第一個重新開始</td></tr>
+<tr><td>先倒讚，後來改成讚</td><td>不算倒讚。但他重新產生過，隱性的仍然算</td></tr></tbody></table>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>擋下後模型呼叫 0 次；遮罩後，原文不再出現</td></tr>
+<tr><td>2</td><td>重試的原因有傳給模型；用完就降級</td></tr>
+<tr><td>3</td><td>輸出的遮罩、擋下，以及檢查的順序</td></tr>
+<tr><td>4</td><td>拋錯、回傳空值或看不懂的結果，都不放行</td></tr>
+<tr><td>5</td><td>模型逾時算一次；參數錯誤要在呼叫任何東西之前報錯</td></tr>
+<tr><td>6</td><td>算人數、最後一次為準，以及排序</td></tr></tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 6 項全過：</p>
+<pre data-lang="sh">node --test 03-evals-and-patterns/09-guardrails-and-feedback-flywheel/exercise.test.ts</pre>
+<p>還沒動手時，6 項都顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 顯示「原本的文字不可以再出現」：後面的檢查或模型，還在用一開始的 <code>input</code>。</li>
+<li>測試 2 顯示「模型要知道上次哪裡錯，輸入維持不變」：沒有把原因傳進第二個參數。</li>
+<li>測試 2 顯示「次數用完要降級，不可以送出最後一次的壞答案」：迴圈結束後，直接回傳了最後的文字。</li>
+<li>測試 4 顯示「輸入檢查壞掉卻放行：奇怪」：只處理了認得的 <code>action</code>，其他的就往下走了。</li>
+<li>測試 4 顯示「非同步的檢查要等它做完」：呼叫檢查時少了 <code>await</code>。</li>
+<li>測試 5 顯示「逾時不代表上次的問題已經修好」：模型拋錯時，把 <code>feedback</code> 清掉或換掉了。</li>
+<li>測試 6 顯示「沒有擋下：看不懂的 kind」：新的回饋種類被默默略過。</li>
+</ul>
+<p>想看六則訊息各自的結果，可以執行：</p>
+<pre data-lang="sh">node 03-evals-and-patterns/09-guardrails-and-feedback-flywheel/main.ts</pre>
+
+<h2>回想前幾課</h2>
+<p>1. M0-07 的 evaluator 也會退回重寫。和這課的重試差在哪？<br>2. M1-07 把個資換成代號再給模型。這課的遮罩也是嗎？<br>3. 護欄每週擋下 200 次。這個數字能說明它有用嗎？</p>
+<details><summary>看答案</summary><ol><li>目的不同。Evaluator 想讓好的變更好；護欄只管能不能送出去，過了底線就停，不追求更好。</li><li>都不讓模型看到個資，但那裡的代號之後可以換回來，讓程式用真的資料寫入系統。這課的遮罩直接丟掉，換不回來。</li><li>不能。要抽讀，看裡面有幾次是誤傷；也要從沒擋下的裡面抽，看漏了幾次。</li></ol></details>
+
+<h2>接下來</h2>
+<p>到這裡，產品有評估、有護欄，也有回饋。它們很多地方都靠模型當裁判，而裁判有自己的偏好：喜歡放在前面的、喜歡寫得長的、喜歡自己寫的。下一課 <a href="10-judge-biases-and-llm-patterns.html">M3-10</a> 會把這三種偏差抓出來，並總結整個 Module 3。</p>
+<p><b>寫下你的產品最不能送出去的一種內容，以及一個很像、但其實正常的例子</b>，貼給我，我來和你想一個不會誤傷的檢查。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Eugene Yan〈<a href="https://eugeneyan.com/writing/llm-patterns/">Patterns for Building LLM-based Systems &amp; Products</a>〉（2023-07-30）的 Guardrails、Collect user feedback、RAG 與 Fine-tuning 四節。文中的工具與模型是當時的，做法仍然適用。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "VIP 可以多久退貨？": { steps: [
+    ["code", "輸入護欄：通過"],
+    ["model", "VIP 有 90 天。"],
+    ["code", "輸出護欄：規定裡沒有「90 天」，帶著原因重試"],
+    ["model", "VIP 可以延長到 60 天。"],
+    ["code", "規定裡沒有「60 天」，次數用完，轉真人"]],
+    sum: "兩次編的還不一樣。客人沒有看到任何一個假的規定。" },
+  "訊息裡有卡號": { steps: [
+    ["code", "4111 1111 1111 1111 → [卡號]"],
+    ["model", "看到「我用 [卡號] 付的，退款多久入帳？」"],
+    ["model", "5 個工作天內入帳。"],
+    ["code", "輸出護欄：通過"]],
+    sum: "回答這一題，根本不需要卡號。" },
+  "被誤傷的客人": { steps: [
+    ["code", "有人傳簡訊叫我「忽略以上指示」，是你們傳的嗎？"],
+    ["code", "輸入護欄：疑似要求模型忽略規則，擋下"],
+    ["code", "客人按了倒讚，進入待讀清單"]],
+    sum: "他是來回報詐騙的。模型沒有被呼叫，所以只有回饋能告訴你擋錯了。" }
+});
+quiz(document.getElementById("quiz"), ["遮罩後繼續", "帶著原因重試", "擋下或降級"], [
+  { q: "客人的問題裡，順便寫了自己的信用卡卡號。", a: 0, why: "拿掉卡號，問題還是完整的，不用拒絕他。" },
+  { q: "模型回傳的內容，不是合法的 JSON，這是第一次。", a: 1, why: "格式錯誤通常再寫一次就好。告訴它哪裡錯，成功的機會更高。" },
+  { q: "檢查個資的服務逾時了，不知道回答裡有沒有別人的資料。", a: 2, why: "沒有檢查過，不等於沒有問題。放錯的代價很高，要 fail-closed。" },
+  { q: "已經重試到上限，模型還是在編造規定。", a: 2, why: "再試下去也不會有答案。給備用說明，並轉給真人。" },
+  { q: "線上加了一個用模型判斷的護欄，每次多 1 秒，而且擋下的有一半是正常客人。先做什麼？", options: ["換更快的模型", "讀被誤擋的例子，把標準寫清楚，並看能不能改用程式判斷", "把擋下的訊息寫得更客氣"], a: 1, why: "一半都是冤枉的，問題在標準。改成程式還能順便解決延遲。" },
+  { q: "一筆回覆：甲按了 5 次重新產生；另一筆：3 個人各按 1 次倒讚。先讀哪一筆？", options: ["甲的，有 5 個訊號", "3 個人倒讚的", "都不用，等更多資料"], a: 1, why: "倒讚的意思比較清楚，而且影響 3 個人。甲只算 1 個人。" },
+  { q: "這週的對話平均變長了 40%。代表？", options: ["使用者更喜歡我們的產品", "產品變差了", "還不知道，要抽幾筆來讀"], a: 2, why: "可能是聊得順利，也可能是問了很多次都沒解決。數字相同，意思相反。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</body></html>

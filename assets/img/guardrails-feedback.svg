@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" width="1000" height="500" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif"><defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a3a294"/></marker></defs><rect width="1000" height="500" fill="#fff"/><rect x="30" y="70" width="130" height="90" rx="14" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="95.0" y="122" font-size="22" font-weight="700" fill="#1f201c" text-anchor="middle">使用者</text>
+<path d="M160 115H200" fill="none" stroke="#a3a294" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="210" y="60" width="190" height="110" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="305.0" y="110" font-size="22" font-weight="700" fill="#5a4fae" text-anchor="middle">輸入護欄</text><text x="305.0" y="136" font-size="17" fill="#55564e" text-anchor="middle">通過或遮罩</text>
+<path d="M400 115H440" fill="none" stroke="#a3a294" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="450" y="70" width="130" height="90" rx="14" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="515.0" y="122" font-size="22" font-weight="700" fill="#1f201c" text-anchor="middle">模型</text>
+<path d="M580 115H620" fill="none" stroke="#a3a294" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="630" y="60" width="190" height="110" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="725.0" y="110" font-size="22" font-weight="700" fill="#5a4fae" text-anchor="middle">輸出護欄</text><text x="725.0" y="136" font-size="17" fill="#55564e" text-anchor="middle">通過或遮罩</text>
+<path d="M820 115H860" fill="none" stroke="#a3a294" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="870" y="70" width="110" height="90" rx="14" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="925.0" y="122" font-size="22" font-weight="700" fill="#3f7a1d" text-anchor="middle">回答</text>
+<path d="M725 60V30H515V62" fill="none" stroke="#a3a294" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="620" y="22" font-size="16" fill="#55564e" text-anchor="middle" font-weight="400">不合格：帶著原因重試，有上限</text>
+<path d="M305 170V212" fill="none" stroke="#a3a294" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="190" y="220" width="230" height="75" rx="14" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="305.0" y="252" font-size="22" font-weight="700" fill="#b8431f" text-anchor="middle">擋下</text><text x="305.0" y="279" font-size="17" fill="#55564e" text-anchor="middle">不呼叫模型</text>
+<path d="M725 170V212" fill="none" stroke="#a3a294" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="610" y="220" width="230" height="75" rx="14" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="725.0" y="252" font-size="22" font-weight="700" fill="#b8431f" text-anchor="middle">降級，轉真人</text><text x="725.0" y="279" font-size="17" fill="#55564e" text-anchor="middle">次數用完或檢查壞掉</text>
+<path d="M30 325H970" stroke="#d9dad2" stroke-width="2" stroke-dasharray="4 6"/>
+<text x="30" y="360" font-size="20" fill="#1f201c" text-anchor="start" font-weight="700">每週：從回饋改善下一版</text>
+<rect x="30" y="380" width="270" height="95" rx="14" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="165.0" y="422" font-size="22" font-weight="700" fill="#1f201c" text-anchor="middle">收集</text><text x="165.0" y="449" font-size="17" fill="#55564e" text-anchor="middle">倒讚、重新產生、被擋下的</text>
+<path d="M300 427H355" fill="none" stroke="#a3a294" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="365" y="380" width="270" height="95" rx="14" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="500.0" y="422" font-size="22" font-weight="700" fill="#1f201c" text-anchor="middle">真人讀</text><text x="500.0" y="449" font-size="17" fill="#55564e" text-anchor="middle">找第一個出錯的地方</text>
+<path d="M635 427H690" fill="none" stroke="#a3a294" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="700" y="380" width="270" height="95" rx="14" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="835.0" y="422" font-size="22" font-weight="700" fill="#3f7a1d" text-anchor="middle">修正</text><text x="835.0" y="449" font-size="17" fill="#55564e" text-anchor="middle">改系統、加測試題或護欄</text></svg>

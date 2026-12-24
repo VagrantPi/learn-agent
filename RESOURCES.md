@@ -34,6 +34,14 @@
   錯誤分析的真實案例，以及用實驗規劃路線圖。單元 3B 的主線之一。用於：M3-05、M3-07。
 - [AI Evals: Everything You Need to Know（Hamel Husain、Shreya Shankar，2026-09-18，2026-11-28 更新）](https://hamel.dev/blog/posts/evals-faq/)
   給工程師與 PM 的 evals 實務問答。單元 3B 的主線之一。用於：M0-10 的錯誤分析、M3-04 到 M3-07，以及 Evals 常見問題速查。
+- [Patterns for Building LLM-based Systems & Products（Eugene Yan，2023-07-30）](https://eugeneyan.com/writing/llm-patterns/)
+  七個把 LLM 放進產品的模式。單元 3C 的主線。模型與數字是當時的。用於：M3-08 到 M3-10。
+- [How to Match LLM Patterns to Problems（Eugene Yan，2023-08-13）](https://eugeneyan.com/writing/llm-problems/)
+  上文的後續，從遇到的問題反查該用哪個模式。用於：M3-08、M3-10。
+- [Evaluating the Effectiveness of LLM-Evaluators（Eugene Yan，2024-08-18）](https://eugeneyan.com/writing/llm-evaluators/)
+  整理評分模型的研究與偏差實驗。用於：M3-10。
+- [Prompt caching（Claude Platform Docs）](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
+  提示快取的順序、期限與費用。用於：M3-08，設定前先查現行數字。
 - [Claude API errors（Claude Platform Docs）](https://platform.claude.com/docs/en/api/errors)
   錯誤代碼與 SDK 的重試規則。用於：M0-00，以及決定哪些失敗要自己處理。
 - [OpenTelemetry with the Anthropic SDK（Claude Platform Docs）](https://platform.claude.com/docs/en/manage-claude/opentelemetry/sdk)
@@ -79,7 +87,8 @@
 
 還沒整合進課程的來源：
 
-- 單元 3C（下一個）：[Patterns for Building LLM-based Systems & Products](https://eugeneyan.com/writing/llm-patterns/)（Eugene Yan，2023-07-30）
+- 單元 4A（下一個）：[Scaling Managed Agents: Decoupling the brain from the hands](https://www.anthropic.com/research/managed-agents)（Anthropic，2026-04-08）
+- 單元 4B（選修）：[Building agents with the Claude Agent SDK](https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk)（Anthropic，2025-09-29）
 
 ## Wisdom (Communities)
 

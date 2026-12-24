@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M3-08：快取與防禦性 UX</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://eugeneyan.com/writing/llm-patterns/">原文（選讀）</a></nav>
+<main>
+<h1>同一個答案，可以給下一個人嗎？</h1>
+<p class="lead">快取是後端最熟的加速方法：算過一次，下次直接拿。放到 LLM 產品裡，它變得又誘人又危險。誘人，是因為每次呼叫都要等好幾秒、還要付錢。危險，是因為「看起來一樣的問題」常常不是同一個問題。學完後，你能決定哪些回答可以快取、key 該放什麼，並在 AI 答錯或答不出來時，讓使用者有路可走。</p>
+<p>先備知識：<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的真人確認，以及 <a href="07-synthetic-data-and-production-evals.html">M3-07</a> 的線上監控。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Exact cache（完全比對的快取）</dt><dd>key 完全相同才算命中，存的是整個回答。就是你用過的 Redis <code>GET</code>／<code>SET</code>。</dd>
+<dt>Semantic cache（語意快取）</dt><dd>「意思夠像」就算命中，拿別的問題的答案來用。像資料庫查詢用模糊比對找主鍵，找到的不一定是你要的那筆。</dd>
+<dt>Prompt caching（提示快取）</dt><dd>模型供應商保留 prompt 開頭處理到一半的結果，下次開頭相同就不用重做。<b>答案仍然重新產生</b>。像 Docker 的 layer cache：前面幾層沒變就沿用，後面照樣要跑。</dd>
+<dt>Embedding</dt><dd>把一段文字變成一串數字，意思接近的文字，數字也接近。像替文字算出座標，再找附近的點。</dd>
+<dt>Cache hit rate（命中率）</dt><dd>100 次請求裡，有幾次可以直接用快取。和 CDN 的命中率一樣。</dd>
+<dt>Tenant（租戶）</dt><dd>共用同一套系統的不同客戶，資料必須互相隔離。例如一套客服系統服務很多家商店。</dd>
+<dt>Defensive UX（防禦性 UX）</dt><dd>設計畫面時，就先假設 AI 會答錯、答得慢、答不出來。像呼叫外部 API 時，一定會寫逾時與失敗的處理。</dd>
+<dt>Attribution（標示來源）</dt><dd>告訴使用者這個答案根據哪一份文件。像錯誤訊息附上 log 的位置，讓人自己去查。</dd>
+</dl>
+
+<h2>問題：B 店的客人，拿到 A 店的規定</h2>
+<p>一套客服系統服務兩家店。A 店 30 天內可以退貨，B 店只有 7 天。工程師加了快取，用「問題」當 key，回應立刻變快。然後：</p>
+<div class="trace" id="trace"></div>
+<p class="soft">來自 <code>main.ts</code>。模型的回答是寫死的劇本。</p>
+<p>沒有任何錯誤訊息，回應時間的圖表也很漂亮。模型沒有答錯，是<b>快取把對的答案給了錯的人</b>。如果快取的是訂單或地址，這就是個資外洩。</p>
+
+<h2>先分清楚三種快取</h2>
+<p>這三個名字很像，做的事完全不同：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="三種快取的比較"><table style="min-width:720px"><thead><tr><th></th><th>Exact cache</th><th>Semantic cache</th><th>Prompt caching</th></tr></thead><tbody>
+<tr><td>誰來做</td><td>你的後端</td><td>你的後端</td><td>模型供應商</td></tr>
+<tr><td>存什麼</td><td>整個回答</td><td>整個回答</td><td>prompt 開頭的處理結果</td></tr>
+<tr><td>何時命中</td><td>key 完全相同</td><td>意思「夠像」</td><td>prompt 開頭完全相同</td></tr>
+<tr><td>命中時還要呼叫模型嗎</td><td>不用</td><td>不用</td><td><b>要</b>，答案重新產生</td></tr>
+<tr><td>省下什麼</td><td>整次呼叫</td><td>整次呼叫</td><td>一部分輸入的時間與費用</td></tr>
+<tr><td>會給錯答案嗎</td><td>key 漏東西就會</td><td><b>會</b>，這是它的本質</td><td>不會因此拿到別題的答案</td></tr></tbody></table></div>
+
+<h3>語意快取：等著發生的災難</h3>
+<p>常見的做法是這樣：把新問題轉成 embedding，在存過的問題裡找最像的，超過某個相似度就回傳那一題的答案。聽起來很聰明，因為使用者問同一件事，用字常常不同。</p>
+<p>Eugene Yan 在原文說，有些實務工作者覺得語意快取像是<b>「等著發生的災難」</b>，而他傾向同意。他舉的例子是：有人要《不可能的任務 2》的摘要，系統覺得很像，回了《不可能的任務 3》的。</p>
+<p>換成客服更清楚。範例用「共用多少個字」粗略代替相似度：</p>
+<pre data-lang="text">0.85  訂單 1042 退款了嗎？ ／ 訂單 1043 退款了嗎？   ← 不同的訂單
+0.23  幾天內可以退貨？     ／ 退貨期限是多久？       ← 同一個意思</pre>
+<p>兩個完全不能混用的問題，反而比較像。真的 embedding 比數字數聰明得多，同義的句子會接近很多，但<b>「只差一個編號」的句子一樣會很接近</b>。門檻調高，命中變少；門檻調低，就開始給錯答案。沒有一個安全的數字。</p>
+
+<h3>Prompt caching：安全，但要排好順序 <span class="soft">（補充）</span></h3>
+<p>原文寫於 2023 年，還沒有這個功能。以下整理自 Anthropic 目前的<a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">官方文件</a>，數字之後可能會改：</p>
+<pre data-lang="json">{
+  "system": [
+    {
+      "type": "text",
+      "text": "（很長的客服規定，每次都一樣）",
+      "cache_control": { "type": "ephemeral" }
+    }
+  ],
+  "messages": [
+    { "role": "user", "content": "幾天內可以退貨？" }
+  ]
+}</pre>
+<ul>
+<li><code>cache_control</code> 標示「到這裡為止的內容請保留」。順序固定是工具、system、messages。</li>
+<li>標記之前<b>只要有一個字不同，就不會命中</b>。所以固定的內容放前面，會變的（時間、使用者名稱、問題）放後面。</li>
+<li>預設保留 5 分鐘，每次用到就重新計時。也可以選 1 小時，寫入的費用比較高。</li>
+<li>第一次寫入比一般輸入貴（5 分鐘的是 1.25 倍），之後讀取通常只要一成左右。只用一次的 prompt，加了反而更貴。</li>
+<li>內容太短不會快取，<b>也不會報錯</b>。要看回應的 <code>usage</code>：<code>cache_read_input_tokens</code> 一直是 0，代表沒有生效。</li>
+</ul>
+<p>它不會把別人的答案給你，因為根本沒有存答案。後面說的「快取」，都是指自己存回答的那一種。</p>
+
+<h2>做法一：先想清楚，什麼可以快取</h2>
+<p>原文建議不要從「怎麼比對」開始，而是先了解使用者怎麼用。幾種比較安全的 key：</p>
+<table><thead><tr><th>用什麼當 key</th><th>例子</th></tr></thead><tbody>
+<tr><td>一個項目的 ID</td><td>某個商品的評論摘要</td></tr>
+<tr><td>兩個項目的 ID</td><td>兩部電影的比較。組合很多時，只先做最常被比較的那些</td></tr>
+<tr><td>有限的選項</td><td>類型、導演、演員。使用者從選單挑，而不是自由打字</td></tr></tbody></table>
+<p>它們的共同點是：<b>key 是確定的值，不是猜出來的</b>。更進一步，如果知道哪些會被問到，可以在離線時先產生好，使用者來的時候直接讀。原文說，這能把等待從幾秒變成幾毫秒。而且先產生的內容，有時間檢查過再上線。</p>
+
+<h3>什麼時候不要快取？</h3>
+<ul>
+<li><b>一變就會出事的資料。</b>原文引用的例子是結帳頁的價格：可以慢，不可以錯。訂單狀態、庫存、餘額也是。</li>
+<li><b>每次都不同的問題。</b>命中率很低，只是多一套系統要維護。</li>
+<li><b>會執行動作的回應。</b>（補充）把「已呼叫退款工具」存起來重播，就會退款兩次。</li>
+<li><b>和這個人有關的內容。</b>（補充）「我的包裹在哪」，每個人的答案都不同。</li>
+</ul>
+
+<h3>值不值得做，看請求怎麼分布</h3>
+<p>假設有 1,000 次請求（示範數字）：</p>
+<table><thead><tr><th>分布</th><th>情況</th><th>快取前 10 個問題</th></tr></thead><tbody>
+<tr><td>集中</td><td>10 個常見問題占了 700 次</td><td>最多省下約 690 次呼叫</td></tr>
+<tr><td>平均</td><td>1,000 次問了 1,000 個不同的問題</td><td>一次都省不了</td></tr></tbody></table>
+<p>原文把第一種稱為 power law：少數問題占了大部分流量。先從 log 數一數你的是哪一種，再決定要不要做。</p>
+
+<h2>做法二：會改變答案的，全部放進 key</h2>
+<figure><img src="../../assets/img/cache-key-and-ux.svg" width="1000" height="470" alt="上半部：租戶、模型、prompt 版本與整理過的問題組成 key，命中就回傳，沒中才呼叫模型；下半部：回答分成有來源、沒有依據、答不出來三種狀態，各有不同的畫面">
+<figcaption>上面決定答案能不能重用，下面決定使用者看到什麼。</figcaption></figure>
+<p class="soft">（補充）原文討論了要用什麼當 key，但沒有談到多租戶與版本。以下是後端常見的做法。</p>
+<pre data-lang="json">["shop-a", "model-1", "v1", "幾天內可以退貨？"]</pre>
+<table><thead><tr><th>欄位</th><th>漏掉會怎樣</th></tr></thead><tbody>
+<tr><td>租戶</td><td>B 店客人看到 A 店的規定，甚至 A 店的資料</td></tr>
+<tr><td>模型</td><td>換了新模型，使用者還是看到舊模型的回答</td></tr>
+<tr><td>Prompt 版本</td><td>修好了 prompt，卻發現「怎麼都沒變」，花一小時才想到快取</td></tr>
+<tr><td>整理過的輸入</td><td>多一個空白就不命中。但整理過頭，不同的問題會變成同一個</td></tr></tbody></table>
+<p>如果回答用到其他資料，例如 FAQ 文件，它的版本也要放進去，不然改了規定，舊答案還會繼續出現。</p>
+<div class="note"><p><b>為什麼用 <code>JSON.stringify([...])</code>，不直接用 <code>|</code> 接起來？</b></p>
+<p>因為內容裡也可能有 <code>|</code>。租戶 <code>a|b</code> 加上模型 <code>c</code>，和租戶 <code>a</code> 加上模型 <code>b|c</code>，接起來都是 <code>a|b|c</code>。如果使用者能控制其中一欄，就可能故意湊出別人的 key。這叫 <b>cache poisoning</b>（快取污染）：把錯的內容放進別人會讀到的位置。</p></div>
+<h3>期限與容量 <span class="soft">（補充）</span></h3>
+<ul>
+<li><b>TTL</b>：存多久之後就不能再用。問自己「答案錯了，最多可以錯多久？」規定很少改，可以一天；促銷內容可能只有幾分鐘。</li>
+<li><b>容量上限</b>：記憶體有限，滿了要淘汰。常見的是 <b>LRU</b>：淘汰最久沒有用到的。但先清掉過期的，才不會把還有用的擠掉。</li>
+</ul>
+
+<h2>做法三：先假設 AI 會出錯，再設計畫面</h2>
+<p>快取讓回答變快，但不會變對。原文整理了四個做法，參考 Microsoft、Google 與 Apple 的設計指南：</p>
+<table><thead><tr><th>做法</th><th>在客服裡</th></tr></thead><tbody>
+<tr><td><b>設定正確的期待</b></td><td>寫明「由 AI 產生，可能有誤」，並說明它能做什麼、不能做什麼</td></tr>
+<tr><td><b>容易關閉</b></td><td>建議不對，一下就能關掉，不會擋住原本的操作</td></tr>
+<tr><td><b>標示來源</b></td><td>附上規定的連結，使用者能自己確認</td></tr>
+<tr><td><b>沿用熟悉的介面</b></td><td>放在原本就有的搜尋框或表單旁邊，不用重新學</td></tr></tbody></table>
+<p>作者在後續的補充文章裡，再加上一項：<b>讓使用者容易修正</b>。能直接改草稿，比整份重來好得多。</p>
+<h3>聊天框不一定是對的介面</h3>
+<p>原文對「什麼都做成聊天」有疑問。使用者要自己想出該問什麼、打一大段字，花的力氣多，期待就高，答錯時也更失望。能用按鈕解決的，例如「查物流」「申請退貨」，按鈕更快、更準，還剛好是<b>有限的選項</b>，可以快取。</p>
+<h3>三種狀態，三種畫面</h3>
+<p>後端不要只回傳一段文字，要讓前端知道<b>這段話可以多相信</b>：</p>
+<pre data-lang="json">{
+  "status": "unverified",
+  "text": "90 天內都可以。",
+  "sources": [],
+  "asOf": 0,
+  "actions": ["找真人確認", "關閉"]
+}</pre>
+<table><thead><tr><th>狀態</th><th>什麼時候</th><th>畫面</th></tr></thead><tbody>
+<tr><td><code>answered</code></td><td>有回答，也有確實存在的來源</td><td>顯示來源，並提供「回答有誤」</td></tr>
+<tr><td><code>unverified</code></td><td>有回答，但找不到依據</td><td>提醒沒有依據，提供真人確認</td></tr>
+<tr><td><code>degraded</code></td><td>逾時或出錯</td><td>備用說明加上真人客服，不要只顯示「發生錯誤」</td></tr></tbody></table>
+<p>要注意：<b>來源要由程式確認</b>。模型會列出看起來合理、其實不存在的文件。而且就算文件存在，也只代表「有這份文件」，不代表文件真的這樣說。那要靠 M3-02 的 groundedness 檢查。</p>
+<h3>等待與確認</h3>
+<ul>
+<li><b>Streaming</b>：模型每寫幾個字就先顯示，使用者不用盯著空白畫面。總時間沒有變短。原文只在後續文章提到，也提醒有些產品不適合：如果要等整份回答檢查完才能顯示（下一課的輸出護欄），就不能邊寫邊給。</li>
+<li><b>高風險操作要先確認</b>（補充）：退款、刪除、寄信，都先讓使用者看到「即將退款 1,200 元」再按下去。這就是 M0-08 的真人確認。</li>
+</ul>
+
+<h2>和前面的課有什麼不同？</h2>
+<table><thead><tr><th>課</th><th>管的是</th></tr></thead><tbody>
+<tr><td>M0-08</td><td>Agent 執行動作<b>之前</b>，由真人核准</td></tr>
+<tr><td>M3-01 到 M3-03</td><td>產品<b>上線前</b>，用測試集量好不好</td></tr>
+<tr><td>M3-04 到 M3-07</td><td>從線上找出失敗，<b>改善下一版</b></td></tr>
+<tr><td><b>M3-08</b></td><td><b>就算會出錯，現在這位使用者也能又快又安全地走下去</b></td></tr></tbody></table>
+<p>評估讓錯誤變少，但不會變成零。剩下的那些，要靠產品設計接住。</p>
+
+<h2>失敗模式</h2>
+<table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td>改了 prompt，線上沒變</td><td>版本沒有放進 key</td><td>放進 key，不要靠手動清快取</td></tr>
+<tr><td>命中率只有 2%</td><td>問題太分散，或 key 裡放了時間、請求編號</td><td>先看分布。真的分散就拿掉快取</td></tr>
+<tr><td>客人截圖說「你們 AI 說可以」</td><td>沒有來源，也沒有說明可能有誤</td><td>附上來源；沒有依據時明白說</td></tr>
+<tr><td>模型供應商一掛，整頁都不能用</td><td>沒有 <code>degraded</code> 狀態</td><td>保留沒有 AI 也能走的路</td></tr>
+<tr><td>免責聲明都有，客訴沒減少</td><td>每個畫面都寫，沒有人看</td><td>只在沒有依據、高風險時加強提醒</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/03-evals-and-patterns/08-caching-and-defensive-ux/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>兩種 key 的對照、相似度的陷阱、三種畫面狀態。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試，包含「B 店拿到 A 店答案」的反例</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：key、快取、畫面提示</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡怎麼做</th><th>真實環境</th></tr></thead><tbody>
+<tr><td>模型的回答</td><td><code>fakeLlm</code> 照劇本依序回傳</td><td>每次可能不同，要等幾秒</td></tr>
+<tr><td>快取</td><td>記憶體裡的 <code>Map</code></td><td>通常是 Redis，多台機器共用，還會遇到連線失敗</td></tr>
+<tr><td>時間</td><td>由參數 <code>now</code> 傳入</td><td>系統時鐘</td></tr>
+<tr><td>相似度</td><td>數共用的字，<b>不是 embedding</b></td><td>embedding 模型加上向量搜尋</td></tr>
+<tr><td>同時有 100 人問同一題</td><td>沒有處理</td><td>第一個人還沒算完，會呼叫 100 次。要讓後面的人等同一個結果</td></tr>
+<tr><td>Key 的比對、來源的確認</td><td>真的執行</td><td>一樣</td></tr></tbody></table>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：兩種 key，差別就在這裡。</b></p>
+<pre data-lang="ts">export const badKey = (ask: Ask) =&gt; normalize(ask.question);
+export const goodKey = (ask: Ask) =&gt; JSON.stringify([ask.tenantId, ask.model, ask.promptVersion, normalize(ask.question)]);</pre>
+<p><code>normalize</code> 只整理空白。它們之後走的是同一個 <code>cached</code> 函式，所以結果不同，完全是 key 造成的。</p>
+<p><b>第二段：命中要同時符合兩個條件。</b></p>
+<pre data-lang="ts">if (entry &amp;&amp; now - entry.storedAt &lt; ttlMs) return { answer: structuredClone(entry.answer), hit: true, storedAt: entry.storedAt };
+const fresh = await answer(llm, ask);
+store.set(key, { answer: structuredClone(fresh), storedAt: now });</pre>
+<p>有這筆，而且還沒過期。用 <code>&lt;</code>，所以剛好滿一天就算過期。<code>structuredClone</code> 複製一份再給出去：直接給原本的物件，別人改了 <code>text</code>，下一個客人就會拿到改過的版本。</p>
+<p>另外，<code>answer</code> 拋出錯誤時，<code>store.set</code> 不會執行。<b>失敗不會被存起來</b>，下一個人還有機會成功。</p>
+<p><b>第三段：來源由程式確認。</b></p>
+<pre data-lang="ts">const known = sources.filter((id) =&gt; DOCS[tenantId]?.[id] !== undefined);
+if (known.length === 0) return { status: "unverified", text, sources: [], asOf: storedAt, actions: ["找真人確認", "關閉"] };</pre>
+<p>模型說根據 <code>a-vip</code>，但 A 店沒有這份文件，就當成沒有依據。查的是<b>這家店</b>的文件，列出 B 店的文件一樣不算。</p>
+<p><b>第四段：任何錯誤都有備用的路。</b></p>
+<pre data-lang="ts">} catch {
+  return { status: "degraded", text: "目前無法自動回答。你可以查看退貨說明，或聯絡真人客服。", sources: [], asOf: null, actions: ["查看退貨說明", "聯絡真人"] };
+}</pre>
+<p>實際上線時，這裡還要把錯誤記進 log。使用者不需要看到原因，但你需要。</p>
+
+<h2>確認你真的懂了</h2>
+<p>前四題判斷：這個回答可以快取嗎？</p>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：不會給錯人的快取</h2>
+<p>打開 <code>exercise.ts</code>，完成三個函式。它們互相獨立，可以一個一個做：</p>
+<table><thead><tr><th>函式</th><th>做什麼</th></tr></thead><tbody>
+<tr><td><code>cacheKey</code></td><td>把四個欄位變成一個不會撞在一起的 key</td></tr>
+<tr><td><code>createCache</code></td><td>有期限、有容量上限的快取</td></tr>
+<tr><td><code>uxFlags</code></td><td>決定畫面要顯示哪些提醒</td></tr></tbody></table>
+<h3>建議的拆法</h3>
+<ol>
+<li><code>cacheKey</code>：先檢查四個欄位，再整理 <code>input</code>，最後組合。</li>
+<li><code>createCache</code>：JavaScript 的 <code>Map</code> 會記住放入的順序。每次使用就把那一筆移到最後，最前面的就是最久沒用的，不用另外記使用時間。</li>
+<li><code>uxFlags</code>：先處理 <code>error</code> 和要報錯的情況，剩下的依順序一個一個 <code>push</code>。</li>
+</ol>
+<h3>容易想錯的地方</h3>
+<table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
+<tr><td>「訂單 A1」和「訂單 a1」</td><td>不同的問題。整理時不要轉成小寫</td></tr>
+<tr><td>租戶是空字串</td><td>報錯。當成「沒有租戶」繼續做，大家就共用同一格</td></tr>
+<tr><td>一筆資料一直有人讀</td><td>還是會到期。不然熱門的錯誤答案永遠不會消失</td></tr>
+<tr><td>滿了，裡面有一筆過期、一筆還有效</td><td>先清過期的，不要看誰比較久沒用</td></tr>
+<tr><td>滿了，更新一筆已經存在的</td><td>沒有變多，不用淘汰別人</td></tr>
+<tr><td><code>sources</code> 是陣列</td><td>只用 <code>{ ...answer }</code> 複製，裡面的陣列還是同一個</td></tr>
+<tr><td><code>risk</code> 是沒看過的值</td><td>當成高風險。條件寫「不是 low」，不要寫「是 high」</td></tr></tbody></table>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>四個欄位都會影響 key，而且各種分隔符號都不會黏在一起</td></tr>
+<tr><td>2</td><td>只整理空白；任何欄位是空的就報錯</td></tr>
+<tr><td>3</td><td>到期的那一毫秒，以及讀取不延長</td></tr>
+<tr><td>4</td><td>淘汰的順序，以及更新既有的 key</td></tr>
+<tr><td>5</td><td>存進去、拿出來都是複製的</td></tr>
+<tr><td>6</td><td>提醒的種類與順序；從快取重播操作要報錯</td></tr></tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 6 項全過：</p>
+<pre data-lang="sh">node --test 03-evals-and-patterns/08-caching-and-defensive-ux/exercise.test.ts</pre>
+<p>還沒動手時，6 項都顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 顯示「不同租戶不可以共用」：租戶沒有放進 key。</li>
+<li>測試 1 顯示「欄位黏在一起：分隔符號 "|"」：直接用符號把字串接起來。</li>
+<li>測試 2 顯示「大小寫可能有意義」：整理時用了 <code>toLowerCase</code>。</li>
+<li>測試 3 顯示「剛好滿 ttlMs 就算過期，之前讀過也不延長」：用了 <code>&lt;=</code>，或讀取時更新了時間。</li>
+<li>測試 4 顯示「a 剛被讀過，該淘汰的是 b」：<code>get</code> 沒有更新使用順序。</li>
+<li>測試 4 顯示「先清過期的 early，不要淘汰還有效的 late」：滿了就直接淘汰最前面的。</li>
+<li>測試 5 顯示「拿出來時也要複製，包含裡面的陣列」：只在存入時複製，或只複製了外層。</li>
+<li>測試 6 顯示「看不懂的 risk 當成高風險」：條件寫成 <code>risk === "high"</code>。</li>
+</ul>
+<p>想看兩種 key 與三種狀態的完整結果，可以執行：</p>
+<pre data-lang="sh">node 03-evals-and-patterns/08-caching-and-defensive-ux/main.ts</pre>
+
+<h2>回想前幾課</h2>
+<p>1. M1-04 說 prompt 越長，模型越容易分心。開了 prompt caching 之後，就可以放心把所有文件塞進去嗎？<br>2. M1-02 說工具要回傳可行動的錯誤。這課的 <code>degraded</code> 和它有什麼不同？<br>3. M3-07 要抽樣讀線上的 trace。加了快取之後，要多記錄什麼？</p>
+<details><summary>看答案</summary><ol><li>不行。它省的是時間與費用，模型還是要讀完全部內容，一樣會分心。</li><li>對象不同。工具的錯誤是給模型看的，讓它換個方法再試；<code>degraded</code> 是給使用者看的，讓他不靠 AI 也能把事情做完。</li><li>有沒有命中、什麼時候存的、用哪個模型與 prompt 版本。不然你會拿舊版的答案，去檢查新版的 prompt。</li></ol></details>
+
+<h2>接下來</h2>
+<p>這課讓使用者在 AI 出錯時有路可走。但有些內容，根本不該讓使用者看到，例如別人的信箱，或公司沒有的優惠；也有些輸入，不該讓模型看到。下一課 <a href="09-guardrails-and-feedback-flywheel.html">M3-09</a> 會在模型的前後各放一道檢查，並把使用者的反應變成改善的材料。</p>
+<p><b>挑一個你想快取的 AI 回答，列出「哪些東西改變時，答案就要跟著變」</b>，貼給我，我來找你漏了哪一個。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Eugene Yan〈<a href="https://eugeneyan.com/writing/llm-patterns/">Patterns for Building LLM-based Systems &amp; Products</a>〉（2023-07-30）的 Caching 與 Defensive UX 兩節，以及後續的〈<a href="https://eugeneyan.com/writing/llm-problems/">How to Match LLM Patterns to Problems</a>〉（2023-08-13）；Anthropic 官方文件〈<a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Prompt caching</a>〉。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "只用問題當 key": { steps: [
+    ["code", "A 店：幾天內可以退貨？→ 沒中"],
+    ["model", "30 天內可以退貨。"],
+    ["code", "B 店：幾天內可以退貨？→ 命中"],
+    ["code", "回給 B 店客人：30 天內可以退貨（B 店其實只有 7 天）"]],
+    sum: "呼叫模型 2 次，省了錢，也給了錯的答案。換了新 prompt 也一樣命中舊的。" },
+  "完整的 key": { steps: [
+    ["code", "A 店：幾天內可以退貨？→ 沒中"],
+    ["model", "30 天內可以退貨。"],
+    ["code", "A 店再問一次，多了空白 → 命中"],
+    ["code", "B 店問同一句 → 沒中，租戶不同"],
+    ["model", "7 天內可以退貨。"]],
+    sum: "整段示範呼叫模型 4 次。多出來的呼叫，都是本來就該重新回答的。" },
+  "答不出來時": { steps: [
+    ["code", "呼叫模型，逾時"],
+    ["code", "狀態是 degraded，不存進快取"],
+    ["code", "畫面：退貨說明的連結，和「聯絡真人」"]],
+    sum: "使用者沒有拿到 AI 的回答，但事情還是能做完。" }
+});
+quiz(document.getElementById("quiz"), ["可以快取", "不要快取"], [
+  { q: "某個商品 500 則評論的 AI 摘要，每天更新一次。", a: 0, why: "用商品 ID 當 key，而且可以在離線時先產生、先檢查。" },
+  { q: "結帳頁上，AI 說明「你這次總共要付多少」。", a: 1, why: "價格和折扣隨時會變，而且每個人不同。這裡可以慢，不可以錯。" },
+  { q: "「你們有實體店嗎？」每天有 300 人問，key 包含租戶與版本。", a: 0, why: "答案很少改變，又很常被問到，是最適合的情況。" },
+  { q: "Agent 回應「已呼叫退款工具，金額 1,200 元」。", a: 1, why: "重播這個回應，可能再退一次，或讓別人以為自己已經退款。" },
+  { q: "為了提高命中率，同事想用 embedding，相似度超過 0.9 就共用答案。最大的風險是？", options: ["要多付 embedding 的費用", "「訂單 1042」和「訂單 1043」可能被當成同一題", "向量搜尋太慢"], a: 1, why: "只差一個編號的句子非常像，答案卻完全不同。費用和速度都是小事。" },
+  { q: "開啟 prompt caching 後，cache_read_input_tokens 一直是 0。最可能的原因是？", options: ["使用者的問題每次都不同", "system 的第一行放了現在的時間", "忘了設定 Redis"], a: 1, why: "開頭只要有一點不同，後面就全部不能用。問題放在後面，不影響前面的命中。" },
+  { q: "模型說根據文件 a-vip，但系統裡沒有這份文件。畫面該怎麼做？", options: ["照樣顯示來源，讓使用者自己查", "顯示回答，但標明沒有找到依據，並提供真人確認", "顯示「發生錯誤」"], a: 1, why: "不存在的來源比沒有來源更糟，因為它看起來很可信。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</body></html>

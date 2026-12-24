@@ -1,6 +1,6 @@
 # 從零學會 AI Agent 工程
 
-把 Anthropic 的工程文章變成動手做的繁體中文互動課程，依模組分組，每個單元對應一篇原文。從判斷何時不需要 agent 開始，做出能上線的客服 agent，再逐一深入工具設計、context 管理、長任務與評估。每課有觀念與練習，從 M0-02 起有可執行的 TypeScript。
+把 Anthropic、Hamel Husain 與 Shreya Shankar、Eugene Yan 等 AI 工程的一手資源，變成動手做的繁體中文互動課程，依模組分組，每個單元對應一篇或一系列原文。從判斷何時不需要 agent 開始，做出能上線的客服 agent，再逐一深入工具設計、context 管理、長任務與評估。每課有觀念與練習，從 M0-02 起有可執行的 TypeScript。
 
 ## 閱讀指南
 
@@ -9,7 +9,7 @@
 - 沒串過 LLM API，從 [M0-00 LLM API 與 tool_use](lessons/00-foundations/00-llm-api-basics.html) 開始，後面每一課都建立在它上面
 - 遇到不認識的詞，查[術語表](reference/glossary.html)，每個詞都有白話定義、後端類比與出處
 
-目前所有已上線的課程（共 33 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-07），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)與 [Evals 常見問題速查](reference/evals-faq.html)，都已符合這個標準。
+目前所有已上線的課程（共 36 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-10），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)與 [Evals 常見問題速查](reference/evals-faq.html)，都已符合這個標準。
 
 ## 怎麼上課
 
@@ -111,11 +111,24 @@ Module 2 的三個單元（2A、2B、2C）都已完成。
 
 FAQ 另外整理成 [Evals 常見問題速查](reference/evals-faq.html)，方便臨時查。
 
+單元 3C 的來源是 Eugene Yan 的〈[Patterns for Building LLM-based Systems & Products](https://eugeneyan.com/writing/llm-patterns/)〉（2023-07-30），另外參考他後續的〈[How to Match LLM Patterns to Problems](https://eugeneyan.com/writing/llm-problems/)〉（2023-08-13）與〈[Evaluating the Effectiveness of LLM-Evaluators](https://eugeneyan.com/writing/llm-evaluators/)〉（2024-08-18）。
+
+| 課 | 程式 | 對應原文 |
+|---|---|---|
+| M3-08 [快取與防禦性 UX](lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html) | `code/03-evals-and-patterns/08-caching-and-defensive-ux/` | Caching、Defensive UX |
+| M3-09 [線上護欄與回饋迴圈](lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html) | `code/03-evals-and-patterns/09-guardrails-and-feedback-flywheel/` | Guardrails、Collect user feedback、RAG、Fine-tuning |
+| M3-10 [評分偏差與模式總整理](lessons/03-evals-and-patterns/10-judge-biases-and-llm-patterns.html) | `code/03-evals-and-patterns/10-judge-biases-and-llm-patterns/` | Evals、How to Match LLM Patterns to Problems |
+
+Module 3 的三個單元（3A、3B、3C）都已完成。
+
 ### Roadmap
 
 以下尚未開始：
 
-- 單元 3C（下一個）：[Patterns for Building LLM-based Systems & Products](https://eugeneyan.com/writing/llm-patterns/)（Eugene Yan，2023-07-30）
+Module 4：後端規模化與部署邊界
+
+- 單元 4A（下一個）：[Scaling Managed Agents: Decoupling the brain from the hands](https://www.anthropic.com/research/managed-agents)（Anthropic，2026-04-08）
+- 單元 4B（選修）：[Building agents with the Claude Agent SDK](https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk)（Anthropic，2025-09-29）
 
 複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)
 
@@ -170,6 +183,8 @@ M2-05 到 M2-07 的記憶都存在記憶體裡，搜尋只比對文字，沒有�
 M3-01、M3-02 的 agent 與評分模型照劇本回覆，M3-03 的三種 agent 是固定規則的函式。它們驗證的是執行、評分與彙總的規則，不能證明真的模型評分準確，也不代表任何 agent 的實際通過率。
 
 M3-04 到 M3-07 的 trace、標註與線上數字都是人工設計的示範值，評分模型照劇本回覆。它們驗證的是閘門、計數、校準與抽樣的規則，不能證明真的 judge 有多準。
+
+M3-08 的快取在記憶體裡，相似度只比對共用的字，不是 embedding。M3-09 的護欄用簡單的規則，擋不住真的攻擊。M3-10 的評分偏差是寫進劇本的，不是量測結果。
 
 在 `code/` 執行全部測試：`npm run typecheck && npm test && npm run test:solutions`
 

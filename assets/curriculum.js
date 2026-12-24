@@ -110,7 +110,7 @@ const CURRICULUM = {
       label: "Module 3",
       title: "Evals 評估與生產模式",
       summary: "用可以重跑的評估，確認 agent 真的變好，也沒有弄壞原本會的。",
-      status: "in-progress",
+      status: "done",
       units: [
         {
           code: "3A",
@@ -133,7 +133,27 @@ const CURRICULUM = {
             { code: "M3-07", title: "沒有使用者也能開始，有了使用者更不能停", short: "合成資料與線上評估", summary: "有結構地產生題目、挑選線上紀錄，並決定每個 eval 多久跑一次", path: "lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html", codePath: "code/03-evals-and-patterns/07-synthetic-data-and-production-evals" },
           ],
         },
-        { code: "3C", title: "Eugene Yan：Patterns for Building LLM-based Systems & Products（2023/07）", sourceUrl: "https://eugeneyan.com/writing/llm-patterns/", lessons: [] },
+        {
+          code: "3C",
+          title: "Eugene Yan：Patterns for Building LLM-based Systems & Products（2023/07）",
+          sourceUrl: "https://eugeneyan.com/writing/llm-patterns/",
+          lessons: [
+            { code: "M3-08", title: "同一個答案，可以給下一個人嗎？", short: "快取與防禦性 UX", summary: "什麼回答能重用、key 該放什麼，以及 AI 答錯或答不出來時的畫面", path: "lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html", codePath: "code/03-evals-and-patterns/08-caching-and-defensive-ux" },
+            { code: "M3-09", title: "模型的前後，各站一個守衛", short: "線上護欄與回饋迴圈", summary: "輸入與輸出的檢查、重試與降級，再把使用者的反應變成改善的材料", path: "lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html", codePath: "code/03-evals-and-patterns/09-guardrails-and-feedback-flywheel" },
+            { code: "M3-10", title: "換個順序，裁判就改口了", short: "評分偏差與模式總整理", summary: "位置、長度與自我偏好三種偏差怎麼抓，以及遇到問題該用哪個模式", path: "lessons/03-evals-and-patterns/10-judge-biases-and-llm-patterns.html", codePath: "code/03-evals-and-patterns/10-judge-biases-and-llm-patterns" },
+          ],
+        },
+      ],
+    },
+    {
+      id: "m4",
+      label: "Module 4",
+      title: "後端規模化與部署邊界",
+      summary: "把做決定的模型和執行動作的環境分開，讓 agent 能大量、安全地運作。",
+      status: "planned",
+      units: [
+        { code: "4A", title: "Scaling Managed Agents: Decoupling the brain from the hands（2026/04）", sourceUrl: "https://www.anthropic.com/research/managed-agents", lessons: [] },
+        { code: "4B", title: "選修：Building agents with the Claude Agent SDK（2025/09）", sourceUrl: "https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk", lessons: [] },
       ],
     },
   ],
