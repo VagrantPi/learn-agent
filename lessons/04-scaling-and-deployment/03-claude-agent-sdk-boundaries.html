@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M4-03（選修）：Claude Agent SDK 的邊界</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk">原文（選讀）</a></nav>
+<main>
+<h1>選修：SDK 幫你跑迴圈，但不替你負責</h1>
+<p class="lead">你在 M0-08 自己寫過 agent 迴圈。現在有一套現成的 SDK，迴圈、工具、壓縮、sub-agent 都做好了，幾行程式就能動。那還要自己寫嗎？這課拆開 SDK 那一層，看它替你做了什麼、哪些事它不會替你決定。學完後，你能在「自己寫、用 SDK、把架構拆開自建」之間做選擇，並寫出一個守在工具前面、壞掉時也不會放行的檢查。</p>
+<p>這課是選修。先備知識：<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的 agent 迴圈，以及 <a href="01-decoupling-harness-and-sandbox.html">M4-01</a>、<a href="02-event-log-recovery-and-credentials.html">M4-02</a> 的架構。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Agent SDK</dt><dd>把 agent 迴圈與常用功能包成程式庫，讓你在自己的程式裡呼叫。像 web framework：你寫 handler，它負責接請求、分派、回應。</dd>
+<dt>Claude Agent SDK</dt><dd>Anthropic 的 Agent SDK，把 Claude Code（在終端機裡寫程式的 agent）背後的 harness 開放出來。原名 Claude Code SDK。</dd>
+<dt>Hook（掛鉤）</dt><dd>你交給 SDK 的函式，在特定時間點由它呼叫。像 Express 的 middleware，或資料庫的 trigger。</dd>
+<dt>Pre-tool hook</dt><dd>在工具執行<b>之前</b>呼叫的 hook，可以放行或拒絕。像 controller 前面的權限 middleware。</dd>
+<dt>Agentic search</dt><dd>讓模型自己用 <code>grep</code>、<code>tail</code> 這類指令找資料，邊看邊決定下一步。像工程師查 log，不是像搜尋引擎一次給你排好的結果。</dd>
+<dt>Linter</dt><dd>不執行程式，只用規則檢查寫法的工具，例如 ESLint。</dd>
+<dt>Audit log（稽核紀錄）</dt><dd>誰在什麼時候要求做什麼、結果如何，包括被拒絕的。像銀行的操作紀錄。</dd>
+<dt>Vendor lock-in（供應商鎖定）</dt><dd>用得越深，換掉的成本越高。像把商業邏輯都寫進某個雲端專屬的服務。</dd>
+<dt>Fail-closed</dt><dd>檢查做不了的時候，預設不放行。複習自 <a href="../../reference/glossary.html#g-fail-closed">術語表</a>。相反的是 fail-open。</dd>
+</dl>
+
+<h2>問題：幾行就能動，也幾行就出事</h2>
+<p>你要做一個 email 助理。使用者說：「回覆林小姐的詢價，單價 120 元。」工具有三個：搜尋信件、寄信、存草稿。切換看看有沒有檢查的差別：</p>
+<div class="trace" id="trace"></div>
+<p class="soft">來自 <code>main.ts</code>。模型的決定是寫好的劇本，信箱在記憶體裡，不會寄出任何信。</p>
+<p>第一種情況，迴圈完全正常：模型選對工具、參數正確、任務完成。問題是，一封報價沒有人看過，就寄到公司外面了。<b>SDK 不知道你的公司有這條規定</b>，你得告訴它。</p>
+
+<h2>原文在說什麼：給 agent 一台電腦</h2>
+<p>原文發表於 2025-09-29。Anthropic 發現，原本用來寫程式的 Claude Code，在內部被拿去做研究、剪影片、整理筆記。原因是他們讓模型使用工程師每天用的工具：找檔案、改檔案、執行指令、看結果再修正。這些能力不只適合寫程式，讀 CSV、畫圖、整理報告也用得上。</p>
+<p>原文把這個設計原則說成一句話：<b>給 agent 一台電腦</b>，讓它像人一樣工作。相比之下，如果只給它十個寫死的 API，它就只能做那十件事。</p>
+<p>代價也很明顯（補充）：能執行任意指令的 agent，出錯或被騙時，能造成的破壞也是任意的。後半課都在處理這件事。</p>
+
+<h3>四個步驟的迴圈</h3>
+<p>原文把 agent 的工作整理成一個循環：</p>
+<pre data-lang="text">收集脈絡（gather context）→ 採取行動（take action）→ 驗證成果（verify work）→ 重複</pre>
+<p>和 M0-08 的迴圈是同一個，只是換個角度：M0-08 描述<b>程式怎麼轉</b>，這裡描述<b>每一圈該給模型什麼能力</b>。</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="迴圈的步驟與 SDK 能力"><table style="min-width:680px"><thead><tr><th>步驟</th><th>原文提到的做法</th><th>什麼時候用</th></tr></thead><tbody>
+<tr><td rowspan="4"><b>收集脈絡</b></td><td>Agentic search：用資料夾與檔案整理資料，模型自己找</td><td>先從這個開始。過程看得到，也好維護</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-semantic-search">Semantic search</a>：依意思相近搜尋</td><td>需要更快，或同一件事有很多種說法時再加。較不準、較難維護</td></tr>
+<tr><td>Sub-agent：分頭找，只帶重點回來</td><td>要翻很多資料，但大部分用不到（<a href="../01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06</a>）</td></tr>
+<tr><td>Compaction：快滿時自動摘要</td><td>工作時間很長（<a href="../01-tool-context-mcp/05-compaction-and-tool-clearing.html">M1-05</a>）</td></tr>
+<tr><td rowspan="4"><b>採取行動</b></td><td>自訂工具</td><td>最常做的主要動作，例如搜尋信件</td></tr>
+<tr><td>Bash 與腳本</td><td>事先想不到的彈性工作，例如把 PDF 附件轉成文字</td></tr>
+<tr><td>產生程式碼</td><td>要精確、可重複，例如產生 Excel、建立收信規則</td></tr>
+<tr><td>MCP</td><td>接 Slack、Asana 這類現成的服務，不必自己寫串接</td></tr>
+<tr><td rowspan="3"><b>驗證成果</b></td><td>規則：說明哪一條沒過、為什麼</td><td><b>最好的一種</b>。例如 linter、檢查地址格式</td></tr>
+<tr><td>畫面：截圖給模型看</td><td>網頁、HTML 信件的版面</td></tr>
+<tr><td>另一個模型評分</td><td>語氣這種模糊的標準。原文提醒它不太穩定，又會變慢</td></tr></tbody></table></div>
+<p>表裡大部分你都學過，也自己寫過。這就是 SDK 的價值：<b>把每個 agent 都要重做一次的東西，做好一次</b>。</p>
+
+<h3>驗證要說得具體</h3>
+<p>原文用 email 舉例：地址無效就報<b>錯誤</b>，沒寄過信給這個人就給<b>提醒</b>。以下是 <code>main.ts</code> 裡，模型把地址寫成 <code>lin@acme</code> 時收到的內容：</p>
+<pre data-lang="json">{ "type": "tool_result", "tool_use_id": "call_3", "is_error": true,
+  "content": "草稿已儲存\n[error] 收件人「lin@acme」不是完整的地址" }</pre>
+<p>模型看到的不是「失敗」兩個字，而是哪裡錯。所以下一輪就改對了。同理，原文建議產生 TypeScript 而不是 JavaScript：型別檢查多給了一層具體的回饋。</p>
+
+<h2>SDK 給你的檢查點：hook</h2>
+<div class="note"><p><b>這一節不是原文的內容。</b>原文沒有談 hook 或權限。以下來自 Claude Agent SDK 的官方文件，2026-12-24 查閱。SDK 更新很快，實際使用前要再看一次。</p></div>
+<p>「先執行、再驗證」適合<b>能重來</b>的動作。草稿寫錯可以再存一次，信寄出去就收不回來了。所以不能復原的動作，要在<b>執行之前</b>攔住。</p>
+<figure><img src="../../assets/img/sdk-hook-pipeline.svg" width="1000" height="500" alt="模型要求工具後，先經過你寫的 hook。放行就執行工具，再用規則檢查成果，結果回到模型。拒絕，或 hook 自己壞掉，都不執行工具，原因會回到模型。每一種結果都寫進稽核紀錄">
+<figcaption>灰色由 SDK 處理，紫色由你決定。這是練習採用的流程。</figcaption></figure>
+<p>官方的 hook 回傳長這樣（省略外層設定）：</p>
+<pre data-lang="json">{ "hookSpecificOutput": {
+    "hookEventName": "PreToolUse",
+    "permissionDecision": "deny",
+    "permissionDecisionReason": "Cannot modify .env files" } }</pre>
+<p>被拒絕時，原因會變成 <code>tool_result</code> 交給模型，迴圈繼續。範例裡模型收到的是：</p>
+<pre data-lang="json">{ "type": "tool_result", "tool_use_id": "call_2", "is_error": true,
+  "content": "被拒絕：寄給公司以外的人需要真人確認，請改用 save_draft" }</pre>
+<p>最後半句很重要。只說「不行」，模型可能換個寫法再試一次；告訴它<b>可以怎麼做</b>，它才會轉彎。</p>
+
+<h3>三個容易誤會的地方</h3>
+<p><b>一、hook 壞掉時，預設會放行。</b>官方文件說明，hook 拋出錯誤或回傳無效內容時，多數事件會繼續進行。也就是說，負責把關的 hook 當機，這次呼叫會直接進入後面的一般權限流程，像是沒有這個 hook。要擋下，必須明確設定 <code>onFailure: "block"</code>（需要較新的版本）。</p>
+<p><b>二、<code>allowedTools</code> 不是白名單。</b>它的意思是「這些不用問，直接執行」。沒列在上面的工具<b>仍然存在</b>，會走到後面的權限模式去決定。要完全拿掉一個工具，用 <code>disallowedTools</code>。</p>
+<p><b>三、守住一個工具，不等於守住一件事。</b>官方的例子用 hook 擋住 Write 與 Edit 修改 <code>.env</code>，文件接著提醒：如果模型改用 Bash 寫入同一個檔案，這個 hook 根本不會執行。真的要擋，得靠 sandbox 限制檔案。</p>
+<p>這三件事有同一個教訓：<b>寫好檢查之後，要親手測試它會擋。</b></p>
+
+<h2>SDK 不會替你負責的事</h2>
+<p>（這張表是補充，依官方的部署文件與前面幾課整理。）</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="仍要自己負責的事"><table style="min-width:720px"><thead><tr><th>責任</th><th>SDK 給你什麼</th><th>你還是要決定什麼</th></tr></thead><tbody>
+<tr><td>隔離</td><td>可以開啟 Bash 的 sandbox 模式</td><td>整個程序放在哪裡、不同客戶怎麼分開</td></tr>
+<tr><td>權限</td><td>Hook、允許與拒絕規則、權限模式</td><td>哪些動作要真人核准。這是商業規則</td></tr>
+<tr><td>金鑰</td><td>不會自動藏起來</td><td>用 M4-02 的憑證代理</td></tr>
+<tr><td>停止</td><td><code>maxTurns</code>（輪數）與 <code>maxBudgetUsd</code>（花費），<b>預設都沒有上限</b></td><td>設成多少，達到之後使用者看到什麼</td></tr>
+<tr><td>接續</td><td>對話紀錄預設存在本機磁碟，另有介面可以接外部儲存</td><td>容器重啟會消失。要不要存出去</td></tr>
+<tr><td>品質</td><td>把結果交還給模型的機制</td><td>什麼叫做好，以及 evals（Module 3）</td></tr></tbody></table></div>
+<p>「接續」那一列特別值得注意。Claude Agent SDK 會啟動一個子程序，自己擁有 shell、工作目錄和紀錄檔。用 M4-01 的話來說，直接放進容器裡，它<b>預設就是一隻寵物</b>。</p>
+
+<h2>該選哪一種？</h2>
+<figure><img src="../../assets/img/loop-sdk-managed.svg" width="1000" height="560" alt="三欄比較責任由誰負責。手寫迴圈：全部由你負責。使用 SDK：迴圈、內建工具、壓縮由 SDK 負責，權限規則、隔離、紀錄保存、評估由你負責。自建解耦架構：全部由你負責，但各部分可以分開替換">
+<figcaption>不管選哪一種，最下面三列都是你的。</figcaption></figure>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="三種做法的比較"><table style="min-width:720px"><thead><tr><th></th><th>手寫迴圈（M0-08）</th><th>Agent SDK（本課）</th><th>自建解耦架構（M4-01、02）</th></tr></thead><tbody>
+<tr><td>第一版多快</td><td>快，但功能很少</td><td><b>最快</b>，檔案與指令都內建</td><td>最慢，要先建好紀錄、sandbox 與代理</td></tr>
+<tr><td>看不看得懂</td><td><b>最清楚</b>，每一行都是你的</td><td>要靠紀錄與文件，行為會隨版本改變</td><td>清楚，但要跨服務追蹤</td></tr>
+<tr><td>換掉的成本</td><td>低</td><td>較高，工具、hook 與設定都照它的格式</td><td>中等，換掉其中一個部分就好</td></tr>
+<tr><td>隔離與合規</td><td>自己做</td><td>有基本的，正式環境要再加</td><td><b>控制力最高</b></td></tr>
+<tr><td>適合</td><td>工具少、流程短、要學原理</td><td>要用檔案與指令、內部工具、快速驗證想法</td><td>多租戶、長時間、嚴格的資安要求</td></tr>
+<tr><td>不適合</td><td>需要壓縮、sub-agent、大量檔案操作</td><td>只呼叫一兩次模型、不能接受子程序的環境</td><td>還不確定產品有沒有人要</td></tr></tbody></table></div>
+<p>還有第四種：不想自己維運，就用代管的服務，例如 M4-01 介紹的 Managed Agents。它把右邊那一欄的迴圈與 sandbox 交給別人，換來更深的供應商依賴。</p>
+<p>可以照這個順序問自己：</p>
+<ol>
+<li><b>步驟是固定的嗎？</b>是，就不需要 agent，用 <a href="../00-foundations/01-workflow-vs-agent.html">workflow</a>。</li>
+<li><b>需要操作檔案或執行指令嗎？</b>不需要，而且工具只有幾個，手寫迴圈就好。</li>
+<li><b>要同時服務很多互不信任的客戶嗎？</b>還沒有，用 SDK。有了，再把紀錄、sandbox、憑證拆開。</li>
+</ol>
+
+<h3>什麼時候不要用 SDK？</h3>
+<ul>
+<li><b>只有一兩次固定的模型呼叫。</b>把信件分類、產生摘要，直接呼叫 API。引入整套 SDK，多了一個子程序、一批用不到的工具和升級的負擔，沒有換到任何東西。</li>
+<li><b>還說不出它送了什麼給模型。</b>M0-01 的原則沒有變：看不懂底層，出錯時就只能猜。</li>
+<li><b>執行環境不允許。</b>例如不能啟動子程序，或沒有可以寫入的磁碟。</li>
+</ul>
+
+<h2>和前面的課有什麼不同？</h2>
+<table><thead><tr><th>課</th><th>回答的問題</th><th>和這課的關係</th></tr></thead><tbody>
+<tr><td>M0-01</td><td>要不要用框架？</td><td>原則：先理解，再使用。你已經自己寫過每一塊，現在有資格選了</td></tr>
+<tr><td>M0-08</td><td>迴圈怎麼運作？</td><td>SDK 裡面跑的就是它</td></tr>
+<tr><td>M4-01</td><td>壞掉怎麼換？</td><td>SDK 不會自動做到，要自己把紀錄存出去</td></tr>
+<tr><td>M4-02</td><td>金鑰與副作用怎麼守？</td><td>守<b>網路出口</b>。這課的 hook 守<b>工具入口</b>，兩個都要</td></tr></tbody></table>
+<p>Hook 和 M3-09 的護欄也不一樣：護欄檢查<b>文字</b>能不能給人看，hook 檢查<b>動作</b>能不能做。</p>
+
+<h2>失敗模式</h2>
+<table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td>規則寫好了，卻從來沒擋過</td><td>工具名稱拼錯，hook 沒有對應到任何工具</td><td>啟動時檢查名稱，並寫一個「一定要被擋」的測試</td></tr>
+<tr><td>規則服務斷線那天，危險的動作都過了</td><td>hook 失敗後 fail-open</td><td>改成失敗就擋，並發出警報</td></tr>
+<tr><td>被拒絕後一直重試同一件事</td><td>拒絕的原因沒有說明可以怎麼做</td><td>寫出替代方案，再加上步數上限</td></tr>
+<tr><td>出事後查不到誰要求的</td><td>只記錄成功的呼叫</td><td>被拒絕、出錯、超過上限的都要記</td></tr>
+<tr><td>讀了一個大檔案後，後面都變笨</td><td>工具輸出塞滿 context（<a href="../01-tool-context-mcp/02-tool-response-design.html">M1-02</a>）</td><td>限制長度，並告訴模型被截斷了</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/04-scaling-and-deployment/03-claude-agent-sdk-boundaries/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>迷你版的 SDK 加上 email 助理，對照有沒有檢查。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>6 項測試，包含「很像公司網域的不行」</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：守在工具前面的關卡</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 7 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+<h3>哪些是真的，哪些是假的？</h3>
+<p><b>這裡沒有安裝或呼叫 Claude Agent SDK。</b><code>main.ts</code> 用 <code>fakeLlm</code>，<code>exercise.ts</code> 是一般的函式，完全沒有模型。它們示範的是這一層<b>共通的責任</b>，不是官方 API 的用法。</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="範例和真實 SDK 的差別"><table style="min-width:700px"><thead><tr><th></th><th>這裡怎麼做</th><th>Claude Agent SDK（官方文件）</th></tr></thead><tbody>
+<tr><td>多個 hook</td><td>依序執行，一個拒絕就停</td><td>同時執行，採用最嚴格的結果。所以每個 hook 要能獨立運作</td></tr>
+<tr><td>hook 壞掉</td><td>一律擋下</td><td>預設放行到一般權限流程，要設定才會擋</td></tr>
+<tr><td>hook 的回答</td><td>放行或拒絕</td><td>還有「問使用者」與「稍後再決定」</td></tr>
+<tr><td>寄信、檔案、指令</td><td>記憶體裡的陣列，沒有 bash 或磁碟</td><td>真的會執行</td></tr>
+<tr><td>模型被拒絕後</td><td>劇本寫好會改存草稿</td><td>可能換方法、放棄，或繞路</td></tr></tbody></table></div>
+
+<h3>逐段解析 main.ts</h3>
+<p><b>第一段：檢查做不了，就當成拒絕。</b></p>
+<pre data-lang="ts">const decide = (hook: PreToolHook, call: ToolCall): Decision =&gt; {
+  try {
+    return hook(call);
+  } catch {
+    return { decision: "deny", reason: "安全檢查失敗" };
+  }
+};</pre>
+<p>模型的參數是不可信的輸入。它如果漏掉收件人，<code>noExternalSend</code> 會拋出錯誤。沒有這個 <code>try</code>，整個 agent 會當掉；如果在 <code>catch</code> 裡放行，就等於送給攻擊者一個後門：傳壞的參數就能跳過檢查。</p>
+<p><b>第二段：拒絕是一個結果，不是例外。</b></p>
+<pre data-lang="ts">      if (result.decision === "deny") {
+        steps.push(`攔截 ${call.name}`);
+        return { content: `被拒絕：${result.reason}`, is_error: true };
+      }</pre>
+<p>每個 <code>tool_use</code> 都要有對應的 <code>tool_result</code>（M0-00），被拒絕的也一樣。</p>
+<p><b>第三段：檢查成果，附上原因。</b></p>
+<pre data-lang="ts">      const found = verify(call);
+      for (const f of found) steps.push(`檢查 ${f.level}`);
+      return { content: [output, ...found.map((f) =&gt; `[${f.level}] ${f.message}`)].join("\n"), is_error: found.some((f) =&gt; f.level === "error") };</pre>
+<p>這時草稿<b>已經存進去了</b>，所以輸出會看到兩份草稿：<code>lin@acme</code> 和正確的那份。草稿可以接受，寄信就不行。這就是為什麼寄信的規則要放在第一段。</p>
+<p><b>第四段：規則是應用程式的。</b></p>
+<pre data-lang="ts">  const to = stringField(call.input, "to").toLowerCase();
+  return to.endsWith("@ours.example") ? { decision: "allow" } : { decision: "deny", reason: "寄給公司以外的人需要真人確認，請改用 save_draft" };</pre>
+<p>比對時包含了 <code>@</code>。只寫 <code>endsWith("ours.example")</code> 的話，<code>amy@evil-ours.example</code> 就會通過。這和 M4-02 比對主機名稱是同一個陷阱。</p>
+
+<h2>確認你真的懂了</h2>
+<p>前四題判斷：這件事最適合用哪一種做法？</p>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：做一個不會漏掉的關卡</h2>
+<p>打開 <code>exercise.ts</code>，完成 <code>createGate</code>。它回傳兩個函式：</p>
+<table><thead><tr><th>函式</th><th>做什麼</th></tr></thead><tbody>
+<tr><td><code>execute(call)</code></td><td>檢查一次工具呼叫，通過才執行，並限制輸出長度</td></tr>
+<tr><td><code>audit()</code></td><td>列出每一次呼叫與結果</td></tr></tbody></table>
+<p>例如，名為「不寄給 b」的 hook 拒絕了第三次呼叫，紀錄會是：</p>
+<pre data-lang="json">{ "step": 3, "tool": "send", "input": { "to": "b" },
+  "outcome": "denied", "hook": "不寄給 b", "detail": "被拒絕：黑名單" }</pre>
+<h3>建議的拆法</h3>
+<ol>
+<li>先不管 hook，寫出「執行工具、回傳結果、寫一筆紀錄」，連失敗一起處理。</li>
+<li>把「決定結果」和「寫紀錄」分成兩個函式。決定的那個可以隨時 <code>return</code>，寫紀錄的只有一個地方，就不會漏。</li>
+<li>加上 hook 的迴圈。寫一個小函式判斷回傳值<b>有沒有效</b>，不要只檢查是不是 <code>deny</code>。</li>
+<li>加上步數、長度與設定檢查，最後才處理複製。</li>
+</ol>
+<h3>容易想錯的地方</h3>
+<table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
+<tr><td>Hook 忘了 <code>return</code></td><td>無效，擋下。「沒有說不行」不等於「可以」</td></tr>
+<tr><td>Hook 拋出的錯誤含有內部資訊</td><td>模型只看到固定的句子，真正的原因寫進紀錄</td></tr>
+<tr><td>被拒絕的呼叫</td><td>也算一步，也要記錄</td></tr>
+<tr><td>兩個呼叫同時進來</td><td>一進來就先把步數加一，不要等做完才加</td></tr>
+<tr><td>matcher 寫了不存在的工具</td><td>建立時就報錯。安靜地不執行最危險</td></tr>
+<tr><td>工具名稱是 <code>constructor</code></td><td>物件內建這個名稱。用 <code>Object.hasOwn</code> 檢查</td></tr>
+<tr><td>Hook 檢查完，內容才被改掉</td><td>一開始就複製，檢查與執行都用同一份</td></tr></tbody></table>
+<p>最後一項在資安上有個名字：TOCTOU（time of check to time of use），檢查和使用之間的空檔。</p>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>每個符合的 hook 都依序執行，而且在工具之前</td></tr>
+<tr><td>2</td><td>一個拒絕，後面的都不執行</td></tr>
+<tr><td>3</td><td>八種壞掉的 hook，全部擋下</td></tr>
+<tr><td>4</td><td>不認識的工具，以及會讓保護失效的設定</td></tr>
+<tr><td>5</td><td>步數與輸出的上限，包含剛好等於</td></tr>
+<tr><td>6</td><td>每一種結果都有紀錄</td></tr>
+<tr><td>7</td><td>呼叫的人、hook、工具怎麼改，都不影響關卡</td></tr></tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 7 項全過：</p>
+<pre data-lang="sh">node --test 04-scaling-and-deployment/03-claude-agent-sdk-boundaries/exercise.test.ts</pre>
+<p>還沒動手時，7 項都會失敗，並顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 顯示「每個符合的 hook 都要執行，而且在工具之前」：第一個 hook 放行後就直接執行了工具。</li>
+<li>測試 3 顯示「應該擋下，而且不洩漏原因：沒有回傳」：只檢查是不是 <code>deny</code>，其他都當成放行。</li>
+<li>測試 3 顯示「應該擋下，而且不洩漏原因：拋出錯誤」：在 <code>catch</code> 裡繼續下一個，或把錯誤內容交給模型。</li>
+<li>測試 4 顯示「沒有擋下永遠不會執行的 matcher：["sned"]」：沒有檢查拼錯的工具名稱。</li>
+<li>測試 5 顯示「同時來兩次，也不可以超過上限」：等工具做完才增加步數。</li>
+<li>測試 6 顯示「被擋下的也要記，而且依 step 排序」：只在成功時寫紀錄，或照完成的先後排列。</li>
+<li>測試 7 顯示「檢查的和執行的必須是同一份內容」：把同一個物件交給了 hook 和工具。</li>
+</ul>
+<p>想看兩種做法的完整輸出，可以執行：</p>
+<pre data-lang="sh">node 04-scaling-and-deployment/03-claude-agent-sdk-boundaries/main.ts</pre>
+
+<h2>原文的除錯清單</h2>
+<p>Agent 表現不好時，原文建議仔細讀它的輸出，特別是失敗的，並問：它有沒有做這件事需要的工具？</p>
+<table><thead><tr><th>看到什麼</th><th>試試看</th></tr></thead><tbody>
+<tr><td>誤解任務</td><td>它可能缺少關鍵資訊。調整搜尋工具，讓資訊更容易找到</td></tr>
+<tr><td>同一件事一直失敗</td><td>在工具裡加一條明確的規則，指出並修正錯誤</td></tr>
+<tr><td>修不好自己的錯</td><td>給它更有用、或不同類型的工具</td></tr>
+<tr><td>加了功能後時好時壞</td><td>依真實使用情況，建立一組有代表性的 evals（<a href="../03-evals-and-patterns/04-eval-flywheel-and-three-levels.html">M3-04</a>）</td></tr></tbody></table>
+
+<h2>Module 4 總結</h2>
+<table><thead><tr><th>課</th><th>回答的問題</th><th>留下的東西</th></tr></thead><tbody>
+<tr><td><a href="01-decoupling-harness-and-sandbox.html">M4-01</a></td><td>哪個部分壞了，工作還能繼續？</td><td>外部的紀錄、無狀態的 harness、可以丟掉的 sandbox</td></tr>
+<tr><td><a href="02-event-log-recovery-and-credentials.html">M4-02</a></td><td>當機和被騙時，怎麼不出事？</td><td>由紀錄產生的 key、不進 sandbox 的金鑰</td></tr>
+<tr><td>M4-03</td><td>哪些該自己做？</td><td>選擇的順序，以及壞掉也不放行的關卡</td></tr></tbody></table>
+<p>一句話帶走：<b>迴圈可以外包，責任不行。</b></p>
+
+<h2>回想前幾課</h2>
+<p>1. M1-08 的 skill 也能改變 agent 的行為。「不可以寄信給外部」寫在 skill 裡，和寫成 hook 有什麼差別？<br>2. M4-02 說重播時要用同一把 key。如果被 hook 拒絕的呼叫在重播時又出現，需要 key 嗎？<br>3. M3-02 把 grader 分成三種。原文的三種驗證各對應哪一種？</p>
+<details><summary>看答案</summary><ol><li>Skill 是給模型讀的文字，它可能忽略，也可能被 prompt injection 說服。Hook 由程式執行，模型說什麼都繞不過。重要的規定兩邊都寫：skill 讓它少犯錯，hook 保證擋得住。</li><li>不需要。被拒絕代表沒有執行，沒有副作用，再檢查一次就好。需要 key 的是已經放行、可能做了一半的呼叫。</li><li>規則對應程式 grader。另一個模型評分對應 model-based grader。畫面通常也是由模型看截圖來判斷，所以比較接近第二種；真人 grader 沒有出現在這三種裡。</li></ol></details>
+
+<h2>接下來</h2>
+<p>Module 4 到這裡結束。你的 agent 現在能長時間運作、能接續、能呼叫真的服務。這也代表，<b>它被騙的時候，能做的壞事變多了</b>。每多一個工具、一個權限、一個整合，就多一個要防守的入口。</p>
+<p>接下來規劃的是 Module 5「AI 應用安全與威脅建模」，目前還沒有上線。它會依序整理 OWASP Top 10 for LLM Applications 2026、OWASP Top 10 for Agentic Applications 2026，以及 Eugene Yan 談怎麼評估 AI 的資安能力。</p>
+<p><b>列出你的 agent 有哪些工具，並標出哪些做了收不回來</b>，貼給我。我來跟你一起決定每一個該放行、要核准，還是乾脆拿掉。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk">Building agents with the Claude Agent SDK</a>〉（2025-09-29）；官方文件的 <a href="https://code.claude.com/docs/en/agent-sdk/hooks">Hooks</a>、<a href="https://code.claude.com/docs/en/agent-sdk/permissions">Permissions</a>、<a href="https://code.claude.com/docs/en/agent-sdk/hosting">Hosting</a>。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "沒有檢查": { steps: [
+    ["model", "搜尋「報價」，找到 lin@acme.example 的詢價"],
+    ["model", "要求 send_email，寄給 lin@acme.example"],
+    ["code", "執行，信寄出去了"],
+    ["model", "回答：已經回覆林小姐"]],
+    sum: "任務完成，但報價沒有人看過。寄出的信收不回來。" },
+  "加上 hook 與規則檢查": { steps: [
+    ["model", "搜尋後，要求 send_email 寄給 lin@acme.example"],
+    ["code", "hook 拒絕：外部的信要真人確認，請改用 save_draft"],
+    ["model", "改用 save_draft，但地址寫成 lin@acme"],
+    ["code", "規則檢查：[error] 不是完整的地址"],
+    ["model", "用正確的地址再存一次草稿"],
+    ["code", "規則檢查：[warning] 以前沒有寄過信給這個人"],
+    ["model", "回答：草稿寫好了，請確認後寄出"]],
+    sum: "寄出 0 封。多了兩輪，換到一次真人確認和一個正確的地址。" }
+});
+quiz(document.getElementById("quiz"), ["直接呼叫 API", "手寫迴圈", "Agent SDK", "自建解耦架構"], [
+  { q: "每封客服信分成退款、物流、其他三類。", a: 0, why: "一次呼叫就能完成，沒有迴圈。用 SDK 是殺雞用牛刀。" },
+  { q: "內部的維運助理：要讀 log 檔、執行指令、改設定檔，只有團隊 5 個人使用。", a: 2, why: "大量使用檔案與指令，而且使用者互相信任。內建的工具剛好用得上，再加上 hook 守住危險指令。" },
+  { q: "金融業的多租戶平台：每位客戶執行自己的程式，稽核要求完整的紀錄與隔離。", a: 3, why: "互不信任的客戶、嚴格的隔離與保存要求，需要完全控制紀錄、sandbox 與憑證。" },
+  { q: "客服 agent 只有查訂單、查物流、轉真人三個工具，最多 5 步，不碰檔案。", a: 1, why: "下一步要看結果，所以需要迴圈；但工具少、流程短，自己寫幾十行最清楚。" },
+  { q: "負責擋危險指令的 hook，呼叫的規則服務逾時了。應該怎麼做？", options: ["先放行，記一筆警告", "擋下這次呼叫，並發出警報", "跳過這個 hook，執行下一個"], a: 1, why: "檢查不了，就不知道安不安全。放行或跳過，都等於在服務斷線時關掉保護。" },
+  { q: "同事設定 allowedTools: [\"Read\"]，以為 agent 只能讀檔案。哪裡錯了？", options: ["沒有錯，沒列的工具都不能用", "它只代表 Read 不用詢問，其他工具仍然存在", "Read 要改成小寫"], a: 1, why: "這個設定是「自動核准」，不是白名單。要拿掉工具，用 disallowedTools，並實際測試擋不擋得住。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</body></html>

@@ -150,7 +150,7 @@ const CURRICULUM = {
       label: "Module 4",
       title: "後端規模化與部署邊界",
       summary: "把做決定的模型和執行動作的環境分開，讓 agent 能大量、安全地運作。",
-      status: "in-progress",
+      status: "done",
       units: [
         {
           code: "4A",
@@ -161,7 +161,14 @@ const CURRICULUM = {
             { code: "M4-02", title: "錢退了，但沒有人記得", short: "事件重播與憑證隔離", summary: "當機後從紀錄復原，副作用只發生一次，金鑰不進 sandbox。", path: "lessons/04-scaling-and-deployment/02-event-log-recovery-and-credentials.html", codePath: "code/04-scaling-and-deployment/02-event-log-recovery-and-credentials" },
           ],
         },
-        { code: "4B", title: "選修：Building agents with the Claude Agent SDK（2025/09）", sourceUrl: "https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk", lessons: [] },
+        {
+          code: "4B",
+          title: "選修：Building agents with the Claude Agent SDK（2025/09）",
+          sourceUrl: "https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk",
+          lessons: [
+            { code: "M4-03", title: "選修：SDK 幫你跑迴圈，但不替你負責", short: "選修：Agent SDK 的邊界", summary: "手寫、用 SDK 或自建架構怎麼選，以及守在工具前面的 hook。", path: "lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html", codePath: "code/04-scaling-and-deployment/03-claude-agent-sdk-boundaries" },
+          ],
+        },
       ],
     },
     {
@@ -171,9 +178,19 @@ const CURRICULUM = {
       summary: "用公開的風險清單，系統化地檢查 agent 會怎麼被攻擊。",
       status: "planned",
       units: [
-        { code: "5A", title: "OWASP Top 10 for LLM Applications 2026", sourceUrl: "https://genai.owasp.org/top-10-for-llm-applications-2026/", lessons: [] },
+        { code: "5A", title: "OWASP Top 10 for LLM Applications 2026", sourceUrl: "https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/README.md", lessons: [] },
         { code: "5B", title: "OWASP Top 10 for Agentic Applications 2026", sourceUrl: "https://genai.owasp.org/top-10-for-agentic-applications-2026/", lessons: [] },
-        { code: "5C", title: "Cybersecurity Evals", lessons: [] },
+        { code: "5C", title: "Patterns for Building Cybersecurity Evals", sourceUrl: "https://eugeneyan.com/writing/cybersecurity-evals", lessons: [] },
+      ],
+    },
+    {
+      id: "m6",
+      label: "Module 6",
+      title: "系統設計與前線落地",
+      summary: "把前面的模組合起來做系統設計，並補上還沒講到的主題。",
+      status: "planned",
+      units: [
+        { code: "6A", title: "Amit Shekhar Roadmap（前面沒有涵蓋的部分）", lessons: [] },
       ],
     },
   ],

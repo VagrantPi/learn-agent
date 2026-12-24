@@ -476,6 +476,22 @@
 <dd><b>失敗時</b><span>金鑰外流，立刻更換，再查 log、回應與網址比對。它擋不住用合法請求做錯的事，仍然需要上限與核准。</span></dd>
 <dd><b>成本</b><span>多一個所有請求都要經過的服務，它掛了，工具就全部失效。</span></dd>
 <dd><b>課程</b><span><a href="../lessons/04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02</a></span></dd>
+<dt id="p-pre-tool-hook">工具執行前的 hook 守門</dt>
+<dd><b>定義</b><span>每次工具呼叫都先經過程式檢查。放行才執行，拒絕就把原因告訴模型。</span></dd>
+<dd><b>後端類比</b><span>Controller 前面的權限 middleware。</span></dd>
+<dd><b>適合</b><span>寄信、付款、刪除這類收不回來的動作。</span></dd>
+<dd><b>不要用</b><span>動作可以重來，執行後再檢查就夠了。也不要拿它取代 sandbox：守住一個工具，不等於守住所有做法。</span></dd>
+<dd><b>失敗時</b><span>Hook 出錯、逾時或回傳無效內容，都當成拒絕並發出警報。真實的 SDK 不一定預設這樣做，要親手測試。</span></dd>
+<dd><b>成本</b><span>每次呼叫多一次檢查，規則要跟著工具更新。擋太多，使用者會想關掉它。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03</a></span></dd>
+<dt id="p-loop-sdk-harness">手寫迴圈、SDK 或自建 harness 的選擇</dt>
+<dd><b>定義</b><span>依需要的能力與控制程度，決定 agent 迴圈由誰負責。</span></dd>
+<dd><b>後端類比</b><span>自己寫 HTTP server、用 web framework，或自建整個平台。</span></dd>
+<dd><b>適合</b><span>開始新的 agent 專案，或現有做法開始卡住時。</span></dd>
+<dd><b>不要用</b><span>步驟固定，或只有一兩次模型呼叫：直接呼叫 API。</span></dd>
+<dd><b>失敗時</b><span>說不出送給模型的內容，先退回手寫的版本。隔離或接續做不到，再把紀錄、sandbox 與憑證拆開。</span></dd>
+<dd><b>成本</b><span>手寫要自己補功能；SDK 會隨版本改變，也較難換掉；自建要維運最多服務。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/00-foundations/08-agent-loop.html">M0-08</a>、<a href="../lessons/04-scaling-and-deployment/01-decoupling-harness-and-sandbox.html">M4-01</a>、<a href="../lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03</a></span></dd>
 </dl>
 <h2>上線前檢查</h2>
 <ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>

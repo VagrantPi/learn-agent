@@ -9,7 +9,7 @@
 - 沒串過 LLM API，從 [M0-00 LLM API 與 tool_use](lessons/00-foundations/00-llm-api-basics.html) 開始，後面每一課都建立在它上面
 - 遇到不認識的詞，查[術語表](reference/glossary.html)，每個詞都有白話定義、後端類比與出處
 
-目前所有已上線的課程（共 38 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-10、M4-01 到 M4-02），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)與 [Evals 常見問題速查](reference/evals-faq.html)，都已符合這個標準。
+目前所有已上線的課程（共 39 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-10、M4-01 到 M4-03），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)與 [Evals 常見問題速查](reference/evals-faq.html)，都已符合這個標準。
 
 ## 怎麼上課
 
@@ -130,17 +130,27 @@ Module 3 的三個單元（3A、3B、3C）都已完成。
 | M4-01 [大腦與雙手分離](lessons/04-scaling-and-deployment/01-decoupling-harness-and-sandbox.html) | `code/04-scaling-and-deployment/01-decoupling-harness-and-sandbox/` | Don't adopt a pet、Decouple the brain from the hands、Many brains, many hands |
 | M4-02 [事件重播與憑證隔離](lessons/04-scaling-and-deployment/02-event-log-recovery-and-credentials.html) | `code/04-scaling-and-deployment/02-event-log-recovery-and-credentials/` | The security boundary、The session is not Claude's context window |
 
+單元 4B（選修）的來源是〈[Building agents with the Claude Agent SDK](https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk)〉（Anthropic，2025-09-29）。Hook 與權限的部分，原文沒有提到，依 [Claude Agent SDK 官方文件](https://code.claude.com/docs/en/agent-sdk/hooks)整理。
+
+| 課 | 程式 | 對應原文 |
+|---|---|---|
+| M4-03 [選修：Agent SDK 的邊界](lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html) | `code/04-scaling-and-deployment/03-claude-agent-sdk-boundaries/` | Giving Claude a computer、Building your agent loop |
+
+Module 4 的兩個單元（4A、4B）都已完成。
+
 ### Roadmap
 
 以下尚未開始：
 
-Module 4：後端規模化與部署邊界
-
-- 單元 4B（下一個，選修）：[Building agents with the Claude Agent SDK](https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk)（Anthropic，2025-09-29）
-
 Module 5：AI 應用安全與威脅建模
 
-- [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/)、[OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/)、Cybersecurity Evals
+- 單元 5A（下一個）：[OWASP Top 10 for LLM Applications 2026](https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/README.md)
+- 單元 5B：[OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/)
+- 單元 5C：[Patterns for Building Cybersecurity Evals](https://eugeneyan.com/writing/cybersecurity-evals)（Eugene Yan）
+
+Module 6：系統設計與前線落地
+
+- Amit Shekhar Roadmap 中，前面沒有涵蓋的部分
 
 複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)
 
@@ -199,6 +209,8 @@ M3-04 到 M3-07 的 trace、標註與線上數字都是人工設計的示範值�
 M3-08 的快取在記憶體裡，相似度只比對共用的字，不是 embedding。M3-09 的護欄用簡單的規則，擋不住真的攻擊。M3-10 的評分偏差是寫進劇本的，不是量測結果。
 
 M4-01、M4-02 的 sandbox、網路、vault 與付款服務都是記憶體裡的函式，沒有真的隔離、TLS 或分散式鎖。它們驗證的是接續、去除重複與網址檢查的規則，不能證明隔離安全，也不能證明速度變快。
+
+M4-03 沒有安裝或呼叫 Claude Agent SDK，也沒有真的執行 bash 或讀寫磁碟。它驗證的是檢查、拒絕、上限與稽核的規則，不代表官方 SDK 的行為。官方的 hook 同時執行，出錯時預設放行，和練習不同。
 
 在 `code/` 執行全部測試：`npm run typecheck && npm test && npm run test:solutions`
 

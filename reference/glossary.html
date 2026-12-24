@@ -1343,6 +1343,46 @@
 <dd><b>定義</b><span>決定誰能做什麼的部分，和真的執行工作的部分。</span></dd>
 <dd><b>後端類比</b><span>Kubernetes 的 API server 與跑 Pod 的節點。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02 事件重播與憑證隔離</a></span></dd>
+<dt id="g-agent-sdk">Agent SDK</dt>
+<dd><b>定義</b><span>把 agent 迴圈與工具、壓縮、sub-agent 等常用功能包成程式庫，在你自己的程式裡執行。</span></dd>
+<dd><b>後端類比</b><span>Web framework：你寫 handler，它負責接請求與分派。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03 Agent SDK 的邊界</a></span></dd>
+<dt id="g-gather-act-verify">Gather–act–verify（收集、行動、驗證）</dt>
+<dd><b>定義</b><span>Agent 每一圈做的三件事：收集脈絡、採取行動、驗證成果，然後重複。</span></dd>
+<dd><b>後端類比</b><span>除錯的循環：看 log、改程式、跑測試。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03 Agent SDK 的邊界</a></span></dd>
+<dt id="g-agentic-search">Agentic search</dt>
+<dd><b>定義</b><span>讓模型自己用 grep 這類指令找資料，邊看邊決定下一步。</span></dd>
+<dd><b>後端類比</b><span>工程師登入主機查 log，不是查一次搜尋引擎。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03 Agent SDK 的邊界</a></span></dd>
+<dt id="g-lifecycle-hook">Hook（掛鉤）</dt>
+<dd><b>定義</b><span>你交給框架的函式，在特定時間點由它呼叫。</span></dd>
+<dd><b>後端類比</b><span>Express 的 middleware，或資料庫的 trigger。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03 Agent SDK 的邊界</a></span></dd>
+<dt id="g-pre-tool-hook">Pre-tool hook（工具執行前的 hook）</dt>
+<dd><b>定義</b><span>在工具執行之前呼叫的 hook，可以放行或拒絕。Claude Agent SDK 稱為 PreToolUse。</span></dd>
+<dd><b>後端類比</b><span>Controller 前面的權限 middleware。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03 Agent SDK 的邊界</a></span></dd>
+<dt id="g-permission-mode">Permission mode（權限模式）</dt>
+<dd><b>定義</b><span>沒有規則明確允許或拒絕時，工具呼叫該怎麼處理的預設值。</span></dd>
+<dd><b>後端類比</b><span>防火牆最後一條的預設規則。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03 Agent SDK 的邊界</a></span></dd>
+<dt id="g-audit-log">Audit log（稽核紀錄）</dt>
+<dd><b>定義</b><span>誰在什麼時候要求做什麼、結果如何，包括被拒絕的。</span></dd>
+<dd><b>後端類比</b><span>銀行的操作紀錄。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03 Agent SDK 的邊界</a></span></dd>
+<dt id="g-vendor-lock-in">Vendor lock-in（供應商鎖定）</dt>
+<dd><b>定義</b><span>用得越深，換掉的成本越高。</span></dd>
+<dd><b>後端類比</b><span>把商業邏輯都寫進某個雲端專屬的服務。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03 Agent SDK 的邊界</a></span></dd>
+<dt id="g-linter">Linter</dt>
+<dd><b>定義</b><span>不執行程式，只用規則檢查寫法的工具。</span></dd>
+<dd><b>後端類比</b><span>ESLint，或 CI 裡的格式檢查。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03 Agent SDK 的邊界</a></span></dd>
+<dt id="g-toctou">TOCTOU（檢查與使用之間的空檔）</dt>
+<dd><b>定義</b><span>檢查時是安全的，真正使用前內容卻被改掉。全名是 time of check to time of use。</span></dd>
+<dd><b>後端類比</b><span>先查餘額再扣款，中間被另一個請求扣走。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03 Agent SDK 的邊界</a></span></dd>
 </dl>
 <h2 id="s-quick">快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>

@@ -90,13 +90,21 @@
   代管服務的事件格式與讀取方式。用於：M4-02，對照自己設計的事件。
 - [Vaults（Claude Platform Docs）](https://platform.claude.com/docs/en/managed-agents/vaults)
   憑證佔位符與允許的主機。用於：M4-02，查證現行做法。
+- [Building agents with the Claude Agent SDK](https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk)（Anthropic，2025-09-29）
+  Agent 的四步驟迴圈，以及給它一台電腦的理由。單元 4B 的主線。用於：M4-03。
+- Claude Agent SDK 官方文件：[Overview](https://code.claude.com/docs/en/agent-sdk/overview)、[Agent loop](https://code.claude.com/docs/en/agent-sdk/agent-loop)、[Hooks](https://code.claude.com/docs/en/agent-sdk/hooks)、[Permissions](https://code.claude.com/docs/en/agent-sdk/permissions)
+  Hook 的執行順序、出錯時的行為、權限規則與上限。用於：M4-03，動手前查證現行版本。
+- Claude Agent SDK 部署文件：[Hosting](https://code.claude.com/docs/en/agent-sdk/hosting)、[Secure deployment](https://code.claude.com/docs/en/agent-sdk/secure-deployment)
+  子程序、磁碟上的紀錄與隔離方式。用於：M4-03，準備上線時。
 
 ## Roadmap
 
 還沒整合進課程的來源：
 
-- 單元 4B（下一個，選修）：[Building agents with the Claude Agent SDK](https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk)（Anthropic，2025-09-29）
-- Module 5：[OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/)、[OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/)、Cybersecurity Evals
+- 單元 5A（下一個）：[OWASP Top 10 for LLM Applications 2026](https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/README.md)
+- 單元 5B：[OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/)
+- 單元 5C：[Patterns for Building Cybersecurity Evals](https://eugeneyan.com/writing/cybersecurity-evals)（Eugene Yan）
+- Module 6：系統設計與前線落地（Amit Shekhar Roadmap 中，前面沒有涵蓋的部分）
 
 ## Wisdom (Communities)
 

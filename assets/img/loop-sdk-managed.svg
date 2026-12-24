@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="560" fill="#fff"/>
+<text x="465" y="45" font-size="22" fill="#33342f" text-anchor="middle" font-weight="700">手寫迴圈</text>
+<text x="665" y="45" font-size="22" fill="#33342f" text-anchor="middle" font-weight="700">Agent SDK</text>
+<text x="865" y="45" font-size="22" fill="#33342f" text-anchor="middle" font-weight="700">自建解耦架構</text>
+<text x="350" y="106" font-size="18" fill="#33342f" text-anchor="end" font-weight="700">模型呼叫與工具迴圈</text>
+<rect x="370" y="70" width="190" height="58" rx="10" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="465" y="105" font-size="17" font-weight="700" fill="#5a4fae">你</text>
+<rect x="570" y="70" width="190" height="58" rx="10" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="665" y="105" font-size="17" font-weight="700" fill="#33342f">SDK</text>
+<rect x="770" y="70" width="190" height="58" rx="10" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="865" y="105" font-size="17" font-weight="700" fill="#5a4fae">你</text>
+<text x="350" y="174" font-size="18" fill="#33342f" text-anchor="end" font-weight="700">檔案、指令、壓縮、sub-agent</text>
+<rect x="370" y="138" width="190" height="58" rx="10" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="465" y="173" font-size="17" font-weight="700" fill="#5a4fae">你（要用才寫）</text>
+<rect x="570" y="138" width="190" height="58" rx="10" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="665" y="173" font-size="17" font-weight="700" fill="#33342f">SDK</text>
+<rect x="770" y="138" width="190" height="58" rx="10" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="865" y="173" font-size="17" font-weight="700" fill="#5a4fae">你</text>
+<text x="350" y="242" font-size="18" fill="#33342f" text-anchor="end" font-weight="700">隔離與執行環境</text>
+<rect x="370" y="206" width="190" height="58" rx="10" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="465" y="241" font-size="17" font-weight="700" fill="#5a4fae">你</text>
+<rect x="570" y="206" width="190" height="58" rx="10" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="665" y="241" font-size="17" font-weight="700" fill="#5a4fae">你，SDK 提供部分</text>
+<rect x="770" y="206" width="190" height="58" rx="10" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="865" y="241" font-size="17" font-weight="700" fill="#5a4fae">你，可以單獨替換</text>
+<text x="350" y="310" font-size="18" fill="#33342f" text-anchor="end" font-weight="700">紀錄保存與接續</text>
+<rect x="370" y="274" width="190" height="58" rx="10" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="465" y="309" font-size="17" font-weight="700" fill="#5a4fae">你</text>
+<rect x="570" y="274" width="190" height="58" rx="10" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="665" y="309" font-size="17" font-weight="700" fill="#5a4fae">你，預設在本機</text>
+<rect x="770" y="274" width="190" height="58" rx="10" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="865" y="309" font-size="17" font-weight="700" fill="#5a4fae">你，獨立的服務</text>
+<text x="350" y="378" font-size="18" fill="#33342f" text-anchor="end" font-weight="700">金鑰</text>
+<rect x="370" y="342" width="190" height="58" rx="10" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="465" y="377" font-size="17" font-weight="700" fill="#5a4fae">你</text>
+<rect x="570" y="342" width="190" height="58" rx="10" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="665" y="377" font-size="17" font-weight="700" fill="#5a4fae">你</text>
+<rect x="770" y="342" width="190" height="58" rx="10" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="865" y="377" font-size="17" font-weight="700" fill="#5a4fae">你，放在代理</text>
+<text x="350" y="446" font-size="18" fill="#33342f" text-anchor="end" font-weight="700">權限規則與停止條件</text>
+<rect x="370" y="410" width="190" height="58" rx="10" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="465" y="445" font-size="17" font-weight="700" fill="#5a4fae">你</text>
+<rect x="570" y="410" width="190" height="58" rx="10" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="665" y="445" font-size="17" font-weight="700" fill="#5a4fae">你，用 hook 與上限</text>
+<rect x="770" y="410" width="190" height="58" rx="10" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="865" y="445" font-size="17" font-weight="700" fill="#5a4fae">你</text>
+<text x="350" y="514" font-size="18" fill="#33342f" text-anchor="end" font-weight="700">品質標準與 evals</text>
+<rect x="370" y="478" width="190" height="58" rx="10" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="465" y="513" font-size="17" font-weight="700" fill="#5a4fae">你</text>
+<rect x="570" y="478" width="190" height="58" rx="10" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="665" y="513" font-size="17" font-weight="700" fill="#5a4fae">你</text>
+<rect x="770" y="478" width="190" height="58" rx="10" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="865" y="513" font-size="17" font-weight="700" fill="#5a4fae">你</text>
+</svg>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="500" fill="#fff"/>
+<rect x="30" y="110" width="190" height="100" rx="14" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="125.0" y="155.5" font-weight="700" fill="#33342f">模型</text><text x="125.0" y="182.5" font-size="17" fill="#5b5d54">要求工具</text>
+<rect x="290" y="110" width="190" height="100" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="385.0" y="155.5" font-weight="700" fill="#5a4fae">Pre-tool hook</text><text x="385.0" y="182.5" font-size="17" fill="#5b5d54">可以執行嗎？</text>
+<rect x="550" y="110" width="180" height="100" rx="14" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="640.0" y="168.0" font-weight="700" fill="#33342f">執行工具</text>
+<rect x="790" y="110" width="180" height="100" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="880.0" y="155.5" font-weight="700" fill="#5a4fae">規則檢查</text><text x="880.0" y="182.5" font-size="17" fill="#5b5d54">成果對嗎？</text>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M222 160H284" marker-end="url(#a)"/><path d="M482 160H544" marker-end="url(#a)"/><path d="M732 160H784" marker-end="url(#a)"/></g>
+<text x="513" y="145" font-size="17" fill="#5b5d54" text-anchor="middle" font-weight="400">放行</text>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M880 108V50H125V104" marker-end="url(#a)"/></g>
+<text x="500" y="38" font-size="17" fill="#5b5d54" text-anchor="middle" font-weight="400">結果與沒通過的原因，回到模型</text>
+<rect x="290" y="280" width="190" height="90" rx="14" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="385.0" y="320.5" font-weight="700" fill="#b8431f">不執行</text><text x="385.0" y="347.5" font-size="17" fill="#5b5d54">拒絕，或 hook 壞掉</text>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M385 212V274" marker-end="url(#a)"/></g>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M288 325H125V216" marker-end="url(#a)"/></g>
+<text x="205" y="312" font-size="17" fill="#5b5d54" text-anchor="middle" font-weight="400">原因與替代做法</text>
+<rect x="550" y="410" width="420" height="66" rx="14" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="760.0" y="451.0" font-weight="700" fill="#3f7a1d">稽核紀錄：每一種結果都要寫</text>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M385 372V443H544" marker-end="url(#a)"/></g>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M640 212V404" marker-end="url(#a)"/></g>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M880 212V404" marker-end="url(#a)"/></g>
+</svg>
