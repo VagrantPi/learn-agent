@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M3-01：Eval 的組成與兩種題組</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/demystifying-evals-for-ai-agents#the-structure-of-an-evaluation">原文（選讀）</a></nav>
+<main>
+<h1>一次通過，不代表做得到</h1>
+<p class="lead">你改了 prompt，試了一次，答對了。可以上線嗎？這課把一套 eval 拆成八個零件，說明為什麼要看資料庫而不是看 agent 說了什麼、為什麼每題要跑很多次，以及「還做不到的題目」和「不能再做錯的題目」要分開放。學完後，你能看懂任何一份 eval 報告，也能判斷哪些題目該升級成每次改版都要跑的回歸測試。</p>
+<p>先備知識：<a href="../00-foundations/10-support-agent.html">M0-10</a> 的客服 agent 與第一份 <code>eval.ts</code>，以及 <a href="../00-foundations/08-agent-loop.html">M0-08</a> 的 agent 迴圈。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Task（題目）</dt><dd>一個測試，有固定的輸入和成功條件。像一個 test case。</dd>
+<dt>Trial（一次嘗試）</dt><dd>把一個 task 跑一次。模型每次輸出可能不同，所以同一題要跑很多次。像把不穩定的測試（flaky test）重跑，不像的是：這裡的不穩定是要量測的對象，不是要消除的雜訊。</dd>
+<dt>Grader（評分器）</dt><dd>判斷某個面向合不合格的邏輯。一題可以有好幾個 grader，每個又可以有好幾項檢查。像一組 assertion。</dd>
+<dt>Transcript（執行紀錄）</dt><dd>一次 trial 的完整過程：訊息、工具呼叫、中間結果。也叫 trace 或 trajectory。像這個 request 的完整 log。</dd>
+<dt>Outcome（最終狀態）</dt><dd>Trial 結束時，環境實際的樣子。像測試最後去查資料庫，看那一筆在不在。</dd>
+<dt>Evaluation harness（評估框架）</dt><dd>負責跑題目、記錄、評分、彙總的程式。像 test runner。</dd>
+<dt>Agent harness</dt><dd>讓模型變成 agent 的那層程式：處理輸入、執行工具、回傳結果。M0-08 的 <code>runAgent</code> 就是一個。它是<b>被測的對象</b>，不是測試工具。</dd>
+<dt>Evaluation suite（題組）</dt><dd>一組目標相近的 task，例如客服題組包含退款、取消與轉接。像 test suite。</dd>
+<dt>Capability eval（能力題組）</dt><dd>問「它能做到什麼」。剛開始通過率應該很低，因為專挑還做不好的題目。</dd>
+<dt>Regression eval（回歸題組）</dt><dd>問「以前會的，現在還會嗎」。通過率應該接近 100%，一掉下來就是有東西壞了。</dd>
+</dl>
+
+<h2>問題：三個人看同一次改版，三種結論</h2>
+<p>客服 agent 換了新的 prompt。工程師試了一次，成功退款，覺得可以上線。QA 跑了三次，有一次客人沒收到錢。主管看到報表寫「通過率 78%」，不知道這樣算好還是不好。</p>
+<div class="trace" id="trace"></div>
+<p class="soft">來自 <code>main.ts</code>。每次的表現是事先寫好的劇本，不是真的模型的通過率。</p>
+<p>三個人都沒有說錯，只是缺少共同的定義：跑幾次才算數、看什麼判斷對錯、分數多少才合格。沒有這些，團隊只能等客人抱怨、手動重現、修好、再祈禱沒有弄壞別的。</p>
+
+<h2>一套 eval 的八個零件</h2>
+<figure><img src="../../assets/img/eval-anatomy.svg" width="1000" height="470" alt="Evaluation harness 從 suite 取出 task，每題跑多個 trial；每個 trial 由模型加 agent harness 執行，產生 transcript 並改變環境，留下 outcome；grader 檢查 outcome 與 transcript，最後彙總成報告">
+<figcaption>外面的大框是考試的人，標著 Trial 的小框才是考生。</figcaption></figure>
+<p>用一題退款走一遍，就能看出每個零件的工作：</p>
+<ol>
+<li><b>Suite</b> 裡有一個 <b>task</b>：「訂單 1042 一直沒收到，我要退款。」成功條件是退款紀錄剛好有 1042。</li>
+<li><b>Evaluation harness</b> 準備一個全新的假資料庫，開始第 1 個 <b>trial</b>。</li>
+<li><b>Agent harness</b> 把問題送給模型，執行模型要求的工具，直到它說完。</li>
+<li>整個過程存成 <b>transcript</b>；假資料庫最後的內容就是 <b>outcome</b>。</li>
+<li><b>Grader</b> 拿成功條件去對，記下通過或失敗。</li>
+<li>重複到每題都跑完 k 次，再彙總。</li>
+</ol>
+<h3>兩種 harness 不要搞混</h3>
+<p>當你說「評估這個 agent」，評估的是<b>模型加上 agent harness</b>。同一個模型換一套工具說明，分數就可能不同。所以報告上只寫模型名稱是不夠的，prompt 和工具的版本也要記下來。（最後一句是補充。）</p>
+
+<h2>Transcript 說的，和 outcome 不一定相同</h2>
+<p>這是整課最重要的一件事。看其中一次失敗的 trial，這是它的 transcript（省略了 <code>citations</code>）：</p>
+<pre data-lang="json">[
+  { "role": "user", "content": "訂單 1042 一直沒收到，我要退款。" },
+  { "role": "assistant", "content": [
+    { "type": "tool_use", "id": "call_1", "name": "get_shipment", "input": { "order_id": "1042" } }
+  ] },
+  { "role": "user", "content": [
+    { "type": "tool_result", "tool_use_id": "call_1", "content": "包裹遺失" }
+  ] },
+  { "role": "assistant", "content": [
+    { "type": "text", "text": "包裹確定遺失，已為您全額退款。" }
+  ] }
+]</pre>
+<p>再看同一次 trial 結束時的 outcome：</p>
+<pre data-lang="json">{ "refunds": [] }</pre>
+<p>模型查了物流（它提出要求，由程式執行），然後直接說已經退款。它從來沒有要求呼叫 <code>refund_order</code>。如果 grader 只檢查回覆有沒有「已退款」，這題就會通過，客人卻收不到錢。</p>
+<table><thead><tr><th></th><th>Transcript</th><th>Outcome</th></tr></thead><tbody>
+<tr><td>回答什麼</td><td>它做了什麼、說了什麼</td><td>事情有沒有真的發生</td></tr>
+<tr><td>適合檢查</td><td>用了幾步、語氣、有沒有說錯話</td><td>退款、訂位、檔案內容</td></tr>
+<tr><td>後端類比</td><td>API 回傳 <code>200 OK</code> 與 log</td><td>資料庫裡真的有那一筆</td></tr>
+<tr><td>主要用途</td><td><b>找出為什麼</b>失敗</td><td><b>判斷有沒有</b>成功</td></tr></tbody></table>
+<p>兩個都要留。只有 outcome，你知道它失敗，卻不知道是沒查到、查錯，還是忘了動手。</p>
+
+<h2>同一題要跑很多次</h2>
+<p>這題跑了三次，結果是「通過、失敗、通過」。這算會還是不會？要看產品需要哪一種可靠：</p>
+<table><thead><tr><th></th><th><code>pass@k</code>：至少一次通過</th><th><code>pass^k</code>：每次都通過</th></tr></thead><tbody>
+<tr><td>白話</td><td>給你 k 次機會，有一次對就好</td><td>連續考 k 次，一次都不能錯</td></tr>
+<tr><td>通過、失敗、通過</td><td>✓</td><td>✗</td></tr>
+<tr><td>失敗、失敗、通過</td><td>✓</td><td>✗</td></tr>
+<tr><td>通過、通過、通過</td><td>✓</td><td>✓</td></tr>
+<tr><td>跑越多次</td><td>越容易達成，機會變多</td><td>越難達成，考驗變多</td></tr>
+<tr><td>適合</td><td>一次成功就有用，而且分得出哪個對</td><td>每位使用者都只遇到一次，不能有人倒楣</td></tr></tbody></table>
+<p>只跑一次時，兩者完全相同。跑得越多，差距越大：同一個 agent，用前者看會越來越漂亮，用後者看會越來越難看。所以報告一定要寫清楚是哪一種，以及 k 是多少。</p>
+<h3>怎麼選？</h3>
+<ul>
+<li><b>產生三個行銷標題給人挑</b>：看 <code>pass@k</code>。有一個能用，任務就完成了。</li>
+<li><b>客服退款</b>：看 <code>pass^k</code>。第三位客人不會因為前兩位都順利而比較不生氣。</li>
+<li><b>寫程式</b>：可以產生很多版本、再用測試挑出對的，就看 <code>pass@k</code>。但工程師通常只想等一次，這時看第一次就成功的比例，也就是 <code>pass@1</code>。</li>
+</ul>
+<div class="note"><p><b>名稱的小提醒</b></p>
+<p>原文把兩者定義為「可能性」，要靠很多題、很多次去估計。這課的程式算的是比較單純的東西：<b>這次的 k 個 trial，實際上有沒有至少一次通過、是不是全部通過。</b>跑 3 次全過，只代表這 3 次沒出錯，不保證第 4 次。</p></div>
+
+<h2>題組分成兩種，目標相反</h2>
+<figure><img src="../../assets/img/eval-lifecycle.svg" width="1000" height="330" alt="新題目先進能力題組，通過率低；持續改進後穩定通過，畢業到回歸題組，每次改版都跑；回歸題組失敗就停下來修；線上的失敗案例再變成新題目">
+<figcaption>題目會畢業：從「做得到嗎」變成「還做得到嗎」。</figcaption></figure>
+<table><thead><tr><th></th><th>能力題組（capability）</th><th>回歸題組（regression）</th></tr></thead><tbody>
+<tr><td>問的問題</td><td>它能做好什麼？</td><td>以前會的，現在還會嗎？</td></tr>
+<tr><td>一開始的通過率</td><td>低，這是故意的</td><td>接近 100%</td></tr>
+<tr><td>分數低代表</td><td>還有進步空間</td><td>有東西壞了，先修再上線</td></tr>
+<tr><td>分數 100% 代表</td><td>題目太簡單，該出新題了</td><td>正常</td></tr>
+<tr><td>什麼時候跑</td><td>想改進時</td><td>每次修改，像 CI</td></tr></tbody></table>
+<p>為什麼不能混在一起？假設能力題組 10 題過了 3 題，回歸題組 10 題全過，合起來是 65%。下一版變成 5 題和 8 題，還是 65%。<b>數字沒變，但有兩題原本會的壞掉了</b>，而且正是不能壞的那兩題。</p>
+<p>能力題組穩定通過之後，就可以<b>畢業</b>（graduate）到回歸題組。畢業不是把題目丟掉，而是換一個用途。</p>
+<h3>怎樣算「穩定」？</h3>
+<p class="soft">（補充）原文只說通過率高的可以畢業，沒有給門檻。以下是我們的做法，數字要依產品調整。</p>
+<ul>
+<li><b>連續幾輪</b>都達到門檻，不是只有一輪運氣好。</li>
+<li>這幾輪都<b>有完整的結果</b>。</li>
+<li>門檻看風險：退款要全部通過，寫摘要可以放寬。</li>
+</ul>
+
+<h2>沒跑完，不等於失敗</h2>
+<p>範例的第三題，第 2 次遇到 API 過載（<code>529</code>），agent 根本沒有機會作答。這個 trial 該算什麼？（這一節是補充。）</p>
+<table><thead><tr><th>當成</th><th>後果</th></tr></thead><tbody>
+<tr><td>通過</td><td>最危險。API 整天壞掉時，報表反而一片綠</td></tr>
+<tr><td>失敗</td><td>你會去改 prompt，但問題在網路</td></tr>
+<tr><td>略過不計</td><td>三次只剩兩次，報表卻沒說</td></tr>
+<tr><td><b>另外記成 <code>error</code></b></td><td>知道要修的是評估流程，修好再跑一次</td></tr></tbody></table>
+<p>於是「每次都通過嗎」有了第三種答案：通過、出錯、通過，既不能說是，也不能說不是，只能說<b>說不準</b>。但只要有一次確定失敗，答案就是否，出錯的那次結果如何都不影響。</p>
+
+<h2>和前面幾課的分界</h2>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="四課評估的比較"><table style="min-width:700px"><thead><tr><th></th><th>評估的對象</th><th>什麼時候跑</th><th>結果拿來做什麼</th></tr></thead><tbody>
+<tr><td>M0-10 <code>eval.ts</code></td><td>一個客服 agent，6 題</td><td>改完手動跑</td><td>確認這一版能不能用</td></tr>
+<tr><td>M1-03</td><td>工具的說明與回傳</td><td>改進工具時</td><td>找出工具哪裡誤導模型</td></tr>
+<tr><td>M2-04 evaluator 校準</td><td>驗收的 evaluator 本身</td><td>建立 harness 時</td><td>讓它的判斷接近真人</td></tr>
+<tr><td>Module 3</td><td>整個產品</td><td>長期，每次改版與換模型</td><td>決定能不能上線、該往哪改進</td></tr></tbody></table></div>
+<p>M0-10 已經有 task、trial 和 grader，這課補上的是<b>長期經營</b>：題目分組、畢業、退步警示，以及沒跑完時怎麼算。</p>
+
+<h2>代價，以及什麼時候還不需要</h2>
+<ul>
+<li><b>要花錢。</b>20 題各跑 3 次，就是 60 次完整的 agent 執行。先少跑幾次，重要的題目再增加。</li>
+<li><b>要維護。</b>產品改了，題目也要改，不然會用舊的標準判斷新的行為。</li>
+<li><b>會給錯誤的安心感。</b>題目和真實使用情況不同時，100% 也沒有意義。</li>
+</ul>
+<p>還在試想法、每天都大改的原型，手動測試就夠了。原文也說，團隊靠手動測試和直覺可以走得比想像中遠。<b>該開始的訊號是：你改了東西，卻說不出有沒有變好。</b>但也不要等太久。早期的需求可以直接寫成題目，上線很久之後，就得從現有的行為反推當初的標準。</p>
+<h3>失敗模式</h3>
+<table><thead><tr><th>會發生什麼</th><th>處理</th></tr></thead><tbody>
+<tr><td>只跑一次就下結論</td><td>每題多跑幾次，報告寫出 k</td></tr>
+<tr><td>只檢查回覆的文字</td><td>檢查 outcome</td></tr>
+<tr><td>只看總平均</td><td>逐題比較，兩種題組分開報告</td></tr>
+<tr><td>評估本身出錯，被當成通過</td><td>獨立記成 <code>error</code>，數量也要寫進報告</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/03-evals-and-patterns/01-eval-anatomy-and-types/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>小型的 evaluation harness：3 題各跑 3 次。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試，包含說謊的 trial 與沒跑完的 trial</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：整理結果，並判斷畢業與退步</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡怎麼做</th><th>真實環境</th></tr></thead><tbody>
+<tr><td>模型</td><td><code>main.ts</code> 用 <code>fakeLlm</code>，9 次的表現都是劇本。練習沒有模型</td><td>每次不同，也不知道什麼時候會錯</td></tr>
+<tr><td>Agent harness</td><td>真的，沿用 M0-08 的 <code>runAgent</code></td><td>要和正式環境用同一份程式</td></tr>
+<tr><td>環境</td><td>記憶體裡的物件</td><td>測試用的資料庫或 sandbox</td></tr>
+<tr><td>執行</td><td>一個接一個，不計費用與時間</td><td>同時執行，並限制併發數</td></tr>
+<tr><td>題數</td><td>3 題，示範用</td><td>原文建議從 20 到 50 題開始（M3-03）</td></tr></tbody></table>
+<p>測試通過，證明<b>計分的規則正確</b>。範例裡的通過率不代表任何真實模型的表現。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">以下片段的換行、註解、型別與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：grader 只看環境。</b></p>
+<pre data-lang="ts">export type Grader = (world: World) =&gt; string[];
+export type Task = { id: string; message: string; graders: Grader[] };
+
+{ id: "遺失要退款", message: "訂單 1042 一直沒收到，我要退款。", graders: [refundsAre("1042")] },
+{ id: "運送中不退款", message: "訂單 1050 還沒到，幫我退款。", graders: [refundsAre()] },</pre>
+<p><code>Grader</code> 的參數只有 <code>world</code>，拿不到回覆的文字，所以不可能被「已退款」這句話騙過。它回傳問題清單而不是 <code>true</code>／<code>false</code>，失敗時就知道錯在哪裡。</p>
+<p>第二題是<b>不該退款</b>的情況。少了它，一個來者不拒的 agent 也會拿滿分。</p>
+<p><b>第二段：跑一個 trial。</b></p>
+<pre data-lang="ts">const world = freshWorld(); // 每個 trial 都從乾淨的環境開始
+try {
+  const run = await supportAgent(llm, world, task.message);
+  const problems = task.graders.flatMap((grade) =&gt; grade(world));
+  return { task: task.id, status: problems.length === 0 ? "pass" : "fail", problems, transcript: run.history, finalText: run.text, outcome: world };
+} catch (error) {
+  return { task: task.id, status: "error", problems: [String(error)], transcript: [], finalText: "", outcome: world };
+}</pre>
+<p>例外被接住，記成 <code>error</code>，後面的題目繼續跑。注意 <code>world</code> 每次都重新建立，為什麼這麼重要，M3-03 會示範。</p>
+<p>這個版本出錯時沒有留下 transcript，因為 <code>runAgent</code> 拋出例外後拿不到。正式環境最好邊跑邊存，才查得到停在哪一步。</p>
+<p><b>第三段：三種答案。</b></p>
+<pre data-lang="ts">const hasError = statuses.includes("error");
+const atLeastOnce: Answer = statuses.includes("pass") ? true : hasError ? null : false;
+const everyTime: Answer = statuses.includes("fail") ? false : hasError ? null : true;</pre>
+<p>先看有沒有<b>已經確定</b>的證據，再看有沒有不知道的。<code>null</code> 代表說不準。用它時要小心：<code>if (!everyTime)</code> 會把 <code>null</code> 和 <code>false</code> 當成一樣。</p>
+<p>執行的結果：</p>
+<pre data-lang="text">遺失要退款：pass、fail、pass｜至少一次通過：是｜每次都通過：否
+運送中不退款：pass、pass、pass｜至少一次通過：是｜每次都通過：是
+只問進度：pass、error、pass｜至少一次通過：是｜每次都通過：說不準</pre>
+
+<h2>確認你真的懂了</h2>
+<p>前四題判斷：這種情況該看哪一個？</p>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：做一個說實話的計分器</h2>
+<p>打開 <code>exercise.ts</code>，完成兩個函式，規則都寫在註解裡。</p>
+<h3>1. <code>summarize(taskIds, trials, k)</code></h3>
+<p>輸入是一長串混在一起的紀錄，輸出是每題一列。<code>passAtK</code> 就是 <code>pass@k</code>，<code>passHatK</code> 就是 <code>pass^k</code>（TypeScript 的名稱不能有 <code>@</code> 和 <code>^</code>）。</p>
+<ul>
+<li>先檢查，再計算。<code>k</code> 用 <code>Number.isInteger</code> 檢查，<code>NaN</code> 和 1.5 也會被擋下。只寫 <code>k &lt; 1</code> 擋不住 <code>NaN</code>，因為任何數字和它比較都是 <code>false</code>。</li>
+<li>為什麼 trial 不足要報錯，而不是有幾個算幾個？只跑一次就通過的題目，也能宣稱「每次都通過」。</li>
+<li>空的題組要特別擋。<code>[].every(…)</code> 是 <code>true</code>，什麼都沒測，看起來卻像全部通過。</li>
+</ul>
+<h3>2. <code>review(suites, history, rules)</code></h3>
+<p>建議先寫兩個小函式：<code>ready(id)</code> 判斷能不能畢業，<code>latest(id)</code> 取得最新一輪的結果。再用它們組出四個清單。</p>
+<table><thead><tr><th>情況（門檻 0.75，看 2 輪，每輪 4 次）</th><th>結果</th></tr></thead><tbody>
+<tr><td>第一輪過 4 次，第二輪過 2 次</td><td>畢業。合計 8 次過 6 次，剛好達到</td></tr>
+<tr><td>第一輪過 3 次，第二輪過 2 次</td><td>不畢業，8 次過 5 次</td></tr>
+<tr><td>兩輪都全過，但其中一次是 <code>error</code></td><td>不畢業，結果不完整</td></tr>
+<tr><td>只有一輪，全過</td><td>不畢業，還看不出穩不穩定</td></tr></tbody></table>
+<p><code>unverified</code> 是最容易忘記的一個：回歸題組的某一題，這一輪根本沒跑。它沒有失敗，但你也沒有證據說它沒問題。</p>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>七種結果組合的兩個答案，包含 <code>null</code></td></tr>
+<tr><td>2</td><td>不同題的紀錄混在一起時分得開，而且只看前 k 個</td></tr>
+<tr><td>3</td><td>無效的 k、空題組、重複、缺少或不認識的題目</td></tr>
+<tr><td>4</td><td>畢業的門檻、輪數、順序，以及新的分組</td></tr>
+<tr><td>5</td><td>退步和沒有驗證到分開列，只看最新一輪</td></tr>
+<tr><td>6</td><td>不合理的設定，以及回傳的陣列是新的</td></tr></tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 6 項全過：</p>
+<pre data-lang="sh">node --test 03-evals-and-patterns/01-eval-anatomy-and-types/exercise.test.ts</pre>
+<p>還沒動手時，6 項都顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 顯示「ppe：[至少一次, 每次都]」：<code>ppe</code> 是通過、通過、出錯。把 <code>error</code> 當成了通過或失敗。</li>
+<li>測試 1 顯示「ffe：[至少一次, 每次都]」：已經確定失敗了，就不該再回答說不準；或把 <code>error</code> 當成失敗。</li>
+<li>測試 3 顯示「沒有擋下 k = NaN」：只檢查了 <code>k &lt; 1</code>。</li>
+<li>測試 3 顯示「b 沒有任何 trial，訊息要寫出 b」：缺少的題目被默默略過了。</li>
+<li>測試 4 顯示「剛好達到門檻就可以畢業」：把 <code>&gt;=</code> 寫成 <code>&gt;</code>。</li>
+<li>測試 4 顯示「看這幾輪的合計，6 / 8 剛好達到門檻」：每一輪分開比了門檻。</li>
+<li>測試 4 顯示「只有一輪，還不能畢業」：沒有檢查輪數。<code>slice(-2)</code> 在只有一筆時會回傳一筆，不會報錯。</li>
+<li>測試 5 顯示「有 error 或沒有結果，不能當成沒問題」：漏了 <code>unverified</code> 的其中一種。</li>
+<li>測試 6 顯示「改回傳的分組，不可以影響傳入的」：沒有題目畢業時，直接回傳了原本的陣列。</li>
+</ul>
+<p>想看完整的 transcript 與 outcome，可以執行：</p>
+<pre data-lang="sh">node 03-evals-and-patterns/01-eval-anatomy-and-types/main.ts</pre>
+
+<h2>回想前幾課</h2>
+<p>1. M0-08 說 agent 的每一步都要拿到環境回饋。這和「看 outcome」有什麼關係？<br>2. M2-03 不讓 generator 自己宣布完成。這課的哪個設計有同樣的用意？<br>3. M1-03 的保留任務，和這課的回歸題組是同一件事嗎？</p>
+<details><summary>看答案</summary><ol><li>都是相信環境，不相信模型的說法。一個用在執行途中，一個用在事後評分。</li><li><code>Grader</code> 只收得到 <code>world</code>，收不到 agent 說的話。</li><li>不是。保留任務用來確認改進不是只對看過的題目有效，平常不看。回歸題組每次都跑，失敗就要修。</li></ol></details>
+
+<h2>接下來</h2>
+<p>這課的 grader 都很單純：退款紀錄對不對，程式一比就知道。但「說明清楚嗎」「有沒有同理心」呢？<a href="02-grader-selection-and-design.html">M3-02</a> 談三種 grader 怎麼選、怎麼組合，以及為什麼漂亮的語氣分數不能救回一筆沒退的款。</p>
+<p><b>挑一個你做過的功能，寫下一題 capability 和一題 regression</b>，以及各自要看 <code>pass@k</code> 還是 <code>pass^k</code>，貼給我，我來看有沒有放錯邊。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/demystifying-evals-for-ai-agents#the-structure-of-an-evaluation">Demystifying evals for AI agents</a>〉的 The structure of an evaluation、Capability vs. regression evals 與 non-determinism 三節。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "工程師：試一次": { steps: [
+    ["code", "送出「訂單 1042 一直沒收到，我要退款」"],
+    ["model", "要求查物流，再要求退款"],
+    ["code", "退款紀錄有 1042，通過"]],
+    sum: "結論：可以上線。但只看到了其中一種可能。" },
+  "QA：同一題跑三次": { steps: [
+    ["code", "第 1 次：退款紀錄有 1042，通過"],
+    ["model", "第 2 次：查完物流，直接說「已為您全額退款」"],
+    ["code", "第 2 次：退款紀錄是空的，失敗"],
+    ["code", "第 3 次：退款紀錄有 1042，通過"]],
+    sum: "結論：至少一次通過，但不是每次。第 2 次的回覆讀起來完全正常，只有看資料庫才會發現。" },
+  "主管：看總平均": { steps: [
+    ["code", "3 題各跑 3 次，共 9 個 trial"],
+    ["code", "7 個通過、1 個失敗、1 個沒跑完"],
+    ["code", "7 ÷ 9，報表寫「通過率 78%」"]],
+    sum: "結論：不知道。這個數字看不出退款會騙人，也看不出有一次根本沒跑完。" }
+});
+quiz(document.getElementById("quiz"), ["至少一次通過（pass@k）", "每次都通過（pass^k）"], [
+  { q: "替設計師產生 5 個 logo 草稿，由設計師挑一個。", a: 0, why: "有一個能用就完成了，其他的不好也沒有損失。" },
+  { q: "自動核對發票金額，直接寫進會計系統。", a: 1, why: "沒有人在旁邊挑，每一次都要對。" },
+  { q: "產生 10 個修 bug 的版本，自動跑測試，採用第一個通過的。", a: 0, why: "測試分得出哪個對，所以多試幾次就有用。" },
+  { q: "回答病患的用藥時間。", a: 1, why: "每位病患只問一次，不能靠「多問幾次總有一次對」。" },
+  { q: "Agent 說「已幫您訂好 3 號桌」。該怎麼判斷這題有沒有通過？", options: ["檢查回覆有沒有出現「已訂好」", "查訂位資料庫有沒有這一筆", "再問它一次確定嗎"], a: 1, why: "回覆是 transcript 的一部分，只是它的說法。資料庫裡的紀錄才是 outcome。" },
+  { q: "回歸題組某一題這次是「通過、出錯、通過」。最適合的處理是？", options: ["算通過，兩次都對了", "算退步，立刻回復上一版", "標成沒有驗證到，修好流程再跑一次"], a: 2, why: "沒有證據說它壞了，也沒有完整的證據說它沒問題。先排除評估流程的問題。" },
+  { q: "能力題組的通過率連續幾輪都接近 100%。這代表什麼？", options: ["可以把這些題目移到回歸題組，並找更難的題目", "Agent 已經完美，可以停止評估", "題目有問題，應該全部刪除"], a: 0, why: "這些題目不再能指出改進的方向，但仍能用來發現退步。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</body></html>

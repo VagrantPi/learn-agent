@@ -96,7 +96,7 @@
 </ul>
 <p>M2-05 說 transcript 只能新增，和刪除不衝突嗎？「只能新增」限制的是 <b>agent 不能改寫歷史</b>。依法規或保存期限刪除，是另一條有權限、有紀錄的流程。</p>
 <h3>不同使用者的記憶要分開</h3>
-<p>多個客戶共用一套系統時，每次讀寫都要帶著使用者或租戶的 id，由程式加上條件，不能靠 prompt 提醒。整理也要<b>每個租戶各跑一次</b>。一次讀進所有人的 transcript 去找共同規律，就可能把甲公司的事寫進乙公司的記憶。範例只有一個使用者，沒有示範這部分。</p>
+<p>（補充）多個客戶共用一套系統時，每次讀寫都要帶著使用者或租戶的 id，由程式加上條件，不能靠 prompt 提醒。整理也要<b>每個租戶各跑一次</b>。一次讀進所有人的 transcript 去找共同規律，就可能把甲公司的事寫進乙公司的記憶。範例只有一個使用者，沒有示範這部分。</p>
 <h3>多久整理一次？</h3>
 <p>沒有標準答案，文章也把它列為還沒解決的問題。每條記憶都定期重查並不實際，可以優先整理容易改變、常常被讀到的。先從每天一次、只處理新的 transcript 開始，再看記憶出錯的頻率調整。（後半句是補充。）</p>
 
@@ -218,7 +218,7 @@ return { notes, report };</pre>
 
 <h2>接下來</h2>
 <p>你現在能做出跨 session 接力、有獨立驗收、還會累積經驗的 agent。但加上這些之後，它到底變好還是變壞？改了整理的 prompt，答對率上升，會不會只是剛好？這課的關卡擋得住沒有依據的記憶，卻說不出記憶<b>有沒有用</b>。</p>
-<p>沒有評估，再複雜的 harness 與記憶也只是猜測。規劃中的 Module 3 會從單元 3A 開始談 evals，來源是 Anthropic〈Demystifying evals for AI agents〉（2026-01-09）。</p>
+<p>沒有評估，再複雜的 harness 與記憶也只是猜測。下一課 <a href="../03-evals-and-patterns/01-eval-anatomy-and-types.html">M3-01</a> 進入 Module 3，開始談 evals：怎麼出題、怎麼評分，以及為什麼同一題要跑很多次。</p>
 <p><b>寫下一條你希望 agent 長期記得的事</b>，以及它可能怎麼被寫錯、什麼時候該過期，貼給我，我來試著讓它通過關卡。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/components-of-agent-memory#dreaming-can-correct-memory">The components of agent memory</a>〉的 Dreaming can correct memory 之後各節。</p>
 </main>

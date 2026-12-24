@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="400" fill="#fff"/>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M170 110H222"/><path d="M430 110H502"/><path d="M720 110H792"/><path d="M325 162V262"/><path d="M560 162V262"/><path d="M690 162V262"/></g>
+<rect x="20" y="60" width="150" height="100" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="95" y="105" font-weight="700" fill="#33342f">Trial</text><text x="95" y="132" font-size="17" fill="#5b5d54">outcome 與回覆</text>
+<rect x="230" y="60" width="200" height="100" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="330" y="92" font-weight="700" fill="#5a4fae">程式檢查</text><text x="330" y="119" font-size="17" fill="#5b5d54">退款對不對？</text><text x="330" y="144" font-size="17" fill="#5b5d54">違反規定嗎？</text>
+<rect x="510" y="60" width="210" height="100" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="615" y="105" font-weight="700" fill="#3f7a1d">模型評分</text><text x="615" y="132" font-size="17" fill="#5b5d54">一次只看一個面向</text>
+<rect x="800" y="60" width="180" height="100" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="890" y="118" font-weight="700" fill="#33342f">通過</text>
+<text x="466" y="95" font-size="18" fill="#33342f" text-anchor="middle">過</text>
+<text x="757" y="95" font-size="18" fill="#33342f" text-anchor="middle">過</text>
+<text x="338" y="215" font-size="18" fill="#b8431f" text-anchor="start">沒過</text>
+<text x="548" y="215" font-size="18" fill="#33342f" text-anchor="end">判斷不了</text>
+<text x="702" y="215" font-size="18" fill="#b8431f" text-anchor="start">格式壞了</text>
+<rect x="230" y="270" width="190" height="90" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="325" y="310" font-weight="700" fill="#b8431f">失敗</text><text x="325" y="337" font-size="17" fill="#5b5d54">不再問模型</text>
+<rect x="450" y="270" width="190" height="90" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="545" y="310" font-weight="700" fill="#33342f">真人</text><text x="545" y="337" font-size="17" fill="#5b5d54">另外抽查與校準</text>
+<rect x="670" y="270" width="200" height="90" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="770" y="310" font-weight="700" fill="#b8431f">error</text><text x="770" y="337" font-size="17" fill="#5b5d54">修好評分再重跑</text>
+</svg>

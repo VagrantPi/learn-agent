@@ -1,6 +1,6 @@
 # 從零學會 AI Agent 工程
 
-把 Anthropic 的工程文章變成動手做的繁體中文互動課程，依模組分組，每個單元對應一篇原文。從判斷何時不需要 agent 開始，做出能上線的客服 agent，再逐一深入工具設計、context 管理與長任務。每課有觀念與練習，從 M0-02 起有可執行的 TypeScript。
+把 Anthropic 的工程文章變成動手做的繁體中文互動課程，依模組分組，每個單元對應一篇原文。從判斷何時不需要 agent 開始，做出能上線的客服 agent，再逐一深入工具設計、context 管理、長任務與評估。每課有觀念與練習，從 M0-02 起有可執行的 TypeScript。
 
 ## 閱讀指南
 
@@ -9,7 +9,7 @@
 - 沒串過 LLM API，從 [M0-00 LLM API 與 tool_use](lessons/00-foundations/00-llm-api-basics.html) 開始，後面每一課都建立在它上面
 - 遇到不認識的詞，查[術語表](reference/glossary.html)，每個詞都有白話定義、後端類比與出處
 
-目前所有已上線的課程（共 26 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07），以及 [Pattern 速查表](reference/patterns.html)與[術語表](reference/glossary.html)，都已符合這個標準。
+目前所有已上線的課程（共 29 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-03），以及 [Pattern 速查表](reference/patterns.html)與[術語表](reference/glossary.html)，都已符合這個標準。
 
 ## 怎麼上課
 
@@ -90,11 +90,22 @@
 
 Module 2 的三個單元（2A、2B、2C）都已完成。
 
+### Module 3：Evals 評估與生產模式
+
+單元 3A 的來源是〈[Demystifying evals for AI agents](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)〉（Anthropic，2026-01-09）。
+
+| 課 | 程式 | 對應原文 |
+|---|---|---|
+| M3-01 [Eval 的組成與兩種題組](lessons/03-evals-and-patterns/01-eval-anatomy-and-types.html) | `code/03-evals-and-patterns/01-eval-anatomy-and-types/` | The structure of an evaluation、Capability vs. regression evals、Non-determinism |
+| M3-02 [Grader 的選擇與設計](lessons/03-evals-and-patterns/02-grader-selection-and-design.html) | `code/03-evals-and-patterns/02-grader-selection-and-design/` | Types of graders for agents、Design the eval harness and graders |
+| M3-03 [各類 agent 的評估與路線](lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html) | `code/03-evals-and-patterns/03-agent-type-evals-and-roadmap/` | Evaluating coding／conversational／research／computer use agents、Going from zero to one、How evals fit with other methods |
+
 ### Roadmap
 
 以下尚未開始：
 
-- 單元 3A（下一個，Module 3 的開始）：[Demystifying evals for AI agents](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)（Anthropic，2026-01-09）
+- 單元 3B（下一個）：Hamel Husain 的 evals 系列，[Your AI Product Needs Evals](https://hamel.dev/blog/posts/evals/)（2024-03-29）、[Using LLM-as-a-Judge For Evaluation](https://hamel.dev/blog/posts/llm-judge/)（2024-10-29）、[A Field Guide to Rapidly Improving AI Products](https://hamel.dev/blog/posts/field-guide/)（2025-03-24）、[AI Evals FAQ](https://hamel.dev/blog/posts/evals-faq/)（2026-09-18）
+- 單元 3C：[Patterns for Building LLM-based Systems & Products](https://eugeneyan.com/writing/llm-patterns/)（Eugene Yan，2023-07-30）
 
 複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)
 
@@ -145,6 +156,8 @@ M2-01、M2-02 的檔案與 git 都在記憶體裡模擬（`code/shared/workspace
 M2-03 的應用程式與點擊也是模擬的，沒有開啟瀏覽器。M2-04 用一般函式當 evaluator 來示範校準。兩課都不能證明真的模型會驗收得一樣好。
 
 M2-05 到 M2-07 的記憶都存在記憶體裡，搜尋只比對文字，沒有向量資料庫，也沒有真的背景排程。寫筆記與整理記憶的模型照劇本回覆，不能證明真的模型挑得出重點或找得出錯誤。
+
+M3-01、M3-02 的 agent 與評分模型照劇本回覆，M3-03 的三種 agent 是固定規則的函式。它們驗證的是執行、評分與彙總的規則，不能證明真的模型評分準確，也不代表任何 agent 的實際通過率。
 
 在 `code/` 執行全部測試：`npm run typecheck && npm test && npm run test:solutions`
 

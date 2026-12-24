@@ -108,11 +108,22 @@ const CURRICULUM = {
     {
       id: "m3",
       label: "Module 3",
-      title: "評估 agent",
-      summary: "用評估確認改動真的有幫助",
-      status: "planned",
+      title: "Evals 評估與生產模式",
+      summary: "用可以重跑的評估，確認 agent 真的變好，也沒有弄壞原本會的。",
+      status: "in-progress",
       units: [
-        { code: "3A", title: "Demystifying evals for AI agents（2026/01）", sourceUrl: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents", lessons: [] },
+        {
+          code: "3A",
+          title: "Demystifying evals for AI agents（2026/01）",
+          sourceUrl: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents",
+          lessons: [
+            { code: "M3-01", title: "一次通過，不代表做得到", short: "Eval 的組成與兩種題組", summary: "題目、trial 與 outcome 怎麼接起來，以及能力題組何時畢業成回歸題組", path: "lessons/03-evals-and-patterns/01-eval-anatomy-and-types.html", codePath: "code/03-evals-and-patterns/01-eval-anatomy-and-types" },
+            { code: "M3-02", title: "能用程式判斷的，就不要問模型", short: "Grader 的選擇與設計", summary: "程式、模型與真人三種評分的選擇、組合，以及評分壞掉時怎麼辦", path: "lessons/03-evals-and-patterns/02-grader-selection-and-design.html", codePath: "code/03-evals-and-patterns/02-grader-selection-and-design" },
+            { code: "M3-03", title: "考場沒清乾淨，分數就不算數", short: "各類 agent 的評估與路線", summary: "每次從乾淨的環境開始、四類 agent 各檢查什麼，以及從零建置的步驟", path: "lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html", codePath: "code/03-evals-and-patterns/03-agent-type-evals-and-roadmap" },
+          ],
+        },
+        { code: "3B", title: "Hamel Husain 的 evals 系列與 AI Evals FAQ（2026/09）", sourceUrl: "https://hamel.dev/blog/posts/evals-faq/", lessons: [] },
+        { code: "3C", title: "Eugene Yan：Patterns for Building LLM-based Systems & Products（2023/07）", sourceUrl: "https://eugeneyan.com/writing/llm-patterns/", lessons: [] },
       ],
     },
   ],

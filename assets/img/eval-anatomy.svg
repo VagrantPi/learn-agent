@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="470" fill="#fff"/>
+<rect x="15" y="15" width="970" height="440" fill="none" stroke="#d9dad2" stroke-width="2" stroke-dasharray="8 6"/>
+<text x="35" y="45" font-size="18" fill="#33342f" text-anchor="start">Evaluation harness：執行、記錄、評分、彙總</text>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M190 160H232"/><path d="M390 160H432"/><path d="M740 130H782"/><path d="M740 190H760V282H782"/><path d="M867 326V352"/><path d="M780 392H722"/><path d="M520 392H472"/></g>
+<rect x="35" y="110" width="155" height="100" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="112.5" y="155" font-weight="700" fill="#33342f">Suite</text><text x="112.5" y="182" font-size="17" fill="#5b5d54">一組題目</text>
+<rect x="240" y="110" width="150" height="100" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="315" y="155" font-weight="700" fill="#33342f">Task</text><text x="315" y="182" font-size="17" fill="#5b5d54">題目與成功標準</text>
+<rect x="440" y="75" width="300" height="170" fill="none" stroke="#d9dad2" stroke-width="2" stroke-dasharray="8 6"/>
+<text x="590" y="102" font-size="18" fill="#33342f" text-anchor="middle">Trial：同一題跑很多次</text>
+<rect x="455" y="120" width="130" height="105" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="520" y="180.5" font-weight="700" fill="#3f7a1d">模型</text>
+<rect x="595" y="120" width="130" height="105" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="660" y="167.5" font-weight="700" fill="#5a4fae">Agent</text><text x="660" y="194.5" font-size="17" fill="#5b5d54">harness</text>
+<rect x="790" y="85" width="155" height="90" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="867.5" y="125" font-weight="700" fill="#33342f">Transcript</text><text x="867.5" y="152" font-size="17" fill="#5b5d54">過程的完整紀錄</text>
+<rect x="790" y="235" width="155" height="90" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="867.5" y="275" font-weight="700" fill="#33342f">Outcome</text><text x="867.5" y="302" font-size="17" fill="#5b5d54">環境最後的狀態</text>
+<rect x="780" y="355" width="165" height="80" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="862.5" y="390" font-weight="700" fill="#5a4fae">Grader</text><text x="862.5" y="417" font-size="17" fill="#5b5d54">檢查一項或多項</text>
+<rect x="525" y="355" width="195" height="80" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="622.5" y="390" font-weight="700" fill="#33342f">逐題結果</text><text x="622.5" y="417" font-size="17" fill="#5b5d54">通過、失敗、出錯</text>
+<rect x="275" y="355" width="195" height="80" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="372.5" y="390" font-weight="700" fill="#33342f">報告</text><text x="372.5" y="417" font-size="17" fill="#5b5d54">給團隊看</text>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M946 130H967V395H948"/></g>
+</svg>

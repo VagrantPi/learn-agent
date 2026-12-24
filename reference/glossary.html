@@ -19,6 +19,7 @@
 <li><a href="#s-9">程式呼叫工具與 skill</a></li>
 <li><a href="#s-10">長任務 harness</a></li>
 <li><a href="#s-11">跨 session 的記憶</a></li>
+<li><a href="#s-12">Agent 的評估</a></li>
 <li><a href="#s-quick">快速判斷</a></li></ul>
 <h2 id="s-1">LLM API 基礎</h2>
 <p>一次請求與回應裡會看到的詞。</p>
@@ -919,6 +920,109 @@
 <dd><b>定義</b><span>資料可以留多久。</span></dd>
 <dd><b>後端類比</b><span>Log 只保留 90 天。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/02-harnesses-and-memory/07-memory-dreaming-and-lifecycle.html">M2-07 背景整理與生命週期</a></span></dd>
+</dl>
+<h2 id="s-12">Agent 的評估</h2>
+<dl class="glossary">
+<dt id="g-task">Task（評估題目）</dt>
+<dd><b>定義</b><span>一個測試，有固定的輸入和成功條件。</span></dd>
+<dd><b>後端類比</b><span>一個 test case。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/01-eval-anatomy-and-types.html">M3-01 Eval 的組成與兩種題組</a></span></dd>
+<dt id="g-trial">Trial（一次嘗試）</dt>
+<dd><b>定義</b><span>把一個 task 跑一次。模型每次的結果可能不同，所以要跑很多次。</span></dd>
+<dd><b>後端類比</b><span>把不穩定的測試重跑，但這裡的不穩定正是要量測的對象。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/01-eval-anatomy-and-types.html">M3-01 Eval 的組成與兩種題組</a></span></dd>
+<dt id="g-eval-harness">Evaluation harness（評估框架）</dt>
+<dd><b>定義</b><span>執行題目、記錄過程、評分並彙總的程式。</span></dd>
+<dd><b>後端類比</b><span>Test runner。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/01-eval-anatomy-and-types.html">M3-01 Eval 的組成與兩種題組</a></span></dd>
+<dt id="g-agent-harness">Agent harness</dt>
+<dd><b>定義</b><span>讓模型變成 agent 的那層程式。評估的是模型加上它的整體表現。</span></dd>
+<dd><b>後端類比</b><span>被測的服務本身，不是測試工具。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/01-eval-anatomy-and-types.html">M3-01 Eval 的組成與兩種題組</a></span></dd>
+<dt id="g-eval-suite">Evaluation suite（題組）</dt>
+<dd><b>定義</b><span>一組目標相近的 task。</span></dd>
+<dd><b>後端類比</b><span>Test suite。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/01-eval-anatomy-and-types.html">M3-01 Eval 的組成與兩種題組</a></span></dd>
+<dt id="g-capability-eval">Capability eval（能力題組）</dt>
+<dd><b>定義</b><span>問 agent 能做到什麼，專挑還做不好的題目，一開始通過率低。</span></dd>
+<dd><b>後端類比</b><span>還沒完成的驗收條件。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/01-eval-anatomy-and-types.html">M3-01 Eval 的組成與兩種題組</a></span></dd>
+<dt id="g-regression-eval">Regression eval（回歸題組）</dt>
+<dd><b>定義</b><span>問以前會的現在還會不會，通過率應該接近全過。</span></dd>
+<dd><b>後端類比</b><span>CI 裡每次都跑的回歸測試。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/01-eval-anatomy-and-types.html">M3-01 Eval 的組成與兩種題組</a></span></dd>
+<dt id="g-graduate">畢業（graduate）</dt>
+<dd><b>定義</b><span>能力題組的題目穩定通過後，移到回歸題組。</span></dd>
+<dd><b>後端類比</b><span>新功能完成後，驗收測試併入 CI。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/01-eval-anatomy-and-types.html">M3-01 Eval 的組成與兩種題組</a></span></dd>
+<dt id="g-pass-at-k">pass@k</dt>
+<dd><b>定義</b><span>同一題跑 k 次，至少成功一次就算。和每次都要成功的 pass^k 不同。</span></dd>
+<dd><b>後端類比</b><span>重試 k 次，只要有一次成功就好。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/01-eval-anatomy-and-types.html">M3-01 Eval 的組成與兩種題組</a></span></dd>
+<dt id="g-code-grader">Code-based grader（程式評分）</dt>
+<dd><b>定義</b><span>用一般程式判斷對錯。快、便宜、結果固定，但寫法不同就可能誤判。</span></dd>
+<dd><b>後端類比</b><span>Assertion。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/02-grader-selection-and-design.html">M3-02 Grader 的選擇與設計</a></span></dd>
+<dt id="g-model-grader">Model-based grader（LLM-as-a-judge，模型評分）</dt>
+<dd><b>定義</b><span>請另一個模型依標準評分。看得懂不同的寫法，但結果會變動，要先和真人核對。</span></dd>
+<dd><b>後端類比</b><span>請同事 review，但問兩次可能得到不同答案。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/02-grader-selection-and-design.html">M3-02 Grader 的選擇與設計</a></span></dd>
+<dt id="g-human-grader">Human grader（人工評分）</dt>
+<dd><b>定義</b><span>由懂這個領域的人判斷，常用來校準模型評分。</span></dd>
+<dd><b>後端類比</b><span>請資深同事做最後的 review。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/02-grader-selection-and-design.html">M3-02 Grader 的選擇與設計</a></span></dd>
+<dt id="g-brittle">Brittle（脆弱的檢查）</dt>
+<dd><b>定義</b><span>答案正確，只因為寫法不同就被判錯。</span></dd>
+<dd><b>後端類比</b><span>測試比對整段錯誤訊息，改一個標點就失敗。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/02-grader-selection-and-design.html">M3-02 Grader 的選擇與設計</a></span></dd>
+<dt id="g-partial-credit">Partial credit（部分給分）</dt>
+<dd><b>定義</b><span>記錄完成了幾個步驟，不只記過或不過。</span></dd>
+<dd><b>後端類比</b><span>多步驟流程各自回報狀態。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/02-grader-selection-and-design.html">M3-02 Grader 的選擇與設計</a></span></dd>
+<dt id="g-reference-solution">Reference solution（參考解答）</dt>
+<dd><b>定義</b><span>已知正確的結果，用來證明題目做得出來、grader 沒寫錯。</span></dd>
+<dd><b>後端類比</b><span>先用正確的實作確認測試會通過。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/02-grader-selection-and-design.html">M3-02 Grader 的選擇與設計</a></span></dd>
+<dt id="g-reward-hacking">Reward hacking（鑽評分漏洞）</dt>
+<dd><b>定義</b><span>沒有解決問題，卻讓評分通過。</span></dd>
+<dd><b>後端類比</b><span>為了讓 CI 變綠，把測試刪掉。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/02-grader-selection-and-design.html">M3-02 Grader 的選擇與設計</a></span></dd>
+<dt id="g-spot-check">Spot check（抽查）</dt>
+<dd><b>定義</b><span>不管結果如何，隨機挑幾份給真人看。</span></dd>
+<dd><b>後端類比</b><span>抽驗已經合併的 PR。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/02-grader-selection-and-design.html">M3-02 Grader 的選擇與設計</a></span></dd>
+<dt id="g-trial-isolation">Trial 隔離（isolation）</dt>
+<dd><b>定義</b><span>每個 trial 都從全新的環境開始。和「乾淨狀態」不同，那是指收工時程式碼可以合併。</span></dd>
+<dd><b>後端類比</b><span>每個測試前重建資料庫。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03 各類 agent 的評估與路線</a></span></dd>
+<dt id="g-shared-state">Shared state（共用狀態）</dt>
+<dd><b>定義</b><span>不同 trial 都碰得到的東西，例如檔案、快取與 git 歷史。</span></dd>
+<dd><b>後端類比</b><span>測試之間共用的全域變數。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03 各類 agent 的評估與路線</a></span></dd>
+<dt id="g-correlated-failure">Correlated failure（連帶失敗）</dt>
+<dd><b>定義</b><span>很多 trial 因為同一個外部原因一起失敗。</span></dd>
+<dd><b>後端類比</b><span>資料庫當機，幾百個測試同時變紅。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03 各類 agent 的評估與路線</a></span></dd>
+<dt id="g-fail-to-pass">Fail-to-pass／pass-to-pass</dt>
+<dd><b>定義</b><span>前者原本失敗、修好後要通過；後者原本通過、改完不能壞。</span></dd>
+<dd><b>後端類比</b><span>修 bug 時補的新測試，加上原有的測試。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03 各類 agent 的評估與路線</a></span></dd>
+<dt id="g-user-simulator">User simulator（模擬使用者）</dt>
+<dd><b>定義</b><span>由另一個模型扮演使用者，和 agent 對話。</span></dd>
+<dd><b>後端類比</b><span>假的 client，但會隨對話改變反應。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03 各類 agent 的評估與路線</a></span></dd>
+<dt id="g-groundedness">Groundedness（有依據）</dt>
+<dd><b>定義</b><span>每個主張都找得到來源支持。</span></dd>
+<dd><b>後端類比</b><span>Review 時要求附上文件連結。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03 各類 agent 的評估與路線</a></span></dd>
+<dt id="g-coverage">Coverage（涵蓋度）</dt>
+<dd><b>定義</b><span>該提到的重點有沒有都提到。看的是內容，不是程式碼。</span></dd>
+<dd><b>後端類比</b><span>需求清單逐項打勾。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03 各類 agent 的評估與路線</a></span></dd>
+<dt id="g-eval-saturation">Eval saturation（飽和）</dt>
+<dd><b>定義</b><span>做得出來的題目都通過了，分數不再能指出改進方向。</span></dd>
+<dd><b>後端類比</b><span>全綠的測試，說不出下一步要做什麼。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03 各類 agent 的評估與路線</a></span></dd>
 </dl>
 <h2 id="s-quick">快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>

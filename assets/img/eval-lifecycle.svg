@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 330" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="330" fill="#fff"/>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M190 100H242"/><path d="M470 100H522"/><path d="M730 100H782"/><path d="M880 152V222"/><path d="M780 265H722"/><path d="M520 265H110V152"/></g>
+<rect x="20" y="50" width="170" height="100" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="105" y="95" font-weight="700" fill="#33342f">新題目</text><text x="105" y="122" font-size="17" fill="#5b5d54">真實的失敗案例</text>
+<rect x="250" y="50" width="220" height="100" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="360" y="82" font-weight="700" fill="#3f7a1d">能力題組</text><text x="360" y="109" font-size="17" fill="#5b5d54">一開始通過率低</text><text x="360" y="134" font-size="17" fill="#5b5d54">用來找改進方向</text>
+<rect x="530" y="50" width="200" height="100" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="630" y="95" font-weight="700" fill="#5a4fae">畢業</text><text x="630" y="122" font-size="17" fill="#5b5d54">穩定通過之後</text>
+<rect x="790" y="50" width="190" height="100" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="885" y="82" font-weight="700" fill="#5a4fae">回歸題組</text><text x="885" y="109" font-size="17" fill="#5b5d54">每次改版都跑</text><text x="885" y="134" font-size="17" fill="#5b5d54">應該接近全過</text>
+<rect x="780" y="230" width="200" height="75" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="880" y="262.5" font-weight="700" fill="#5a4fae">上線前檢查</text><text x="880" y="289.5" font-size="17" fill="#5b5d54">有失敗就先修好</text>
+<rect x="525" y="230" width="195" height="75" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="622.5" y="275.5" font-weight="700" fill="#33342f">上線使用</text>
+<text x="310" y="253" font-size="18" fill="#33342f" text-anchor="middle">使用者遇到的新問題，變成題目</text>
+</svg>

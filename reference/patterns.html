@@ -345,6 +345,34 @@
 <dd><b>成本</b><span>沒有人使用時也在花 token，但不增加使用者的等待。</span></dd>
 <dd><b>課程</b><span><a href="../lessons/02-harnesses-and-memory/07-memory-dreaming-and-lifecycle.html">M2-07</a></span></dd>
 </dl>
+<h2>評估</h2>
+<p>用可以重跑的題目，確認改動真的有幫助。</p>
+<dl class="glossary">
+<dt id="p-eval-suites">能力題組與回歸題組分開</dt>
+<dd><b>定義</b><span>新的難題用來找改進方向，穩定通過後移到每次都跑的回歸題組。</span></dd>
+<dd><b>後端類比</b><span>還沒完成的驗收條件，和 CI 裡必須全過的測試。</span></dd>
+<dd><b>適合</b><span>Agent 會持續改版，而且已經收集到真實的失敗案例。</span></dd>
+<dd><b>不要用</b><span>還在試做，連什麼算成功都沒決定。先手動試幾次。</span></dd>
+<dd><b>失敗時</b><span>回歸題組退步就先停下來修。能力題組接近全過，就加入更難的題目。</span></dd>
+<dd><b>成本</b><span>每題都要跑很多次，題目越多越貴。回歸題組每次改版都要付。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/01-eval-anatomy-and-types.html">M3-01</a></span></dd>
+<dt id="p-outcome-grader">以結果為準的組合 grader</dt>
+<dd><b>定義</b><span>程式先檢查最後的狀態與硬性規則，品質再由模型評分，不確定的交給真人。</span></dd>
+<dd><b>後端類比</b><span>先跑 assertion，再做 code review，有爭議的找主管。</span></dd>
+<dd><b>適合</b><span>同時有明確的對錯，又有語氣、清楚程度這類需要解讀的品質。</span></dd>
+<dd><b>不要用</b><span>全部都能用程式判斷。這時不需要模型評分。</span></dd>
+<dd><b>失敗時</b><span>評分壞掉要記成 error，不能算 0 分或通過。用參考解答確認 grader 沒寫錯。</span></dd>
+<dd><b>成本</b><span>程式檢查幾乎不用錢，模型評分每個面向付一次，真人最貴。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/02-grader-selection-and-design.html">M3-02</a></span></dd>
+<dt id="p-trial-isolation">Trial 環境隔離</dt>
+<dd><b>定義</b><span>每個 trial 都建立全新的環境，不留下前一次的檔案、資料或快取。</span></dd>
+<dd><b>後端類比</b><span>每個測試前重建資料庫。</span></dd>
+<dd><b>適合</b><span>Agent 會改變環境，例如寫檔、退款、操作網頁。</span></dd>
+<dd><b>不要用</b><span>單次問答、不會留下任何狀態的功能。</span></dd>
+<dd><b>失敗時</b><span>分數突然全過或全錯，先檢查有沒有殘留的狀態或資源不足，再看 agent。</span></dd>
+<dd><b>成本</b><span>每次重建都要時間。唯讀的資料可以共用。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03</a></span></dd>
+</dl>
 <h2>上線前檢查</h2>
 <ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>
 </main><script src="../assets/curriculum.js"></script><script src="../assets/progress.js"></script><script src="../assets/nav.js"></script><script src="../assets/install.js"></script>

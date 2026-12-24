@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 330" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="330" fill="#fff"/>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M240 105H262"/><path d="M490 105H512"/><path d="M740 105H762"/><path d="M870 172V262H130V177"/></g>
+<rect x="20" y="40" width="220" height="130" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="130" y="87" font-weight="700" fill="#33342f">一、收集題目</text><text x="130" y="114" font-size="17" fill="#5b5d54">20 到 50 個真實失敗</text><text x="130" y="139" font-size="17" fill="#5b5d54">參考解答、正反兩面</text>
+<rect x="270" y="40" width="220" height="130" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="380" y="87" font-weight="700" fill="#5a4fae">二、環境與 grader</text><text x="380" y="114" font-size="17" fill="#5b5d54">每次都從頭建立</text><text x="380" y="139" font-size="17" fill="#5b5d54">看結果，不看路徑</text>
+<rect x="520" y="40" width="220" height="130" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="630" y="87" font-weight="700" fill="#3f7a1d">三、讀 transcript</text><text x="630" y="114" font-size="17" fill="#5b5d54">失敗公平嗎？</text><text x="630" y="139" font-size="17" fill="#5b5d54">是 agent 還是題目錯？</text>
+<rect x="770" y="40" width="210" height="130" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="875" y="87" font-weight="700" fill="#33342f">四、長期維護</text><text x="875" y="114" font-size="17" fill="#5b5d54">飽和就加難題</text><text x="875" y="139" font-size="17" fill="#5b5d54">有人負責，大家貢獻</text>
+<text x="500" y="295" font-size="18" fill="#33342f" text-anchor="middle">線上的新失敗，回到第一步</text>
+</svg>
