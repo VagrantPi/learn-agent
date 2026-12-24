@@ -6,8 +6,8 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-evaluator-optimizer">原文（選讀）</a></nav>
 <main>
 <h1>一個寫，一個挑毛病，改到合格為止</h1>
-<p class="lead">有些標準程式檢查不了，例如回信有沒有誠意。這課用另一次 LLM 呼叫來評估，再把意見交回去修改。學完後，你能寫出具體的評估標準、決定迴圈何時停止，並檢查負責評估的模型可不可信。</p>
-<p>先備知識：<a href="03-prompt-chaining.html">M0-03</a> 的 gate 與重試，以及 <a href="04-routing.html">M0-04</a> 的 <code>askJson</code> 與準確率。</p>
+<p class="lead">有些標準程式檢查不了，例如回信有沒有誠意。這課用另一次 LLM 呼叫來評估，再把意見交回去修改。學完後，你能寫出具體的<a href="../../reference/glossary.html#g-rubric">評估標準</a>、決定迴圈何時停止，並檢查負責評估的模型可不可信。</p>
+<p>先備知識：<a href="03-prompt-chaining.html">M0-03</a> 的 <a href="../../reference/glossary.html#g-gate">gate</a> 與重試，以及 <a href="04-routing.html">M0-04</a> 的 <code>askJson</code> 與準確率。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -21,7 +21,7 @@
 
 <h2>問題：規則寫不出來，但好壞看得出來</h2>
 <p>客人抱怨訂單晚了 6 天。模型寫的回信是：「您的訂單因颱風延遲。」</p>
-<p>沒有錯字、沒有禁用詞，長度也沒問題，M0-03 的 gate 全部通過。但客服主管一看就會退回：沒有道歉，也沒說什麼時候會到。</p>
+<p>沒有錯字、沒有禁用詞，長度也沒問題，M0-03 的 <a href="../../reference/glossary.html#g-gate">gate</a> 全部通過。但客服主管一看就會退回：沒有道歉，也沒說什麼時候會到。</p>
 <p>「有沒有先承認客人的不便」寫不成正規表達式。可以寫「很抱歉」，也可以寫「讓您久等了」，還有幾十種說法。但找個人來讀，馬上就能判斷。這種<b>看得出來、卻寫不成規則</b>的標準，可以交給另一次模型呼叫。</p>
 <p>為什麼不叫模型自己寫好一點？可以，而且應該先試：把標準直接寫進 prompt。這課要處理的是試過之後，仍然常常漏掉的情況。寫的時候要同時顧慮內容、長度和語氣，檢查時只需要專心對照標準，所以分成兩步比較容易抓到問題。你自己寫文件也是這樣，隔一天再讀才看得到毛病。</p>
 
@@ -29,7 +29,7 @@
 <figure><img src="../../assets/img/evaluator-optimizer.png" width="2401" height="1000" alt="Evaluator-optimizer：generator 把成果交給 evaluator，通過就輸出，不通過就附上意見退回">
 <figcaption>退回時要附上意見（Rejected + Feedback）。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-evaluator-optimizer">Building effective agents</a></figcaption></figure>
 <h3>第 1 輪：寫，然後評</h3>
-<p>Generator 收到任務，寫出初稿。你的程式再把任務和初稿一起交給 evaluator：</p>
+<p><a href="../../reference/glossary.html#g-generator">Generator</a> 收到任務，寫出初稿。你的程式再把任務和初稿一起交給 <a href="../../reference/glossary.html#g-evaluator">evaluator</a>：</p>
 <pre data-lang="text">&lt;task&gt;
 客人抱怨訂單 1042 晚了 6 天
 &lt;/task&gt;
@@ -43,7 +43,7 @@
     "違反第 2 條：沒有寫新到貨日，請補上 2026-12-25"
   ]
 }</pre>
-<p>和 M0-03 的 gate 一樣，空陣列代表通過。清單裡的每一項都說了<b>違反哪一條、哪裡有問題、該怎麼改</b>。只回「不夠誠懇」，generator 會不知道要改什麼。</p>
+<p>和 M0-03 的 <a href="../../reference/glossary.html#g-gate">gate</a> 一樣，空陣列代表通過。清單裡的每一項都說了<b>違反哪一條、哪裡有問題、該怎麼改</b>。只回「不夠誠懇」，generator 會不知道要改什麼。</p>
 <h3>第 2 輪：帶著意見重寫</h3>
 <p>模型不記得自己寫過什麼，所以程式要把上一版和意見都送回去。Generator 這次收到：</p>
 <pre data-lang="text">客人抱怨訂單 1042 晚了 6 天
@@ -69,7 +69,7 @@
 <p>三種停止條件：</p>
 <ol>
 <li><b>通過</b>：問題清單是空的。</li>
-<li><b>達到最大輪數</b>：不管結果如何都停。這一條絕對不能省，否則會一直付錢。</li>
+<li><b>達到<a href="../../reference/glossary.html#g-max-iterations">最大輪數</a></b>：不管結果如何都停。這一條絕對不能省，否則會一直付錢。</li>
 <li><b>沒有進步</b>：連續幾輪都沒有更好，再做也是浪費。這是練習的內容。</li>
 </ol>
 <h3>沒通過時，要輸出哪一版？</h3>
@@ -84,7 +84,7 @@
 <tr><td>要專業</td><td>不把責任推給客人或物流</td></tr>
 </tbody></table>
 <p>檢查的方法：拿一封信給兩個同事，各自依標準判斷。如果答案常常不同，標準就還不夠清楚，模型也不會更清楚。</p>
-<div class="note"><p><b>補充：小心模型只是在討好標準</b></p><p>Goodhart 定律說，一個指標一旦變成目標，就不再是好指標。標準寫「要有道歉」，最後可能每封信都道歉三次，每一條都合格，讀起來卻很怪。所以要定期由真人讀實際的輸出，不能只看通過率。</p></div>
+<div class="note"><p><b>補充：小心模型只是在討好標準</b></p><p>Goodhart 定律說，一個指標一旦變成目標，就不再是好指標。標準寫「要有道歉」，最後可能每封信都道歉三次，每一條都合格，讀起來卻很怪。所以要定期由真人讀實際的輸出，不能只看<a href="../../reference/glossary.html#g-pass-rate">通過率</a>。</p></div>
 
 <h2>和 M0-03 的 gate 有什麼不同？</h2>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="gate 與 evaluator 比較表"><table style="min-width:560px"><thead><tr><th style="width:110px"></th><th>Gate</th><th>Evaluator</th></tr></thead><tbody>
@@ -95,24 +95,24 @@
 </tbody></table></div>
 <p>兩者可以一起用，而且順序有差：<b>先用程式檢查，再請模型評估</b>。字數超過就直接退回，不必花錢評估一封一定要重寫的信。</p>
 <h3>Evaluator 也會錯</h3>
-<p>它也是模型。可能放過一封推卸責任的信，也可能把好信退回去。要先和真人對答案：找一批由客服主管判斷過的信，看 evaluator 的結論一不一致。起步可以先用 30 到 50 封，這是經驗值，不是硬性規定。</p>
+<p>它也是模型。可能放過一封推卸責任的信，也可能把好信退回去。要先和真人對答案：找一批由客服主管判斷過的信，看 <a href="../../reference/glossary.html#g-evaluator">evaluator</a> 的結論一不一致。起步可以先用 30 到 50 封，這是經驗值，不是硬性規定。</p>
 <p>對答案時，<b>兩種錯誤要分開看</b>。放行壞信會傷害客人，擋下好信只是多花一輪的錢。只看「一致率 90%」，會看不出錯的是哪一種。</p>
 
 <h2>什麼時候才划算？</h2>
-<blockquote><p>原文：評估標準<b>清楚</b>，而且反覆修改能帶來<b>可衡量的改善</b>時，特別有效。兩個適合的跡象：<br>1. 人說出意見後，LLM 的成果確實會變好。<br>2. LLM 自己也能給出這種意見。</p></blockquote>
+<blockquote><p>原文：<a href="../../reference/glossary.html#g-rubric">評估標準</a><b>清楚</b>，而且反覆修改能帶來<b>可衡量的改善</b>時，特別有效。兩個適合的跡象：<br>1. 人說出意見後，LLM 的成果確實會變好。<br>2. LLM 自己也能給出這種意見。</p></blockquote>
 <p>兩個都要符合。動手寫迴圈之前，可以先用手動的方式試：</p>
 <ol>
 <li>拿十份初稿，自己寫下意見，貼回去請模型修改。<b>沒有變好</b>，就停在這裡，迴圈救不了它。</li>
 <li>有變好，再請模型對同樣的初稿寫意見。<b>和你寫的差很多</b>，就先改標準。</li>
 </ol>
-<p>原文舉了兩個適合的例子。文學翻譯，初稿可能漏掉細微的語感，審稿的意見能補上。需要多輪搜尋的複雜查詢，由 evaluator 判斷資料夠不夠，要不要再查一次。</p>
+<p>原文舉了兩個適合的例子。文學翻譯，初稿可能漏掉細微的語感，審稿的意見能補上。需要多輪搜尋的複雜查詢，由 <a href="../../reference/glossary.html#g-evaluator">evaluator</a> 判斷資料夠不夠，要不要再查一次。</p>
 <h3>什麼時候不要用？</h3>
 <ul>
 <li><b>第一版就夠好。</b>就算一次通過，也多花了一次評估的呼叫。</li>
 <li><b>沒有人說得出標準。</b>主管說「再有感一點」，evaluator 也只能給出一樣模糊的意見。</li>
 <li><b>規則寫得出來。</b>email 格式對不對，用程式檢查。</li>
 <li><b>要即時回應。</b>每輪兩次呼叫，而且必須依序。最多三輪就是六次，聊天視窗等不了。</li>
-<li><b>缺的是資料，不是修改。</b>模型不知道新到貨日，改十次也寫不出來。要用檢索或工具補上。</li>
+<li><b>缺的是資料，不是修改。</b>模型不知道新到貨日，改十次也寫不出來。要用<a href="../../reference/glossary.html#g-retrieval">檢索</a>或工具補上。</li>
 </ul>
 
 <h2>對照程式碼</h2>
@@ -121,7 +121,7 @@
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
 <tr><td><code>main.ts</code></td><td>寫客訴回信，最多改三輪。先讀這份</td></tr>
 <tr><td><code>main.test.ts</code></td><td>4 項測試：一次通過、意見有送回去、回傳最好的一版、評估格式錯誤</td></tr>
-<tr><td><code>exercise.ts</code></td><td>你要完成的練習：何時停止、evaluator 可不可信</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：何時停止、<a href="../../reference/glossary.html#g-evaluator">evaluator</a> 可不可信</td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 5 項驗收條件</td></tr>
 <tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
 </tbody></table>
@@ -141,7 +141,7 @@
 
 <h3>逐段解析 main.ts</h3>
 <p class="soft">為了方便閱讀，以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
-<p><b>第一段：generator。</b>同一個函式處理初稿和修改，差別在有沒有 <code>previous</code>。</p>
+<p><b>第一段：<a href="../../reference/glossary.html#g-generator">generator</a>。</b>同一個函式處理初稿和修改，差別在有沒有 <code>previous</code>。</p>
 <pre data-lang="ts">const input = previous
   ? `${task}\n\n上一版：\n${previous.draft}\n\n請修正以下問題，其他部分保持原樣：\n${…}`
   : task;
@@ -205,7 +205,7 @@ return { ...best, passed: false, rounds: maxRounds };                          /
 <tr><td><code>false</code></td><td><code>true</code></td><td><code>falsePass</code>，放行了壞信</td></tr>
 <tr><td><code>true</code></td><td><code>false</code></td><td><code>falseFail</code>，擋下了好信</td></tr>
 </tbody></table></div>
-<p><code>agreement</code> 是一致的比例，兩個錯誤則是數量。名稱是從 evaluator 的角度取的：false pass 就是「它說通過，但不該通過」。沒有資料時要丟出錯誤，原因和 M0-04 的 <code>evaluate</code> 相同。</p>
+<p><code>agreement</code> 是一致的比例，兩個錯誤則是數量。名稱是從 <a href="../../reference/glossary.html#g-evaluator">evaluator</a> 的角度取的：false pass 就是「它說通過，但不該通過」。沒有資料時要丟出錯誤，原因和 M0-04 的 <code>evaluate</code> 相同。</p>
 <h3>每項測試在檢查什麼</h3>
 <table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
 <tr><td>1</td><td>剛好在最後一輪通過時，算通過，不算達到上限</td></tr>
@@ -226,13 +226,13 @@ return { ...best, passed: false, rounds: maxRounds };                          /
 <p>做完後想一想：一致率 90% 的 evaluator，如果錯的全都是「放行壞信」，你敢用嗎？</p>
 
 <h2>回想五個 workflow</h2>
-<p>先不要往回翻，說出每個 pattern 的一句話特徵：prompt chaining、routing、parallelization、orchestrator-workers、evaluator-optimizer。</p>
-<details><summary>看答案</summary><ul><li><b>Prompt chaining</b>：固定步驟，依序執行，中間有 gate。</li><li><b>Routing</b>：先分類，再走其中一條路。</li><li><b>Parallelization</b>：固定的分工或投票，同時執行。</li><li><b>Orchestrator-workers</b>：由模型決定要拆成哪些任務。</li><li><b>Evaluator-optimizer</b>：產生、評估、修改，直到通過或達到上限。</li></ul>
+<p>先不要往回翻，說出每個 pattern 的一句話特徵：<a href="../../reference/glossary.html#g-prompt-chaining">prompt chaining</a>、<a href="../../reference/glossary.html#g-routing">routing</a>、<a href="../../reference/glossary.html#g-parallelization">parallelization</a>、<a href="../../reference/glossary.html#g-orchestrator-workers">orchestrator-workers</a>、<a href="../../reference/glossary.html#g-evaluator-optimizer">evaluator-optimizer</a>。</p>
+<details><summary>看答案</summary><ul><li><b>Prompt chaining</b>：固定步驟，依序執行，中間有 <a href="../../reference/glossary.html#g-gate">gate</a>。</li><li><b>Routing</b>：先分類，再走其中一條路。</li><li><b>Parallelization</b>：固定的分工或投票，同時執行。</li><li><b>Orchestrator-workers</b>：由模型決定要拆成哪些任務。</li><li><b>Evaluator-optimizer</b>：產生、評估、修改，直到通過或達到上限。</li></ul>
 <p>五個的共同點：控制流程都寫在你的程式裡。這課雖然有迴圈，次數也不固定，但每一圈都是「寫、評」，下一步永遠不會是別的。</p></details>
 
 <h2>接下來</h2>
-<p>五種 workflow 都學完了。下一課 <a href="08-agent-loop.html">M0-08</a> 同樣是迴圈，但要做什麼、何時結束，都交給模型決定。你會需要這課的停止條件，也會需要更嚴格的護欄。</p>
-<p><b>替你熟悉的一種內容寫 3 條評估標準，貼給我。</b>例如 PR 描述、產品文案或週報。我會扮演 generator，看這些標準夠不夠具體，讓我知道要改哪裡。</p>
+<p>五種 <a href="../../reference/glossary.html#g-workflow">workflow</a> 都學完了。下一課 <a href="08-agent-loop.html">M0-08</a> 同樣是迴圈，但要做什麼、何時結束，都交給模型決定。你會需要這課的<a href="../../reference/glossary.html#g-stop-condition">停止條件</a>，也會需要更嚴格的<a href="../../reference/glossary.html#g-guardrail">護欄</a>。</p>
+<p><b>替你熟悉的一種內容寫 3 條<a href="../../reference/glossary.html#g-rubric">評估標準</a>，貼給我。</b>例如 PR 描述、產品文案或週報。我會扮演 <a href="../../reference/glossary.html#g-generator">generator</a>，看這些標準夠不夠具體，讓我知道要改哪裡。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/building-effective-agents#workflow-evaluator-optimizer">Building effective agents</a>〉的 evaluator-optimizer 一節。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>

@@ -6,8 +6,8 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#building-block-the-augmented-llm">原文（選讀）</a></nav>
 <main>
 <h1>模型只會提出要求，動手的是你的程式</h1>
-<p class="lead">單獨一個 LLM 不知道你的訂單，也記不住客人。這課替它接上檢索、工具與記憶，做出後面每一課都會用到的基本積木。學完後，你能自己寫出一個工具，並說清楚資料在哪一行進去、在哪一行出來。</p>
-<p>先備知識：<a href="00-llm-api-basics.html">M0-00</a> 的 <code>tool_use</code> 兩趟往返，以及 <a href="01-workflow-vs-agent.html">M0-01</a> 的單次呼叫、workflow 與 agent。</p>
+<p class="lead">單獨一個 LLM 不知道你的訂單，也記不住客人。這課替它接上<a href="../../reference/glossary.html#g-retrieval">檢索</a>、工具與記憶，做出後面每一課都會用到的基本積木。學完後，你能自己寫出一個工具，並說清楚資料在哪一行進去、在哪一行出來。</p>
+<p>先備知識：<a href="00-llm-api-basics.html">M0-00</a> 的 <a href="../../reference/glossary.html#g-tool-use"><code>tool_use</code></a> 兩趟往返，以及 <a href="01-workflow-vs-agent.html">M0-01</a> 的<a href="../../reference/glossary.html#g-single-call">單次呼叫</a>、<a href="../../reference/glossary.html#g-workflow">workflow</a> 與 agent。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -27,21 +27,21 @@
 <ol>
 <li><b>知識停在過去。</b>模型的知識來自訓練時讀過的文字。昨天才改的退貨規定，它不可能知道。</li>
 <li><b>看不到私有資料。</b>訂單 1042 只存在你的資料庫，網路上沒有。被問到時，它可能說不知道，也可能編出一個合理的狀態，也就是<a href="../../reference/glossary.html#g-hallucination">幻覺</a>。</li>
-<li><b>不能產生副作用。</b>它可以寫出「已為您退款」，但沒有任何一筆錢移動。</li>
+<li><b>不能產生<a href="../../reference/glossary.html#g-side-effect">副作用</a>。</b>它可以寫出「已為您退款」，但沒有任何一筆錢移動。</li>
 <li><b>不記得上一次請求。</b>API 是無狀態的，客人剛剛說過什麼，要由你再送一次。</li>
 </ol>
-<p>檢索解決前兩項，工具解決第二和第三項，記憶解決第四項。</p>
+<p><a href="../../reference/glossary.html#g-retrieval">檢索</a>解決前兩項，工具解決第二和第三項，記憶解決第四項。</p>
 <figure><img src="../../assets/img/augmented-llm.png" width="2401" height="1000" alt="Augmented LLM：輸入進入 LLM，產生輸出；LLM 另外連到檢索、工具與記憶">
-<figcaption>Augmented LLM 的組成。圖中的線看起來像模型直接連到資料，實際上每一條都要經過你的程式。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#building-block-the-augmented-llm">Building effective agents</a></figcaption></figure>
+<figcaption><a href="../../reference/glossary.html#g-augmented-llm">Augmented LLM</a> 的組成。圖中的線看起來像模型直接連到資料，實際上每一條都要經過你的程式。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#building-block-the-augmented-llm">Building effective agents</a></figcaption></figure>
 <p>先比較加上之前和之後，處理同一個問題的過程：</p>
 <div class="trace" id="trace"></div>
 
 <h2>複習：一次工具呼叫，是兩趟請求</h2>
 <p>這是 M0-00 的重點，也是這課程式的核心，花一分鐘確認還記得：</p>
 <ol>
-<li><b>第 1 趟</b>：你送出問題，加上工具說明。模型回傳一個 <code>tool_use</code> 區塊，像一張工單：「請呼叫 <code>get_order</code>，參數是 1042。」這時什麼都還沒查。</li>
+<li><b>第 1 趟</b>：你送出問題，加上工具說明。模型回傳一個 <a href="../../reference/glossary.html#g-tool-use"><code>tool_use</code></a> 區塊，像一張工單：「請呼叫 <code>get_order</code>，參數是 1042。」這時什麼都還沒查。</li>
 <li><b>中間</b>：你的程式檢查參數、查資料庫，得到「運送中，已延遲 6 天」。</li>
-<li><b>第 2 趟</b>：你把原本的問題、那張工單，以及裝著結果的 <code>tool_result</code> 一起送出。模型讀完，寫出給客人的回覆。</li>
+<li><b>第 2 趟</b>：你把原本的問題、那張工單，以及裝著結果的 <a href="../../reference/glossary.html#g-tool-result"><code>tool_result</code></a> 一起送出。模型讀完，寫出給客人的回覆。</li>
 </ol>
 <p>如果不確定每一趟的 JSON 長什麼樣，先回去看 <a href="00-llm-api-basics.html">M0-00</a> 再往下讀。</p>
 
@@ -53,8 +53,8 @@
   "content":
     <b>"&lt;policy&gt;\n滿 1000 元免運，未滿收 80 元。\n&lt;/policy&gt;\n\n滿多少免運？"</b>
 }</pre>
-<p>模型看到的就是這段文字，它不知道有「檢索」這件事。<code>&lt;policy&gt;</code> 標籤沒有特殊功能，只是清楚標出哪裡是資料、哪裡是客人的話。</p>
-<p><b>代價</b>：每次都會執行，找錯了就會放進無關的內容，占 token 又干擾判斷。所以適合「事先就知道該查什麼」的資料。</p>
+<p>模型看到的就是這段文字，它不知道有「<a href="../../reference/glossary.html#g-retrieval">檢索</a>」這件事。<code>&lt;policy&gt;</code> 標籤沒有特殊功能，只是清楚標出哪裡是資料、哪裡是客人的話。</p>
+<p><b>代價</b>：每次都會執行，找錯了就會放進無關的內容，占 <a href="../../reference/glossary.html#g-token">token</a> 又干擾判斷。所以適合「事先就知道該查什麼」的資料。</p>
 
 <h3>工具：由模型決定要不要查</h3>
 <p>像把一支 RPC 或 REST API 開放給模型使用。客人不一定會提到訂單，編號也藏在句子裡，程式很難事先判斷，就交給模型。它讀完問題後回傳：</p>
@@ -88,7 +88,7 @@
 <h3>三種放在一起看</h3>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="三種能力比較表"><table style="min-width:620px"><thead><tr><th style="width:80px"></th><th>誰決定要用</th><th>誰執行</th><th>放在請求的哪裡</th><th>後端類比</th></tr></thead><tbody>
 <tr><td><b>檢索</b></td><td>你的程式，每次都做</td><td>你的程式</td><td>當輪的 <code>user</code> 訊息</td><td>唯讀 SQL、搜尋引擎</td></tr>
-<tr><td><b>工具</b></td><td>模型</td><td>你的程式</td><td><code>tools</code> 與 <code>tool_result</code></td><td>RPC、REST API</td></tr>
+<tr><td><b>工具</b></td><td>模型</td><td>你的程式</td><td><code>tools</code> 與 <a href="../../reference/glossary.html#g-tool-result"><code>tool_result</code></a></td><td>RPC、REST API</td></tr>
 <tr><td><b>記憶</b></td><td>你的程式，或由模型提出</td><td>你的程式</td><td><code>messages</code></td><td>session、使用者設定</td></tr>
 </tbody></table></div>
 <p>看「誰執行」那一欄：<b>執行的永遠是你的程式</b>。模型只讀文字，並寫出它想要什麼。</p>
@@ -124,7 +124,7 @@
 <p>三種能力都是選配。每加一種，就多一筆固定成本和一種出錯的方式：</p>
 <ul>
 <li><b>不需要外部資料，就都不要加。</b>把會議逐字稿濃縮成五點，需要的內容都在輸入裡。</li>
-<li><b>事先知道要查什麼，用檢索，不要用工具。</b>客人從訂單頁面點進客服，程式早就知道是哪一筆，直接查好放進去，可以省下一趟請求。</li>
+<li><b>事先知道要查什麼，用<a href="../../reference/glossary.html#g-retrieval">檢索</a>，不要用工具。</b>客人從訂單頁面點進客服，程式早就知道是哪一筆，直接查好放進去，可以省下一趟請求。</li>
 <li><b>用不到的工具不要放。</b>工具說明每次請求都會送出並計費，就算模型沒有用到。工具越多，也越容易選錯。</li>
 <li><b>資料不是越多越好。</b>把十條政策全部塞進去，模型要自己從中找出相關的那一條，還可能引用錯的。</li>
 <li><b>單次任務不需要記憶。</b>一次性的翻譯帶著上一次的內容，只會互相干擾。</li>
@@ -136,12 +136,12 @@
 <p>都在 <code>code/00-foundations/02-augmented-llm/</code>，建議照這個順序讀：</p>
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
 <tr><td><code>main.ts</code></td><td>完整的客服範例，包含三種能力。先讀這份</td></tr>
-<tr><td><code>main.test.ts</code></td><td>4 項測試，分別檢查檢索、工具、工具失敗與記憶</td></tr>
+<tr><td><code>main.test.ts</code></td><td>4 項測試，分別檢查<a href="../../reference/glossary.html#g-retrieval">檢索</a>、工具、工具失敗與記憶</td></tr>
 <tr><td><code>exercise.ts</code></td><td>你要完成的練習，有兩個 <code>TODO</code></td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的驗收條件，也是 4 項</td></tr>
 <tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
 </tbody></table>
-<p>另外會用到 <code>code/shared/</code> 的三個檔案。<code>llm.ts</code> 定義怎麼呼叫模型，<code>tools.ts</code> 執行工具，<code>fake.ts</code> 是測試用的假模型。M0-00 已經逐段解釋過。</p>
+<p>另外會用到 <code>code/shared/</code> 的三個檔案。<code>llm.ts</code> 定義怎麼呼叫模型，<code>tools.ts</code> 執行工具，<code>fake.ts</code> 是測試用的<a href="../../reference/glossary.html#g-fake-llm">假模型</a>。M0-00 已經逐段解釋過。</p>
 
 <h3>假模型模擬了什麼？</h3>
 <p>測試不會連到真的 API。劇本是這樣寫的：</p>
@@ -153,7 +153,7 @@
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="假模型與真實 API 的差別"><table style="min-width:520px"><thead><tr><th></th><th>假模型</th><th>真的 API</th></tr></thead><tbody>
 <tr><td><b>HTTP 與認證</b></td><td>沒有，只是呼叫一個函式</td><td>需要 API key，可能收到 401</td></tr>
 <tr><td><b>等待時間</b></td><td>立刻回傳</td><td>要等模型寫完，也可能逾時</td></tr>
-<tr><td><b>限流與過載</b></td><td>不會發生</td><td>429、529，要重試</td></tr>
+<tr><td><b>限流與過載</b></td><td>不會發生</td><td><a href="../../reference/glossary.html#g-rate-limit">429</a>、529，要重試</td></tr>
 <tr><td><b>參數</b></td><td>劇本寫什麼就是什麼</td><td>可能缺欄位、型別錯誤或編造</td></tr>
 <tr><td><b>要不要用工具</b></td><td>劇本決定，不看工具說明</td><td>模型依 <code>description</code> 判斷，可能判斷錯</td></tr>
 </tbody></table></div>
@@ -203,9 +203,9 @@ let reply = await llm(request);
 history.push({ role: "assistant", content: reply.content });            // 4</pre>
 <ol>
 <li><b>檢索在這裡發生</b>，在呼叫模型之前。沒找到就用空字串，不送出空的標籤。</li>
-<li><b>問題和資料在這裡進入歷史。</b><code>history</code> 是呼叫的一方傳進來的陣列，<code>answer()</code> 直接往裡面加，所以下一輪再傳同一個陣列，就有了短期記憶。</li>
+<li><b>問題和資料在這裡進入歷史。</b><code>history</code> 是呼叫的一方傳進來的陣列，<code>answer()</code> 直接往裡面加，所以下一輪再傳同一個陣列，就有了<a href="../../reference/glossary.html#g-short-term-memory">短期記憶</a>。</li>
 <li>只取出 <code>spec</code>。<code>run</code> 是函式，不會也不能送給模型。</li>
-<li>存整份 <code>reply.content</code>，不是只存文字。只存文字會遺失 <code>tool_use</code> 區塊，第 2 趟的結果就對不到工單。</li>
+<li>存整份 <code>reply.content</code>，不是只存文字。只存文字會遺失 <a href="../../reference/glossary.html#g-tool-use"><code>tool_use</code></a> 區塊，第 2 趟的結果就對不到工單。</li>
 </ol>
 <p>後半處理工具：</p>
 <pre data-lang="ts">if (reply.stop_reason === "tool_use") {                                 // 5
@@ -216,9 +216,9 @@ history.push({ role: "assistant", content: reply.content });            // 4</pr
 return textOf(reply);                                                   // 8</pre>
 <ol start="5">
 <li>沒有工單就跳過整段，一趟結束。</li>
-<li><b>工具在這裡執行</b>，結果包成 <code>tool_result</code> 加進歷史。</li>
+<li><b>工具在這裡執行</b>，結果包成 <a href="../../reference/glossary.html#g-tool-result"><code>tool_result</code></a> 加進歷史。</li>
 <li><code>...request</code> 沿用第 1 趟的內容。裡面的 <code>messages</code> 指向同一個 <code>history</code> 陣列，所以剛加入的工單和結果會一起送出。<code>tool_choice: none</code> 表示這次一定要回答，不能再開工單。</li>
-<li><code>textOf</code> 取出文字，如果 <code>stop_reason</code> 不是 <code>end_turn</code> 就丟出錯誤，避免把半截的回答交給客人。</li>
+<li><code>textOf</code> 取出文字，如果 <a href="../../reference/glossary.html#g-stop-reason"><code>stop_reason</code></a> 不是 <code>end_turn</code> 就丟出錯誤，避免把半截的回答交給客人。</li>
 </ol>
 <p>檔案最後的 <code>if (import.meta.main)</code> 表示「直接執行這個檔案時才跑」，測試匯入它的時候不會執行。那一段使用真的模型。</p>
 <div class="note"><p><b>補充：兩件正式環境要注意的事</b></p>
@@ -252,7 +252,7 @@ return textOf(reply);                                                   // 8</pr
 <h3>每項測試在檢查什麼</h3>
 <table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
 <tr><td>1</td><td>名稱是 <code>remember</code>、有寫 <code>description</code>、<code>note</code> 是必填</td></tr>
-<tr><td>2</td><td>假模型呼叫工具後，筆記存進陣列，而且第 2 趟送回了「已記住」</td></tr>
+<tr><td>2</td><td><a href="../../reference/glossary.html#g-fake-llm">假模型</a>呼叫工具後，筆記存進陣列，而且第 2 趟送回了「已記住」</td></tr>
 <tr><td>3</td><td>缺少參數時什麼都沒存，而且第 2 趟帶著 <code>is_error: true</code></td></tr>
 <tr><td>4</td><td><code>notesBlock</code> 的輸出一字不差</td></tr>
 </tbody></table>

@@ -7,7 +7,7 @@
 <main>
 <h1>把方向盤交給模型，煞車留在自己手上</h1>
 <p class="lead">前五個 pattern 的路徑都寫在程式裡。這課只留下一個迴圈，由模型看著每一步的結果，決定下一步做什麼、何時結束。學完後，你能手寫一個 agent，並說明哪些安全措施必須由程式負責，不能只靠 prompt。</p>
-<p>先備知識：<a href="02-augmented-llm.html">M0-02</a> 的 <code>runTools</code>，以及 <a href="07-evaluator-optimizer.html">M0-07</a> 的停止條件與最大輪數。workflow 和 agent 的差別在 <a href="01-workflow-vs-agent.html">M0-01</a>，這裡不重講。</p>
+<p>先備知識：<a href="02-augmented-llm.html">M0-02</a> 的 <code>runTools</code>，以及 <a href="07-evaluator-optimizer.html">M0-07</a> 的<a href="../../reference/glossary.html#g-stop-condition">停止條件</a>與<a href="../../reference/glossary.html#g-max-iterations">最大輪數</a>。<a href="../../reference/glossary.html#g-workflow">workflow</a> 和 agent 的差別在 <a href="01-workflow-vs-agent.html">M0-01</a>，這裡不重講。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -25,7 +25,7 @@
 <p>客人說：「訂單 1042 還沒到，我想退款。」該怎麼處理？</p>
 <p>先查訂單。如果已送達，就請客人確認管理室；如果還在運送，就查物流。物流正常，請客人再等；包裹遺失，才考慮退款。查不到訂單，要先問編號對不對。每個答案都開出新的分支。</p>
 <p>你當然可以全部寫成 <code>if/else</code>，路徑少的時候也<b>應該</b>這樣寫。但當系統從兩個變成十個，每個都有自己的例外，分支就寫不完了。這時候可以反過來：不寫路徑，只給模型工具，讓它看著結果往下走。</p>
-<blockquote><p>原文：agent 能處理複雜的任務，但實作往往很單純。它通常就是<b>LLM 在迴圈裡，根據環境回饋使用工具</b>。</p></blockquote>
+<blockquote><p>原文：agent 能處理複雜的任務，但實作往往很單純。它通常就是<b>LLM 在迴圈裡，根據<a href="../../reference/glossary.html#g-ground-truth">環境回饋</a>使用工具</b>。</p></blockquote>
 
 <h2>迴圈裡，messages 怎麼變長</h2>
 <p>模型不會自己執行工具，也不記得上一步（見 <a href="00-llm-api-basics.html">M0-00</a>）。所以迴圈做的事很機械：<b>把目前的對話送出去，收到工單就執行，把結果接在後面，再送一次。</b>以下是同一個 <code>messages</code> 陣列，從頭到尾的樣子：</p>
@@ -49,7 +49,7 @@
 
   { "role": "assistant", "content": [{ "type": "text", "text": "已為您退款。" }] }
 ]</pre>
-<p>底色標出的是環境回饋。前三次回覆的 <code>stop_reason</code> 是 <code>tool_use</code>，所以迴圈繼續；第四次是 <code>end_turn</code>，迴圈結束。每走一步，陣列就多兩則：一則是模型的要求，一則是你的程式回報的結果。</p>
+<p>底色標出的是<a href="../../reference/glossary.html#g-ground-truth">環境回饋</a>。前三次回覆的 <a href="../../reference/glossary.html#g-stop-reason"><code>stop_reason</code></a> 是 <a href="../../reference/glossary.html#g-tool-use"><code>tool_use</code></a>，所以迴圈繼續；第四次是 <code>end_turn</code>，迴圈結束。每走一步，陣列就多兩則：一則是模型的要求，一則是你的程式回報的結果。</p>
 <p>沒有任何一行程式寫著「先查訂單，再查物流」。切換看看，同一份程式怎麼走出不同的路：</p>
 <div class="trace" id="trace"></div>
 
@@ -63,10 +63,10 @@
 
 <figure><img src="../../assets/img/coding-agent-flow.png" width="2400" height="1666" alt="Coding agent 時序圖：人先和 LLM 釐清任務，接著 LLM 搜尋檔案，反覆寫程式與執行測試，直到測試通過，最後把結果顯示給人">
 <figcaption>寫程式的 agent：先和人釐清任務，再反覆修改、跑測試，直到通過。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#agents">Building effective agents</a></figcaption></figure>
-<p>回饋還有另一個作用：<b>讓模型有機會改正</b>。測試失敗時，錯誤訊息會告訴它哪一行有問題，下一輪就能往對的方向改。工具如果只回傳「失敗」，它只能亂猜。所以失敗也要如實寫進 <code>tool_result</code>，不能吞掉。</p>
+<p>回饋還有另一個作用：<b>讓模型有機會改正</b>。測試失敗時，錯誤訊息會告訴它哪一行有問題，下一輪就能往對的方向改。工具如果只回傳「失敗」，它只能亂猜。所以失敗也要如實寫進 <a href="../../reference/glossary.html#g-tool-result"><code>tool_result</code></a>，不能吞掉。</p>
 
 <h2>三個必須由程式負責的安全問題</h2>
-<p>Workflow 出錯，你知道是哪一步。Agent 的路徑事先不知道，所以要先想好<b>不管它怎麼走，都不能發生什麼事</b>。</p>
+<p><a href="../../reference/glossary.html#g-workflow">Workflow</a> 出錯，你知道是哪一步。Agent 的路徑事先不知道，所以要先想好<b>不管它怎麼走，都不能發生什麼事</b>。</p>
 <figure><img src="../../assets/img/agent-loop-gates.svg" width="1000" height="470" alt="每一輪先檢查步數，用完就停止並交給真人。LLM 選擇下一步，end_turn 就完成，tool_use 則檢查需不需要核准。需要時由真人決定，同意才執行。執行結果或拒絕都放回 messages，再走一輪">
 <figcaption>綠色由模型決定，紫色由程式決定，紅色是需要真人的地方。</figcaption></figure>
 
@@ -93,7 +93,7 @@
 <p>你寫過付款 API，就知道逾時最麻煩：不知道是沒執行，還是執行了但回應丟了。Agent 讓這件事更常發生，重複可能來自三個地方：</p>
 <ul>
 <li><b>模型重複要求。</b>退款工具逾時，它看到錯誤，很自然地再試一次。</li>
-<li><b>一次要求很多個。</b>同一則回覆可以有好幾個 <code>tool_use</code>，<code>runTools</code> 會同時執行。</li>
+<li><b>一次要求很多個。</b>同一則回覆可以有好幾個 <a href="../../reference/glossary.html#g-tool-use"><code>tool_use</code></a>，<code>runTools</code> 會同時執行。</li>
 <li><b>你的程式重跑。</b>伺服器中途重啟，整個任務從頭再來。</li>
 </ul>
 <p>在 prompt 寫「不要重複退款」沒有用，因為模型不知道第一次到底成功了沒有。要由執行的那一端保證：<b>同一件事要求幾次，都只發生一次，並回傳第一次的結果。</b></p>
@@ -103,13 +103,13 @@
 <p>自由填寫的文字，模型每次都可能寫得不一樣。所以正式環境要用<b>業務上不會變的值</b>當 key，例如「退款＋訂單編號」，並存進資料庫加上唯一限制。只存在記憶體裡，重啟就忘了。</p>
 
 <h3>3. 錯誤累積與爆炸半徑：步數越多，風險越大</h3>
-<p>假設每一步都有 95% 的機率做對，而且做錯了沒有人發現。走 10 步全對的機率約 60%，走 20 步約 36%。<b>這是為了說明而假設的數字</b>，實際上環境回饋能讓 agent 改正一部分，但方向是對的：步數越多，越容易走偏。</p>
+<p>假設每一步都有 95% 的機率做對，而且做錯了沒有人發現。走 10 步全對的機率約 60%，走 20 步約 36%。<b>這是為了說明而假設的數字</b>，實際上<a href="../../reference/glossary.html#g-ground-truth">環境回饋</a>能讓 agent 改正一部分，但方向是對的：步數越多，越容易走偏。</p>
 <p>費用也一樣。每一步都要重送整份歷史，假設第一次送 2k tokens，之後每步多 1k，走 10 步累計約 65k，是第一步的 30 多倍。</p>
 <p>你沒辦法保證 agent 不出錯，但可以決定<b>出錯時最多會壞到什麼程度</b>：</p>
 <ul>
-<li><b>步數上限。</b>和 M0-07 的最大輪數相同。模型卡住時，通常不知道自己卡住了。</li>
+<li><b>步數上限。</b>和 M0-07 的<a href="../../reference/glossary.html#g-max-iterations">最大輪數</a>相同。模型卡住時，通常不知道自己卡住了。</li>
 <li><b>最小權限。</b>只給這個任務需要的工具。能用唯讀就不給寫入，退款工具設金額上限，資料庫帳號也只開需要的表。</li>
-<li><b>沙盒。</b>會執行程式碼或改檔案的 agent，放在隔離的容器裡，看不到正式環境的密碼和資料。原文也建議先在沙盒環境裡大量測試。</li>
+<li><b><a href="../../reference/glossary.html#g-sandbox">沙盒</a>。</b>會執行程式碼或改檔案的 agent，放在隔離的容器裡，看不到正式環境的密碼和資料。原文也建議先在沙盒環境裡大量測試。</li>
 <li><b>看得到過程。</b>每一步做了什麼都要留下紀錄，才知道從哪裡開始走偏。</li>
 </ul>
 <p>沙盒不是萬靈丹。呼叫外部 API 的退款工具，放進容器裡還是會真的退款。沙盒擋的是「碰到不該碰的東西」，擋不住「用對的權限做錯的事」，後者要靠核准和上限。</p>
@@ -122,18 +122,18 @@
 </ul>
 <p>以下情況不要用：</p>
 <ul>
-<li><b>步驟畫得出來。</b>寫成 workflow，比較便宜，也比較好測試。</li>
-<li><b>沒有環境回饋。</b>寫一篇品牌故事，沒有工具能告訴它好不好。迴圈再多圈也只是自言自語。</li>
+<li><b>步驟畫得出來。</b>寫成 <a href="../../reference/glossary.html#g-workflow">workflow</a>，比較便宜，也比較好測試。</li>
+<li><b>沒有<a href="../../reference/glossary.html#g-ground-truth">環境回饋</a>。</b>寫一篇品牌故事，沒有工具能告訴它好不好。迴圈再多圈也只是自言自語。</li>
 <li><b>出錯無法挽回，又沒辦法設關卡。</b>不能核准、不能復原、也沒有測試環境，就不要自動化。</li>
 <li><b>要立即回應。</b>每一步都是一次模型呼叫，而且必須依序。</li>
 </ul>
-<p>也可以混用：先用 router 分流，大多數問題走固定流程，只有真的需要調查的才交給 agent。M0-10 就是這樣組合的。</p>
+<p>也可以混用：先用 <a href="../../reference/glossary.html#g-router">router</a> 分流，大多數問題走固定流程，只有真的需要調查的才交給 agent。M0-10 就是這樣組合的。</p>
 
 <h2>對照程式碼</h2>
 <h3>檔案導覽</h3>
 <p>都在 <code>code/00-foundations/08-agent-loop/</code>，建議照這個順序讀：</p>
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
-<tr><td><code>main.ts</code></td><td>agent 迴圈、核准，以及物流與退款兩個工具。先讀這份</td></tr>
+<tr><td><code>main.ts</code></td><td><a href="../../reference/glossary.html#g-agent-loop">agent 迴圈</a>、核准，以及物流與退款兩個工具。先讀這份</td></tr>
 <tr><td><code>main.test.ts</code></td><td>4 項測試：模型決定步驟、看得到回饋、真人拒絕、步數上限</td></tr>
 <tr><td><code>exercise.ts</code></td><td>你要完成的練習：偵測原地打轉、防止重複執行</td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 5 項驗收條件</td></tr>
@@ -150,10 +150,10 @@
 fakeLlm(...script, "已為您退款。");</pre>
 <p>測試能證明：迴圈會停、結果有送回去、真人拒絕就不會退款。但它省略了：</p>
 <ul>
-<li><b>真的在做決定。</b>假模型不看工具結果，永遠照劇本走。物流就算回報「正常運送中」，它下一句還是要求退款。</li>
+<li><b>真的在做決定。</b><a href="../../reference/glossary.html#g-fake-llm">假模型</a>不看工具結果，永遠照劇本走。物流就算回報「正常運送中」，它下一句還是要求退款。</li>
 <li><b>卡住與走偏。</b>真的模型可能一直查同一張訂單，也可能沒查物流就要求退款。</li>
 <li><b>一次要求多個工具。</b>劇本每次只要求一個。</li>
-<li><b>逾時、429 與費用。</b></li>
+<li><b>逾時、<a href="../../reference/glossary.html#g-rate-limit">429</a> 與費用。</b></li>
 </ul>
 
 <h3>逐段解析 main.ts</h3>
@@ -173,7 +173,7 @@ fakeLlm(...script, "已為您退款。");</pre>
 <ol>
 <li>不需要核准的工具原樣回傳。</li>
 <li>需要的，就換掉 <code>run</code>，先問再做。這和 Express 的 middleware 是同一種包法。<code>approve</code> 由外面傳入，示範用終端機詢問，正式環境可以換成 Slack 按鈕或後台頁面。</li>
-<li>拒絕時丟出錯誤。<code>runTools</code> 會接住，變成 <code>is_error</code> 的結果，所以 agent 不會中斷。</li>
+<li>拒絕時丟出錯誤。<code>runTools</code> 會接住，變成 <a href="../../reference/glossary.html#g-is-error"><code>is_error</code></a> 的結果，所以 agent 不會中斷。</li>
 </ol>
 <p>模型看到的 <code>spec</code> 完全沒變，它不知道有這道關卡，也就無從繞過。</p>
 
@@ -191,9 +191,9 @@ for (let step = 1; step &lt;= maxSteps; step++) {                               
 return { status: "step_limit" as const, text: "", steps: maxSteps, history };     // 6</pre>
 <ol>
 <li>用 <code>for</code> 而不是 <code>while (true)</code>，步數上限就寫在迴圈的條件裡，不可能忘記。預設 10 步。</li>
-<li>先記下模型的要求。<code>tool_result</code> 必須接在對應的 <code>tool_use</code> 後面，少了這行，下一次請求會被 API 拒絕。</li>
+<li>先記下模型的要求。<a href="../../reference/glossary.html#g-tool-result"><code>tool_result</code></a> 必須接在對應的 <a href="../../reference/glossary.html#g-tool-use"><code>tool_use</code></a> 後面，少了這行，下一次請求會被 API 拒絕。</li>
 <li><code>onStep</code> 讓外面看得到每一步，<code>?.</code> 表示沒有提供就略過。</li>
-<li>不再要求工具，就是模型認為做完了。<code>textOf</code> 會檢查是不是正常結束，如果是輸出太長被截斷（<code>max_tokens</code>），會丟出錯誤，不會把半截答案當成結果。</li>
+<li>不再要求工具，就是模型認為做完了。<code>textOf</code> 會檢查是不是正常結束，如果是輸出太長被截斷（<a href="../../reference/glossary.html#g-max-tokens"><code>max_tokens</code></a>），會丟出錯誤，不會把半截答案當成結果。</li>
 <li>執行工具，把結果接上去。下一輪送出的 <code>history</code> 就包含它。</li>
 <li>步數用完，回傳不同的 <code>status</code> 和完整歷史，讓接手的真人知道做到哪裡。</li>
 </ol>

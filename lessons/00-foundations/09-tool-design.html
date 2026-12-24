@@ -7,7 +7,7 @@
 <main>
 <h1>讓模型很難用錯你的工具</h1>
 <p class="lead">Agent 表現不好，問題常常不在 prompt，而在工具。學完後，你能從模型的角度檢查一個工具，寫出它看得懂的說明與錯誤訊息，並把容易出錯的地方直接設計掉。</p>
-<p>先備知識：<a href="02-augmented-llm.html">M0-02</a> 的工具定義（<code>name</code>、<code>description</code>、<code>input_schema</code>），以及 <a href="08-agent-loop.html">M0-08</a> 的 agent 迴圈。</p>
+<p>先備知識：<a href="02-augmented-llm.html">M0-02</a> 的工具定義（<code>name</code>、<code>description</code>、<a href="../../reference/glossary.html#g-input-schema"><code>input_schema</code></a>），以及 <a href="08-agent-loop.html">M0-08</a> 的 <a href="../../reference/glossary.html#g-agent-loop">agent 迴圈</a>。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -32,7 +32,7 @@
 <p>你知道 <code>user</code> 要填 <code>c-77f3</code> 這種內部代號，因為那是你寫的。模型只看得到上面這些字，它會怎麼做？</p>
 <div class="trace" id="trace"></div>
 <p>在「改良前」，模型沒有做任何離譜的事。換成一位剛到職、只拿到這份文件的工程師，也會走一樣的路。該修的是工具。</p>
-<blockquote><p>原文：製作 SWE-bench（用真實 GitHub issue 測試寫程式能力的題庫）的 agent 時，<b>花在改善工具的時間比整體 prompt 還多</b>。建議像重視人機介面（HCI）一樣，投入同樣的心力設計 ACI。</p></blockquote>
+<blockquote><p>原文：製作 SWE-bench（用真實 GitHub issue 測試寫程式能力的題庫）的 agent 時，<b>花在改善工具的時間比整體 prompt 還多</b>。建議像重視人機介面（HCI）一樣，投入同樣的心力設計 <a href="../../reference/glossary.html#g-aci">ACI</a>。</p></blockquote>
 
 <h2>從模型的角度看工具</h2>
 <p>人用的介面可以有顏色、提示和「確定要刪除嗎？」的對話框。模型只有三樣東西：<b>呼叫前看到的規格、呼叫後看到的結果、出錯時看到的訊息。</b>它看不到你的程式碼，也看不到 Wiki。</p>
@@ -52,7 +52,7 @@
 <p>Claude 官方文件認為，詳細的說明是影響工具表現<b>最重要的因素</b>。參數格式複雜時，還可以用 <code>input_examples</code> 附上填好的範例。原文也提到，好的工具定義通常包含使用範例、邊界情況和輸入格式。</p>
 
 <h3>2. 格式：選模型容易寫對的</h3>
-<p>同一件事可以有很多種寫法。對程式來說可以互相轉換，對模型來說難度卻差很多，因為它是<b>一個 token 接一個 token 往後寫</b>，寫出去就不能回頭改。以修改檔案為例：</p>
+<p>同一件事可以有很多種寫法。對程式來說可以互相轉換，對模型來說難度卻差很多，因為它是<b>一個 <a href="../../reference/glossary.html#g-token">token</a> 接一個 token 往後寫</b>，寫出去就不能回頭改。以修改檔案為例：</p>
 <pre data-lang="text">做法一：寫 diff
 @@ -12,7 +12,8 @@        ← 還沒寫內容，就要先算好總共改幾行
 
@@ -89,7 +89,7 @@
 
 <h2>Poka-yoke：把錯誤設計掉</h2>
 <p>原文的例子：agent 換到別的目錄之後，工具裡的<b>相對路徑</b>就常常填錯。模型寫 <code>src/a.ts</code> 時，心裡想的是根目錄，程式卻從目前的目錄找。</p>
-<p>可以在說明裡加一句「請注意目前目錄」，但這要靠模型每次都記得。他們的做法是把工具改成<b>只接受絕對路徑</b>。這樣就不再需要知道自己在哪裡，錯誤的原因消失了。原文說，改完之後模型就沒有再用錯。</p>
+<p>可以在說明裡加一句「請注意目前目錄」，但這要靠模型每次都記得。他們的做法是把工具改成<b>只接受<a href="../../reference/glossary.html#g-absolute-path">絕對路徑</a></b>。這樣就不再需要知道自己在哪裡，錯誤的原因消失了。原文說，改完之後模型就沒有再用錯。</p>
 <div class="note"><p><b>補充：絕對路徑不等於安全</b></p><p>模型也可能填 <code>/etc/passwd</code>。程式仍要檢查路徑在允許的資料夾底下，和你防範 path traversal 一樣。</p></div>
 <p>把這個想法推廣，同一個問題通常有四種修法，由強到弱是：</p>
 <ol>
@@ -235,11 +235,11 @@ if (rows.length &gt; MAX_ROWS)
 <p>比較兩個版本各走了幾步、填了什麼參數。只跑一次不足以下結論，M0-10 會教你怎麼正式比較。</p></details>
 
 <h2>回想前幾課</h2>
-<p>1. M0-02 的 <code>get_order</code> 讓模型填訂單編號。它有什麼授權漏洞？用這課的方法怎麼補？<br>2. 「單筆退款不得超過 5000 元」該用四種修法的哪一種？<br>3. 這課的錯誤訊息，和 M0-03 gate 回傳的問題清單有什麼共同點？</p>
+<p>1. M0-02 的 <code>get_order</code> 讓模型填訂單編號。它有什麼授權漏洞？用這課的方法怎麼補？<br>2. 「單筆退款不得超過 5000 元」該用四種修法的哪一種？<br>3. 這課的錯誤訊息，和 M0-03 <a href="../../reference/glossary.html#g-gate">gate</a> 回傳的問題清單有什麼共同點？</p>
 <details><summary>看答案</summary><ol><li>模型填任何編號都查得到，包括別人的訂單。建立工具時傳入登入客人的 ID，查詢時同時比對訂單的主人。查不到和不屬於這位客人，要回傳相同的訊息，才不會洩漏某個編號存在。</li><li>第 3 種，執行前檢查。說明裡也可以寫上限，減少無效的呼叫，但真正擋住的是程式。</li><li>都是寫給模型看的，具體指出哪裡不對、該怎麼改，下一次才修得好。</li></ol></details>
 
 <h2>接下來</h2>
-<p>五個 workflow、agent 迴圈和工具都有了。<a href="10-support-agent.html">M0-10</a> 會把它們組成一個客服系統，並回答一個一直沒解決的問題：怎麼知道它真的有用？</p>
+<p>五個 <a href="../../reference/glossary.html#g-workflow">workflow</a>、<a href="../../reference/glossary.html#g-agent-loop">agent 迴圈</a>和工具都有了。<a href="10-support-agent.html">M0-10</a> 會把它們組成一個客服系統，並回答一個一直沒解決的問題：怎麼知道它真的有用？</p>
 <p>這課只談設計<b>一個</b>工具的基礎。工具多到幾十個時怎麼合併與命名、回傳要給多詳細、怎麼用評估一步步改進，會在 Module 1 深入。</p>
 <p><b>把你的 <code>description</code> 貼給我</b>，我會扮演模型，只看規格來使用它，再告訴你哪裡讓我猶豫。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/building-effective-agents#appendix-2-prompt-engineering-your-tools">Building effective agents</a>〉的 Appendix 2，以及 Claude 官方文件的 <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#best-practices-for-tool-definitions">Best practices for tool definitions</a>。</p>

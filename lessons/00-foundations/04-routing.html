@@ -6,7 +6,7 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-routing">原文（選讀）</a></nav>
 <main>
 <h1>先分類，再交給專門的流程</h1>
-<p class="lead">一份 prompt 想同時處理退款、技術和一般問題，通常改好一邊就弄壞另一邊。Routing 先判斷訊息屬於哪一類，再交給專門處理那一類的流程。學完後，你能寫出 router、替「分不清楚」留一條路，並用數字說明它準不準。</p>
+<p class="lead">一份 prompt 想同時處理退款、技術和一般問題，通常改好一邊就弄壞另一邊。<a href="../../reference/glossary.html#g-routing">Routing</a> 先判斷訊息屬於哪一類，再交給專門處理那一類的流程。學完後，你能寫出 <a href="../../reference/glossary.html#g-router">router</a>、替「分不清楚」留一條路，並用數字說明它準不準。</p>
 <p>先備知識：<a href="02-augmented-llm.html">M0-02</a> 的 <code>answer()</code>，這課的退款流程會直接使用它；以及 <a href="03-prompt-chaining.html">M0-03</a> 的 chain，用來比較。</p>
 
 <h2>本課新名詞</h2>
@@ -32,7 +32,7 @@
 
 <h2>做法：兩次呼叫，各做一件事</h2>
 <figure><img src="../../assets/img/routing.png" width="2401" height="1000" alt="Routing：輸入進入 LLM router，選擇三個 LLM 呼叫的其中一個，再輸出">
-<figcaption>Router 選一條路，另外兩條（虛線）這次不會執行。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-routing">Building effective agents</a></figcaption></figure>
+<figcaption><a href="../../reference/glossary.html#g-router">Router</a> 選一條路，另外兩條（虛線）這次不會執行。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-routing">Building effective agents</a></figcaption></figure>
 <h3>第 1 次呼叫：只分類，不回答</h3>
 <p>客人說「App 一打開就閃退」。你的後端送出：</p>
 <pre data-lang="json">{
@@ -55,7 +55,7 @@
     }
   }</b>
 }</pre>
-<p class="soft">省略了 <code>model</code>、<code>max_tokens</code> 和類別說明的後半，完整的說明等一下會看到。</p>
+<p class="soft">省略了 <code>model</code>、<a href="../../reference/glossary.html#g-max-tokens"><code>max_tokens</code></a> 和類別說明的後半，完整的說明等一下會看到。</p>
 <p>有底色的部分是新的。<code>output_config</code> 用 JSON Schema 規定回覆的格式，這個功能叫做 <a href="../../reference/glossary.html#g-structured-outputs">structured outputs</a>。<code>enum</code> 表示只能從這四個字串選一個，和資料庫的 enum 欄位一樣。</p>
 <p>為什麼需要它？如果只在 prompt 寫「請回答類別名稱」，模型可能回「這是技術問題」或「technical。」，你的程式就得猜它的意思。加上 schema 之後，回覆的文字是：</p>
 <pre data-lang="json">{ "category": "technical" }</pre>
@@ -80,7 +80,7 @@
 <p>兩者可以組合：某個分支裡面，也可以是一條 chain。</p>
 
 <h2>類別怎麼訂？</h2>
-<p>Router 準不準，一半取決於你的類別訂得好不好。比較這兩份：</p>
+<p><a href="../../reference/glossary.html#g-router">Router</a> 準不準，一半取決於你的類別訂得好不好。比較這兩份：</p>
 <pre data-lang="text">訂得不好                     訂得比較好
 - 問題                       - refund：退款、退貨、訂單沒到
 - 客訴                       - technical：網站或 App 無法使用
@@ -105,9 +105,9 @@
 <p>常見的組合是先用規則處理明顯的，剩下的再問模型。這就是本課的練習。如果答案已經在資料庫裡，例如客人的國家，直接查就好，不要問模型。</p>
 
 <h2>分錯了怎麼辦？</h2>
-<p>Router 是第一步，它錯了，後面做得再好都沒有用。技術問題被送進退款流程，客人會收到一段完整的退款說明。你需要三道防線：</p>
+<p><a href="../../reference/glossary.html#g-router">Router</a> 是第一步，它錯了，後面做得再好都沒有用。技術問題被送進退款流程，客人會收到一段完整的退款說明。你需要三道防線：</p>
 <h3>1. 讓它可以說「我不知道」</h3>
-<p>沒有 <code>unclear</code> 的話，「那個怎麼辦」也必須選一類，模型只好硬猜。有了這條備用路線，就轉給真人，不再花錢產生沒用的回答。</p>
+<p>沒有 <code>unclear</code> 的話，「那個怎麼辦」也必須選一類，模型只好硬猜。有了這條<a href="../../reference/glossary.html#g-fallback-route">備用路線</a>，就轉給真人，不再花錢產生沒用的回答。</p>
 <p>有些系統會請模型附上 0 到 1 的信心分數，低於門檻就走備用路線。這課的程式<b>沒有</b>這樣做，因為模型自己報的分數不一定可靠，說 0.9 不代表真的有九成會對。要用的話，得先拿標好答案的資料檢查分數和實際對錯是否一致。</p>
 <h3>2. 記錄每次的分類結果</h3>
 <p>客人抱怨答非所問時，要能分辨是 router 選錯，還是後面的流程答錯。兩者要改的地方完全不同。所以 <code>route()</code> 把 <code>category</code> 和回覆一起回傳，讓呼叫的一方可以寫進 log。</p>
@@ -131,8 +131,8 @@
 <h3>檔案導覽</h3>
 <p>都在 <code>code/00-foundations/04-routing/</code>，建議照這個順序讀：</p>
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
-<tr><td><code>main.ts</code></td><td>四個分支的客服 router。先讀這份</td></tr>
-<tr><td><code>main.test.ts</code></td><td>4 項測試：走對分支、權限、備用路線、名單以外的類別</td></tr>
+<tr><td><code>main.ts</code></td><td>四個分支的客服 <a href="../../reference/glossary.html#g-router">router</a>。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>4 項測試：走對分支、權限、<a href="../../reference/glossary.html#g-fallback-route">備用路線</a>、名單以外的類別</td></tr>
 <tr><td><code>exercise.ts</code></td><td>你要完成的練習：量測準確率，並用規則省下呼叫</td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 5 項驗收條件</td></tr>
 <tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
@@ -143,8 +143,8 @@
   '{"category":"technical"}', // 第 1 次：分類。是 JSON 格式的「字串」
   "請先更新 App。",            // 第 2 次：技術分支的回覆
 );</pre>
-<p>structured outputs 的回覆仍然是一段文字，只是內容保證符合格式，要自己 <code>JSON.parse</code>。所以劇本寫的是字串，不是物件。</p>
-<p>假模型<b>不會真的分類</b>。訊息就算寫「我要退款」，它照樣回傳 <code>technical</code>。它也不檢查 schema，所以測試可以故意給它名單以外的 <code>admin</code>，看程式怎麼處理。真實世界還有這些它沒有模擬的事：</p>
+<p><a href="../../reference/glossary.html#g-structured-outputs">structured outputs</a> 的回覆仍然是一段文字，只是內容保證符合格式，要自己 <code>JSON.parse</code>。所以劇本寫的是字串，不是物件。</p>
+<p><a href="../../reference/glossary.html#g-fake-llm">假模型</a><b>不會真的分類</b>。訊息就算寫「我要退款」，它照樣回傳 <code>technical</code>。它也不檢查 schema，所以測試可以故意給它名單以外的 <code>admin</code>，看程式怎麼處理。真實世界還有這些它沒有模擬的事：</p>
 <ul>
 <li>同一則訊息，今天和明天可能分到不同類。</li>
 <li>多一次呼叫，就多一次逾時或被限流的機會。</li>
@@ -183,7 +183,7 @@ return CATEGORIES.find((c) =&gt; c === category) ?? "unclear";             // 3<
   unclear: async () =&gt; "已為您轉接專人，請稍候。",          // 不呼叫模型
 };</pre>
 <p>這就是那張表。<code>Record&lt;Category, …&gt;</code> 要求<b>每一類都要有對應的函式</b>。名單新增一類卻忘了寫處理方式，編譯就不會過。</p>
-<p>四個分支的內部可以完全不同：<code>refund</code> 會檢索政策、可能查訂單；<code>technical</code> 是一次呼叫；<code>unclear</code> 連模型都沒用到。</p>
+<p>四個分支的內部可以完全不同：<code>refund</code> 會<a href="../../reference/glossary.html#g-retrieval">檢索</a>政策、可能查訂單；<code>technical</code> 是一次呼叫；<code>unclear</code> 連模型都沒用到。</p>
 
 <p><b>第四段：組合。</b></p>
 <pre data-lang="ts">export async function route(llm: Llm, message: string) {
@@ -196,7 +196,7 @@ return CATEGORIES.find((c) =&gt; c === category) ?? "unclear";             // 3<
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：你的 router 有多準？</h2>
-<p>「感覺還不錯」在產品會議上不夠用。打開 <code>exercise.ts</code>，完成兩個函式。這裡的 <code>Classify</code> 是一個型別：收一段訊息、回傳類別名稱的函式。背後是模型還是規則都可以，所以練習不需要假模型。</p>
+<p>「感覺還不錯」在產品會議上不夠用。打開 <code>exercise.ts</code>，完成兩個函式。這裡的 <code>Classify</code> 是一個型別：收一段訊息、回傳類別名稱的函式。背後是模型還是規則都可以，所以練習不需要<a href="../../reference/glossary.html#g-fake-llm">假模型</a>。</p>
 <h3>第一個：evaluate(classify, cases)</h3>
 <p>用標好答案的案例測試分類器。假設有 4 個案例，只有「退款頁面打不開」答錯：</p>
 <pre data-lang="ts">{
@@ -238,11 +238,11 @@ return CATEGORIES.find((c) =&gt; c === category) ?? "unclear";             // 3<
 <p>做完後想一想：規則處理了八成的訊息，但有些分錯了。<code>evaluate</code> 能直接拿來測 <code>rulesFirst</code> 的結果嗎？</p>
 
 <h2>回想前幾課</h2>
-<p>1. Router 是模型在做選擇，為什麼整體仍是 workflow？<br>2. 上一課的 gate 和這課的 <code>unclear</code>，解決的是同一種問題嗎？<br>3. 第 2 次呼叫的模型，知道第 1 次的分類結果嗎？</p>
+<p>1. <a href="../../reference/glossary.html#g-router">Router</a> 是模型在做選擇，為什麼整體仍是 <a href="../../reference/glossary.html#g-workflow">workflow</a>？<br>2. 上一課的 <a href="../../reference/glossary.html#g-gate">gate</a> 和這課的 <code>unclear</code>，解決的是同一種問題嗎？<br>3. 第 2 次呼叫的模型，知道第 1 次的分類結果嗎？</p>
 <details><summary>看答案</summary><ol><li>模型只能從四條寫好的路選一條，執行前就畫得出所有路徑。</li><li>是。兩者都在錯誤往下流之前攔住它。Gate 檢查產出合不合格，<code>unclear</code> 則讓系統承認自己分不出來。</li><li>不知道。每次呼叫都是獨立的請求，它只看得到技術客服的指示和客人的訊息。需要的話，要由你的程式寫進去。</li></ol></details>
 
 <h2>接下來</h2>
-<p>Routing 只走一條路。但一封信同時有退款和技術問題時，或一份草稿要檢查十條規則時，你會希望好幾件事一起做。<a href="05-parallelization.html">M0-05</a> 會教怎麼同時送出多個呼叫，再把結果合起來。</p>
+<p><a href="../../reference/glossary.html#g-routing">Routing</a> 只走一條路。但一封信同時有退款和技術問題時，或一份草稿要檢查十條規則時，你會希望好幾件事一起做。<a href="05-parallelization.html">M0-05</a> 會教怎麼同時送出多個呼叫，再把結果合起來。</p>
 <p><b>告訴我一個你熟悉的產品</b>，我們一起替它的使用者訊息分類，再找出最容易分錯的 5 個例子。寫好的 <code>exercise.ts</code> 也可以貼給我看。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/building-effective-agents#workflow-routing">Building effective agents</a>〉的 routing 一節，以及 Claude 官方文件的 <a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs">Structured outputs</a>。</p>
 </main>

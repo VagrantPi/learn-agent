@@ -6,7 +6,7 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-parallelization">原文（選讀）</a></nav>
 <main>
 <h1>同時做，為了更快或更有把握</h1>
-<p class="lead">有些工作不需要排隊。Parallelization 同時送出多個呼叫，再由程式合併結果。學完後，你能分辨「分工」和「投票」兩種用法，說出它省了什麼、沒省什麼，並寫出一個有併發上限、也能處理部分失敗的版本。</p>
+<p class="lead">有些工作不需要排隊。<a href="../../reference/glossary.html#g-parallelization">Parallelization</a> 同時送出多個呼叫，再由程式合併結果。學完後，你能分辨「分工」和「投票」兩種用法，說出它省了什麼、沒省什麼，並寫出一個有併發上限、也能處理部分失敗的版本。</p>
 <p>先備知識：<a href="03-prompt-chaining.html">M0-03</a> 的依序執行，<a href="04-routing.html">M0-04</a> 的 <code>askJson</code>，以及 JavaScript 的 <code>Promise.all</code>。</p>
 
 <h2>本課新名詞</h2>
@@ -27,7 +27,7 @@
 <figcaption>秒數是為了說明而假設的。平行的等待時間，由最慢的一個決定。</figcaption></figure>
 <p>另一個問題是<b>沒把握</b>。請模型判斷「這是不是假評論」，問一次說是，再問一次說不是。你該相信哪一次？多問幾次再看票數，比只信一次可靠。</p>
 <p>原文把這兩種需求分成兩種做法：</p>
-<blockquote><p><b>Sectioning</b>：把任務拆成互相獨立的子任務，平行執行。<br><b>Voting</b>：同一個任務執行多次，取得多樣的結果。</p></blockquote>
+<blockquote><p><b>Sectioning</b>：把任務拆成互相獨立的<a href="../../reference/glossary.html#g-subtask">子任務</a>，平行執行。<br><b>Voting</b>：同一個任務執行多次，取得多樣的結果。</p></blockquote>
 <figure><img src="../../assets/img/parallelization.png" width="2401" height="1000" alt="Parallelization：輸入同時送到三個 LLM 呼叫，結果由 aggregator 合併後輸出">
 <figcaption>兩種做法的形狀相同。Aggregator（彙總）是你的程式。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-parallelization">Building effective agents</a></figcaption></figure>
 <div class="trace" id="trace"></div>
@@ -72,11 +72,11 @@
 <tr><td>單次判斷</td><td>1</td><td>2 秒</td><td>1 次</td></tr>
 <tr><td>投三票</td><td>3</td><td>約 2 秒</td><td><b>約 3 倍</b></td></tr>
 </tbody></table></div>
-<p>Sectioning 只是改變送出的時間，token 沒有變少。如果三項檢查都要附上整份合約，合約的 token 還會計費三次。Voting 則是真的多花錢，換取把握。</p>
+<p><a href="../../reference/glossary.html#g-sectioning">Sectioning</a> 只是改變送出的時間，<a href="../../reference/glossary.html#g-token">token</a> 沒有變少。如果三項檢查都要附上整份合約，合約的 token 還會計費三次。<a href="../../reference/glossary.html#g-voting">Voting</a> 則是真的多花錢，換取把握。</p>
 
 <h2>平行帶來的兩個新問題</h2>
 <h3>一次送太多：429</h3>
-<p>API 有 <a href="../../reference/glossary.html#g-rate-limit">rate limit</a>，限制一段時間內的請求數和 token 數。100 個項目直接 <code>Promise.all</code>，等於瞬間送出 100 個請求，很容易收到 <b>429 Too Many Requests</b>。</p>
+<p>API 有 <a href="../../reference/glossary.html#g-rate-limit">rate limit</a>，限制一段時間內的請求數和 <a href="../../reference/glossary.html#g-token">token</a> 數。100 個項目直接 <code>Promise.all</code>，等於瞬間送出 100 個請求，很容易收到 <b>429 Too Many Requests</b>。</p>
 <p>官方 SDK 會自動重試，但如果 100 個一起失敗、又一起重試，只會再撞一次。解法和資料庫連線池一樣：<b>限制同時進行的數量</b>，例如一次最多 3 個，完成一個再補一個。這就是練習的 <code>mapLimit</code>。</p>
 <h3>有些成功，有些失敗</h3>
 <p>十條檢查，九條完成，一條逾時。該怎麼辦？JavaScript 給你兩種工具：</p>
@@ -92,9 +92,9 @@
 <h2>分工、投票，還是依序？</h2>
 <p>先問：<b>第二件事需要第一件事的結果嗎？</b></p>
 <ul>
-<li><b>需要</b>，就不能平行，用 prompt chaining。「寫公告」要等大綱，同時送出也沒有東西可寫。</li>
-<li><b>不需要，而且是不同的事</b>，用 sectioning。</li>
-<li><b>不需要，而且是同一件事想更有把握</b>，用 voting。</li>
+<li><b>需要</b>，就不能平行，用 <a href="../../reference/glossary.html#g-prompt-chaining">prompt chaining</a>。「寫公告」要等大綱，同時送出也沒有東西可寫。</li>
+<li><b>不需要，而且是不同的事</b>，用 <a href="../../reference/glossary.html#g-sectioning">sectioning</a>。</li>
+<li><b>不需要，而且是同一件事想更有把握</b>，用 <a href="../../reference/glossary.html#g-voting">voting</a>。</li>
 </ul>
 <p><b>不要用的情況：</b></p>
 <ul>
@@ -120,10 +120,10 @@
   "滿 1000 元。",        // 先被呼叫的 ask
   '{"flagged":false}',  // 後被呼叫的 flag
 );</pre>
-<p>它立刻回覆，所以看不出有沒有平行。測試「兩個呼叫同時進行」另外包了一層會延遲的假模型，記錄同時有幾個在跑，確認最高是 2。</p>
+<p>它立刻回覆，所以看不出有沒有平行。測試「兩個呼叫同時進行」另外包了一層會延遲的<a href="../../reference/glossary.html#g-fake-llm">假模型</a>，記錄同時有幾個在跑，確認最高是 2。</p>
 <p>它沒有模擬的事，剛好是平行最麻煩的部分：</p>
 <ul>
-<li><b>沒有 429。</b>同時送 100 個也不會被拒絕，所以測試改為直接檢查同時進行的數量。</li>
+<li><b>沒有 <a href="../../reference/glossary.html#g-rate-limit">429</a>。</b>同時送 100 個也不會被拒絕，所以測試改為直接檢查同時進行的數量。</li>
 <li><b>沒有快慢差別。</b>真的 API 可能有一個特別慢，拖住全部。</li>
 <li><b>票數由劇本決定。</b>測試證明「兩票達到門檻」算得對，不能證明投票讓判斷更準。</li>
 </ul>
@@ -152,7 +152,7 @@
   return blocked ? "這則訊息無法處理，已為您轉接專人。" : reply;   // 3
 }</pre>
 <ol>
-<li><b>Fan-out。</b>兩個函式都沒有先 <code>await</code>，所以同時開始。寫成兩行各自 <code>await</code>，就變回依序執行。</li>
+<li><b><a href="../../reference/glossary.html#g-fan-out">Fan-out</a>。</b>兩個函式都沒有先 <code>await</code>，所以同時開始。寫成兩行各自 <code>await</code>，就變回依序執行。</li>
 <li><b>Fan-in。</b>等兩個都完成。這裡刻意用 <code>Promise.all</code>：把關失敗時，整個函式丟出錯誤，不會送出沒檢查過的回答。</li>
 <li><b>合併</b>就是一個 <code>if</code>，不需要模型。</li>
 </ol>
@@ -173,7 +173,7 @@
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：併發要有上限，失敗不能算通過</h2>
-<p>客服草稿有 10 條規則要檢查。全部同時送出，容易碰到 429；其中一條失敗，也不能默默當成沒問題。打開 <code>exercise.ts</code>，完成兩個函式。這是前五課最像後端面試的一題。</p>
+<p>客服草稿有 10 條規則要檢查。全部同時送出，容易碰到 <a href="../../reference/glossary.html#g-rate-limit">429</a>；其中一條失敗，也不能默默當成沒問題。打開 <code>exercise.ts</code>，完成兩個函式。這是前五課最像後端面試的一題。</p>
 <h3>第一個：mapLimit(items, limit, fn)</h3>
 <p>對每個項目執行 <code>fn</code>，同時進行的最多 <code>limit</code> 個。結果的順序要和輸入一樣：</p>
 <pre data-lang="ts">// 三個項目分別要等 20、1、5 毫秒，回傳兩倍
@@ -214,8 +214,8 @@ await mapLimit([20, 1, 5], 3, async (ms) =&gt; (await sleep(ms), ms * 2));
 <div class="note"><p><b>想一想：分批也會通過測試，差在哪裡？</b></p><p>另一種寫法是一次取 3 個，用 <code>Promise.all</code> 等這批完成，再取下 3 個。5 項測試都會過，但每一批都要等最慢的那個。一個要 10 秒、另外兩個要 1 秒時，兩個櫃檯會空等 9 秒。領號碼的寫法則會立刻接下一個。</p></div>
 
 <h2>回想前幾課</h2>
-<p>1. M0-03 的「擬大綱、寫公告、翻譯」能改成平行嗎？<br>2. M0-04 有些信同時包含退款和技術問題，現在你會怎麼處理？<br>3. <code>guardedAnswer</code> 的把關，和 M0-03 的 gate 有什麼不同？</p>
-<details><summary>看答案</summary><ol><li>不能。每一步都需要前一步的輸出，彼此不獨立。但如果要翻成五種語言，那五次翻譯可以平行。</li><li>先拆出每個問題，再用 sectioning 分別走各自的分支，最後合併成一封回信。</li><li>Gate 是寫死的程式規則，夾在兩步之間，通過才做下一步。這裡的判斷由模型做，因為「威脅」寫不成固定規則；而且和回答同時進行，不是排在前面。最後強制執行的，兩者都是程式。</li></ol></details>
+<p>1. M0-03 的「擬大綱、寫公告、翻譯」能改成平行嗎？<br>2. M0-04 有些信同時包含退款和技術問題，現在你會怎麼處理？<br>3. <code>guardedAnswer</code> 的把關，和 M0-03 的 <a href="../../reference/glossary.html#g-gate">gate</a> 有什麼不同？</p>
+<details><summary>看答案</summary><ol><li>不能。每一步都需要前一步的輸出，彼此不獨立。但如果要翻成五種語言，那五次翻譯可以平行。</li><li>先拆出每個問題，再用 <a href="../../reference/glossary.html#g-sectioning">sectioning</a> 分別走各自的分支，最後合併成一封回信。</li><li>Gate 是寫死的程式規則，夾在兩步之間，通過才做下一步。這裡的判斷由模型做，因為「威脅」寫不成固定規則；而且和回答同時進行，不是排在前面。最後強制執行的，兩者都是程式。</li></ol></details>
 
 <h2>接下來</h2>
 <p>這課要同時做哪幾件事，都是你事先寫好的。如果要看過輸入，才知道該拆成幾件事呢？<a href="06-orchestrator-workers.html">M0-06</a> 會把「怎麼拆」也交給模型，並直接使用你剛寫的 <code>mapLimit</code>。</p>

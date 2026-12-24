@@ -6,8 +6,8 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-orchestrator-workers">原文（選讀）</a></nav>
 <main>
 <h1>要做哪些事，由模型看過才決定</h1>
-<p class="lead">上一課的分工寫死在程式裡。但有些工作，不看內容就不知道要分成幾件。Orchestrator-workers 由一個 LLM 依輸入拆出任務，交給多個 worker 執行，再合併結果。學完後，你能判斷何時需要動態分工、檢查模型寫的計畫，並讓單一失敗不拖垮全部。</p>
-<p>先備知識：<a href="05-parallelization.html">M0-05</a> 的 sectioning 與 <code>mapLimit</code>，以及 <a href="03-prompt-chaining.html">M0-03</a> 的 gate。</p>
+<p class="lead">上一課的分工寫死在程式裡。但有些工作，不看內容就不知道要分成幾件。<a href="../../reference/glossary.html#g-orchestrator-workers">Orchestrator-workers</a> 由一個 LLM 依輸入拆出任務，交給多個 <a href="../../reference/glossary.html#g-worker">worker</a> 執行，再合併結果。學完後，你能判斷何時需要動態分工、檢查模型寫的計畫，並讓單一失敗不拖垮全部。</p>
+<p>先備知識：<a href="05-parallelization.html">M0-05</a> 的 <a href="../../reference/glossary.html#g-sectioning">sectioning</a> 與 <code>mapLimit</code>，以及 <a href="03-prompt-chaining.html">M0-03</a> 的 <a href="../../reference/glossary.html#g-gate">gate</a>。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -25,12 +25,12 @@
 <li>「會員常見問題」寫著「一週內」，也要改，但搜尋「7 天」找不到它。</li>
 <li>「運費說明」沒有提到期限，不用改。</li>
 </ul>
-<p>下個月換成免運門檻調整，要改的又是另外幾篇。用上一課的 sectioning，你得在程式裡寫好清單，但這份清單每次都不同。要讀過內容才知道。</p>
+<p>下個月換成免運門檻調整，要改的又是另外幾篇。用上一課的 <a href="../../reference/glossary.html#g-sectioning">sectioning</a>，你得在程式裡寫好清單，但這份清單每次都不同。要讀過內容才知道。</p>
 <p>讓一次呼叫讀完所有文章、全部改好呢？文章一多，輸出會很長，容易漏改，也容易順手動到不該動的地方。其中一篇改壞，還得全部重來。</p>
 
 <h2>做法：規劃、執行、彙整</h2>
 <figure><img src="../../assets/img/orchestrator-workers.png" width="2401" height="1000" alt="Orchestrator-workers：輸入進入 orchestrator，以虛線分派給三個 LLM 呼叫，再由 synthesizer 彙整後輸出">
-<figcaption>虛線表示要開哪些 LLM Call，由 Orchestrator 當場決定。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-orchestrator-workers">Building effective agents</a></figcaption></figure>
+<figcaption>虛線表示要開哪些 LLM Call，由 <a href="../../reference/glossary.html#g-orchestrator">Orchestrator</a> 當場決定。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-orchestrator-workers">Building effective agents</a></figcaption></figure>
 <h3>1. Orchestrator 寫出計畫</h3>
 <p>你的程式把變更內容和所有文章送給模型，並用 <a href="../../reference/glossary.html#g-structured-outputs">structured outputs</a> 要求它回傳任務清單。注意，它<b>只規劃，不動手改</b>。回覆的文字是：</p>
 <pre data-lang="json">{
@@ -39,7 +39,7 @@
     { "article": "會員常見問題", "instruction": "把一週改成 14 天" }
   ]
 }</pre>
-<p>這份 JSON 只是一段文字。沒有任何 worker 因此啟動，要等你的程式讀出來，才會開始執行。</p>
+<p>這份 JSON 只是一段文字。沒有任何 <a href="../../reference/glossary.html#g-worker">worker</a> 因此啟動，要等你的程式讀出來，才會開始執行。</p>
 <h3>2. 程式檢查計畫，再派給 worker</h3>
 <p>確認文章都存在、沒有重複、數量合理之後，程式替每個任務各呼叫一次模型。第一個 worker 收到的訊息是：</p>
 <pre data-lang="text">指示：把 7 天改成 14 天
@@ -56,7 +56,7 @@
 <p>兩者都會同時開好幾個呼叫，形狀幾乎一樣。關鍵不在有沒有平行，而在<b>誰決定要切成哪幾塊</b>：</p>
 <figure><img src="../../assets/img/fixed-vs-dynamic.svg" width="1000" height="510" alt="上半：parallelization 由程式的固定清單產生三項檢查，再由程式合併。下半：orchestrator-workers 由 LLM 看過輸入寫出計畫，經過程式檢查後，產生數量不固定的任務，再由 LLM 彙整">
 <figcaption>下半多了兩個 LLM 呼叫（計畫與彙整），以及一道檢查計畫的程式。</figcaption></figure>
-<blockquote><p>原文：它的形狀和 parallelization 相似，關鍵差別是<b>彈性</b>。子任務<b>不是事先定義</b>，而是由 orchestrator 依照輸入決定。</p></blockquote>
+<blockquote><p>原文：它的形狀和 <a href="../../reference/glossary.html#g-parallelization">parallelization</a> 相似，關鍵差別是<b>彈性</b>。<a href="../../reference/glossary.html#g-subtask">子任務</a><b>不是事先定義</b>，而是由 <a href="../../reference/glossary.html#g-orchestrator">orchestrator</a> 依照輸入決定。</p></blockquote>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="parallelization 與 orchestrator-workers 比較表"><table style="min-width:580px"><thead><tr><th style="width:130px"></th><th>Parallelization</th><th>Orchestrator-workers</th></tr></thead><tbody>
 <tr><td><b>誰決定子任務</b></td><td>你，寫程式的時候</td><td>模型，每次執行的時候</td></tr>
 <tr><td><b>數量</b></td><td>固定，或依明確的規則</td><td>每次不同，可能是 0</td></tr>
@@ -67,34 +67,34 @@
 
 <h2>兩個適合的例子</h2>
 <h3>跨檔案的程式修改</h3>
-<p>需求是「使用者可以更改 email」。Orchestrator 讀過需求和相關程式，列出：加一個 migration、改 service、加 API、補測試。換成「修正首頁錯字」，它可能只列一項。原文舉的正是這種例子：要改幾個檔案、每個檔案怎麼改，都取決於任務。</p>
-<p>要小心的是，這些任務常常彼此相關。API 的 worker 要知道 service 的函式叫什麼名字。所以計畫裡要先寫清楚共同的約定，或把有相依的部分排成先後。</p>
+<p>需求是「使用者可以更改 email」。<a href="../../reference/glossary.html#g-orchestrator">Orchestrator</a> 讀過需求和相關程式，列出：加一個 migration、改 service、加 API、補測試。換成「修正首頁錯字」，它可能只列一項。原文舉的正是這種例子：要改幾個檔案、每個檔案怎麼改，都取決於任務。</p>
+<p>要小心的是，這些任務常常彼此相關。API 的 <a href="../../reference/glossary.html#g-worker">worker</a> 要知道 service 的函式叫什麼名字。所以計畫裡要先寫清楚共同的約定，或把有相依的部分排成先後。</p>
 <h3>多來源的資料蒐集</h3>
 <p>問題是「競品的退貨政策和我們差在哪裡？」Orchestrator 決定要查哪幾家、各查什麼，worker 各自整理一家，最後彙整成一張比較。換一個問題，要查的來源就完全不同。</p>
-<p>這類工作的子任務天生獨立，很適合這個 pattern。前提是彙整的步驟要能處理互相矛盾的資料，而不是照單全收。</p>
+<p>這類工作的<a href="../../reference/glossary.html#g-subtask">子任務</a>天生獨立，很適合這個 pattern。前提是彙整的步驟要能處理互相矛盾的資料，而不是照單全收。</p>
 
 <h2>彈性的代價</h2>
 <ul>
 <li><b>成本不固定。</b>N 個任務要呼叫 N + 2 次。2 個任務是 4 次，10 個任務是 12 次。沒有上限的話，模型某天拆出 80 個任務，你要到帳單來了才知道。所以程式要設任務上限，而不是只在 prompt 裡寫「不要太多」。</li>
-<li><b>延遲至少三段。</b>規劃、執行、彙整要依序進行。就算 worker 全部平行，也要等三次。</li>
+<li><b>延遲至少三段。</b>規劃、執行、彙整要依序進行。就算 <a href="../../reference/glossary.html#g-worker">worker</a> 全部平行，也要等三次。</li>
 <li><b>計畫會漏。</b>漏掉的任務不會有錯誤訊息，你只會看到一份看起來很完整的結果。能用程式再檢查一次的，就再檢查一次。</li>
 <li><b>Worker 看不到彼此。</b>格式和用詞可能不一致，要靠指示寫清楚，或在彙整時發現。</li>
 </ul>
 <h3>什麼時候不要用？</h3>
 <ul>
-<li><b>每次的拆法都一樣。</b>看十次執行的計畫，如果幾乎相同，就把清單寫進程式，改用 parallelization。可以省下規劃那一次呼叫，也不再有漏掉的風險。</li>
-<li><b>子任務要照順序，而且順序固定。</b>用 prompt chaining。</li>
+<li><b>每次的拆法都一樣。</b>看十次執行的計畫，如果幾乎相同，就把清單寫進程式，改用 <a href="../../reference/glossary.html#g-parallelization">parallelization</a>。可以省下規劃那一次呼叫，也不再有漏掉的風險。</li>
+<li><b><a href="../../reference/glossary.html#g-subtask">子任務</a>要照順序，而且順序固定。</b>用 <a href="../../reference/glossary.html#g-prompt-chaining">prompt chaining</a>。</li>
 <li><b>一次呼叫就做得完。</b>只有三篇短文，直接請模型改好，可能更快也更一致。</li>
-<li><b>下一步要看上一步的結果才知道。</b>Orchestrator 只在開頭規劃一次。如果需要邊做邊改計畫，那是 agent，M0-08 會談。</li>
+<li><b>下一步要看上一步的結果才知道。</b><a href="../../reference/glossary.html#g-orchestrator">Orchestrator</a> 只在開頭規劃一次。如果需要邊做邊改計畫，那是 agent，M0-08 會談。</li>
 </ul>
-<div class="note"><p><b>補充：之後還會遇到很像的東西</b></p><p>Module 1 會介紹 sub-agent，也是一個主要的模型把工作交出去。兩者的重點不同：這課關心的是<b>任務怎麼拆、怎麼派</b>；那裡關心的是<b>把冗長的搜尋過程隔離在外面</b>，不讓它塞滿主要對話。現在只要知道名字相近、目的不同就好。</p></div>
+<div class="note"><p><b>補充：之後還會遇到很像的東西</b></p><p>Module 1 會介紹 <a href="../../reference/glossary.html#g-sub-agent">sub-agent</a>，也是一個主要的模型把工作交出去。兩者的重點不同：這課關心的是<b>任務怎麼拆、怎麼派</b>；那裡關心的是<b>把冗長的搜尋過程隔離在外面</b>，不讓它塞滿主要對話。現在只要知道名字相近、目的不同就好。</p></div>
 
 <h2>對照程式碼</h2>
 <h3>檔案導覽</h3>
 <p>都在 <code>code/00-foundations/06-orchestrator-workers/</code>，建議照這個順序讀：</p>
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
 <tr><td><code>main.ts</code></td><td>更新說明文章的完整流程。先讀這份</td></tr>
-<tr><td><code>main.test.ts</code></td><td>4 項測試：任務數量、worker 看得到什麼、提早結束、擋下不合理的計畫</td></tr>
+<tr><td><code>main.test.ts</code></td><td>4 項測試：任務數量、<a href="../../reference/glossary.html#g-worker">worker</a> 看得到什麼、提早結束、擋下不合理的計畫</td></tr>
 <tr><td><code>exercise.ts</code></td><td>你要完成的練習：找出漏掉的文章、處理部分失敗</td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 5 項驗收條件</td></tr>
 <tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
@@ -112,7 +112,7 @@
 <ul>
 <li><b>計畫的品質。</b>真的模型可能漏掉「一週內」那篇，也可能把不相關的文章列進來。劇本裡的計畫是你寫的。</li>
 <li><b>Worker 不聽話。</b>可能順手改了其他句子，或在全文前面加一句「以下是修改後的版本」。</li>
-<li><b>逾時與 429。</b>任務越多越容易遇到，練習的 <code>runWorkers</code> 就是要處理它。</li>
+<li><b>逾時與 <a href="../../reference/glossary.html#g-rate-limit">429</a>。</b>任務越多越容易遇到，練習的 <code>runWorkers</code> 就是要處理它。</li>
 </ul>
 
 <h3>逐段解析 main.ts</h3>
@@ -130,7 +130,7 @@ return tasks;</pre>
 <li><b>不能重複。</b>兩個 worker 改同一篇，後完成的會蓋掉先完成的。<code>Set</code> 會去掉重複，所以數量不同就代表有重複。</li>
 <li><b>不能太多。</b><code>MAX_TASKS</code> 是 10。這道檢查在任何 worker 開始之前，所以超過時只花了一次呼叫的錢。</li>
 </ol>
-<p>這三行就是 M0-03 的 gate。沒通過就直接丟出錯誤，由呼叫的一方決定要重試還是找真人。</p>
+<p>這三行就是 M0-03 的 <a href="../../reference/glossary.html#g-gate">gate</a>。沒通過就直接丟出錯誤，由呼叫的一方決定要重試還是找真人。</p>
 
 <p><b>第二段：worker。</b></p>
 <pre data-lang="ts">export function rewrite(llm: Llm, task: Task, original: string): Promise&lt;string&gt; {
@@ -158,17 +158,17 @@ return { drafts, summary };</pre>
 <li>沒有任務就提早結束，不必花錢彙整空的結果。</li>
 <li>用上一課的 <code>mapLimit</code>，最多同時 3 個。</li>
 <li>把任務和結果配對成「文章名稱 → 新內容」。這裡依賴 <code>mapLimit</code> 保證結果順序和輸入相同，否則會把 A 的內容配給 B。</li>
-<li>彙整者拿到變更內容和所有草稿。</li>
+<li><a href="../../reference/glossary.html#g-synthesizer">彙整者</a>拿到變更內容和所有草稿。</li>
 </ol>
 <p>回傳的是<b>草稿</b>，程式沒有直接覆蓋文章。最後由人審核再發布，計畫漏掉或 worker 改錯時，還有機會發現。</p>
 <p>三個階段的順序都寫在程式裡。模型決定的只有中間有哪些任務。</p>
 
 <h2>確認你真的懂了</h2>
-<p>判斷的方法：寫程式的當下，你能不能列出所有子任務，或寫出拆分的規則？可以，就不需要 orchestrator。</p>
+<p>判斷的方法：寫程式的當下，你能不能列出所有<a href="../../reference/glossary.html#g-subtask">子任務</a>，或寫出拆分的規則？可以，就不需要 <a href="../../reference/glossary.html#g-orchestrator">orchestrator</a>。</p>
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：補上 main.ts 的兩個弱點</h2>
-<p><code>main.ts</code> 有兩個問題。計畫漏掉文章時沒有人知道；一個 worker 失敗，<code>mapLimit</code> 就會丟出錯誤，其他改好的也拿不到。打開 <code>exercise.ts</code>，完成兩個函式。</p>
+<p><code>main.ts</code> 有兩個問題。計畫漏掉文章時沒有人知道；一個 <a href="../../reference/glossary.html#g-worker">worker</a> 失敗，<code>mapLimit</code> 就會丟出錯誤，其他改好的也拿不到。打開 <code>exercise.ts</code>，完成兩個函式。</p>
 <h3>第一個：missedArticles(articles, tasks, pattern)</h3>
 <p>用程式再檢查一次計畫。找出「內容符合 <code>pattern</code>，卻沒有任務」的文章，依原本的順序回傳名稱：</p>
 <pre data-lang="ts">const articles = {
@@ -212,8 +212,8 @@ p.test("7 天");  // false！</pre>
 </ul>
 
 <h2>回想前幾課</h2>
-<p>1. 任務由模型決定，為什麼原文仍把它歸在 workflow？<br>2. <code>plan()</code> 裡的檢查，相當於 M0-03 的什麼？<br>3. 為什麼 worker 一次最多同時 3 個，而不是全部？</p>
-<details><summary>看答案</summary><ol><li>規劃、執行、彙整這三個階段和順序都寫死在程式裡，模型只決定中間有哪些任務。它做完一次計畫就結束，不會看了結果再決定下一步。這是 workflow 裡最接近 agent 的一種。</li><li>Gate。同樣是用程式擋住不合格的輸出，不讓錯誤流到下一步。</li><li>避免瞬間送出太多請求而收到 429。任務數量由模型決定，所以更需要由程式控制併發。</li></ol></details>
+<p>1. 任務由模型決定，為什麼原文仍把它歸在 <a href="../../reference/glossary.html#g-workflow">workflow</a>？<br>2. <code>plan()</code> 裡的檢查，相當於 M0-03 的什麼？<br>3. 為什麼 <a href="../../reference/glossary.html#g-worker">worker</a> 一次最多同時 3 個，而不是全部？</p>
+<details><summary>看答案</summary><ol><li>規劃、執行、彙整這三個階段和順序都寫死在程式裡，模型只決定中間有哪些任務。它做完一次計畫就結束，不會看了結果再決定下一步。這是 workflow 裡最接近 agent 的一種。</li><li><a href="../../reference/glossary.html#g-gate">Gate</a>。同樣是用程式擋住不合格的輸出，不讓錯誤流到下一步。</li><li>避免瞬間送出太多請求而收到 <a href="../../reference/glossary.html#g-rate-limit">429</a>。任務數量由模型決定，所以更需要由程式控制併發。</li></ol></details>
 
 <h2>接下來</h2>
 <p>到目前為止，每一次產出都只檢查能不能寫成規則的部分。「這封信夠不夠誠懇」這種標準，程式檢查不了。<a href="07-evaluator-optimizer.html">M0-07</a> 會用另一次模型呼叫來評估，再把意見交回去修改。</p>

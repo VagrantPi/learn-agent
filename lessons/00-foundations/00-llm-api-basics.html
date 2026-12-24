@@ -47,7 +47,7 @@ content-type: application/json
 <p><b>API key</b> 是識別身分與計費的密鑰，只能放在後端。用 SDK 時，前面那幾行標頭會自動加上，你只要處理 JSON。</p>
 <table><thead><tr><th>欄位</th><th>意思</th></tr></thead><tbody>
 <tr><td><code>model</code></td><td>要用哪一個模型。不同模型的能力、速度和價格不同。</td></tr>
-<tr><td><code>max_tokens</code></td><td>這次最多輸出多少 token。這是硬上限，到了就會直接截斷，不會幫你把話說完。</td></tr>
+<tr><td><code>max_tokens</code></td><td>這次最多輸出多少 <a href="../../reference/glossary.html#g-token">token</a>。這是硬上限，到了就會直接截斷，不會幫你把話說完。</td></tr>
 <tr><td><code>system</code></td><td>你給模型的整體指示，叫做 <b>system prompt</b>：它是什麼角色、要遵守什麼規則、有哪些背景資料。像服務的設定檔，由開發者寫，不是使用者寫的。</td></tr>
 <tr><td><code>messages</code></td><td>對話內容，依時間順序排列的陣列。</td></tr>
 <tr><td><code>role</code></td><td>這則訊息是誰說的。<code>user</code> 是你的後端送進去的內容，<code>assistant</code> 是模型之前的回覆。</td></tr>
@@ -71,7 +71,7 @@ content-type: application/json
 <table><thead><tr><th><code>stop_reason</code></th><th>發生什麼事</th><th>你的程式該做什麼</th></tr></thead><tbody>
 <tr><td><code>end_turn</code></td><td>模型說完了</td><td>使用回答</td></tr>
 <tr><td><code>max_tokens</code></td><td>撞到輸出上限，話說到一半</td><td>當成不完整。提高上限再試，不要直接顯示給客人</td></tr>
-<tr><td><code>tool_use</code></td><td>模型要求你呼叫函式</td><td>執行，再把結果送回去。這課後半的主題</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-tool-use"><code>tool_use</code></a></td><td>模型要求你呼叫函式</td><td>執行，再把結果送回去。這課後半的主題</td></tr>
 <tr><td><code>refusal</code></td><td>模型拒絕回答</td><td>準備另一種回應，例如轉給真人</td></tr>
 </tbody></table>
 <p class="soft">這是最常遇到的四種，不是全部。所以程式要寫成「只有 <code>end_turn</code> 才當成完整回答」，而不是「只要不是 <code>max_tokens</code> 就沒問題」。</p>
@@ -91,7 +91,7 @@ content-type: application/json
 <p>這個設計帶來兩個直接的後果：</p>
 <ul>
 <li><b>對話越長，每次請求越貴、越慢。</b>第 1 輪送 1 則訊息，第 2 輪送 3 則，第 3 輪送 5 則。前面的內容每一輪都要重新計費。</li>
-<li><b>對話不能無限長。</b><code>system</code>、所有 <code>messages</code>、工具說明，加上模型的輸出，全部要放得進 context window。這些一起被模型讀到的內容，統稱為 <b>context</b>。有些模型的上限是 100 萬 token，看起來很大，但放得下不代表該放，Module 1 會談怎麼取捨。</li>
+<li><b>對話不能無限長。</b><code>system</code>、所有 <code>messages</code>、工具說明，加上模型的輸出，全部要放得進 <a href="../../reference/glossary.html#g-context-window">context window</a>。這些一起被模型讀到的內容，統稱為 <b>context</b>。有些模型的上限是 100 萬 <a href="../../reference/glossary.html#g-token">token</a>，看起來很大，但放得下不代表該放，Module 1 會談怎麼取捨。</li>
 </ul>
 <p>它也帶來一個好處：狀態完全在你手上。你可以換一台機器處理下一次請求，可以重播某一段對話來除錯，也可以在測試裡直接準備任何一段歷史。</p>
 
@@ -230,7 +230,7 @@ if (response.stop_reason === "tool_use") {
   ],
   "stop_reason": "end_turn"
 }</pre>
-<p><code>stop_reason</code> 變成 <code>end_turn</code>，流程結束。客人只看到最後這一句，但你付了兩次請求的費用，客人也等了兩次的時間。</p>
+<p><a href="../../reference/glossary.html#g-stop-reason"><code>stop_reason</code></a> 變成 <code>end_turn</code>，流程結束。客人只看到最後這一句，但你付了兩次請求的費用，客人也等了兩次的時間。</p>
 
 <h3>工具失敗的時候</h3>
 <p>客人打錯編號，問的是訂單 999。查詢失敗時，不要讓整個請求回傳 500，而是把錯誤也當成一種結果送回去：</p>
@@ -263,8 +263,8 @@ export type Reply =
 export type Llm = (request: Request) =&gt; Promise&lt;Reply&gt;;</pre>
 <p>這三個都只是型別，看起來複雜，其實是從 SDK 的型別裡挑欄位：</p>
 <ul>
-<li><code>Request</code> 是請求的 JSON，用 <code>Omit</code> 拿掉 <code>model</code> 和 <code>max_tokens</code>，因為這兩個固定，不想每次都寫。</li>
-<li><code>Reply</code> 是回應的 JSON，用 <code>Pick</code> 只留下 <code>content</code> 和 <code>stop_reason</code>。<code>Partial</code> 表示 <code>usage</code> 可有可無，因為假模型不會提供。</li>
+<li><code>Request</code> 是請求的 JSON，用 <code>Omit</code> 拿掉 <code>model</code> 和 <a href="../../reference/glossary.html#g-max-tokens"><code>max_tokens</code></a>，因為這兩個固定，不想每次都寫。</li>
+<li><code>Reply</code> 是回應的 JSON，用 <code>Pick</code> 只留下 <code>content</code> 和 <a href="../../reference/glossary.html#g-stop-reason"><code>stop_reason</code></a>。<code>Partial</code> 表示 <code>usage</code> 可有可無，因為<a href="../../reference/glossary.html#g-fake-llm">假模型</a>不會提供。</li>
 <li><code>Llm</code> 是一個函式：收請求、回傳回應。<b>這是最重要的一行。</b>所有課程的程式都只依賴這個型別，不管背後是真的 API 還是假的。這就是你熟悉的依賴注入。</li>
 </ul>
 <pre data-lang="ts">export const claude: Llm = (request) =&gt; {
@@ -326,8 +326,8 @@ export type Llm = (request: Request) =&gt; Promise&lt;Reply&gt;;</pre>
 <tr><td><code>model</code>、<code>max_tokens</code></td><td><code>claude()</code> 裡固定的值</td></tr>
 <tr><td><code>tools[]</code> 的一個元素</td><td><code>tool.spec</code></td></tr>
 <tr><td>回應的 <code>content</code>、<code>stop_reason</code></td><td><code>reply.content</code>、<code>reply.stop_reason</code></td></tr>
-<tr><td><code>tool_use</code> 的 <code>id</code>、<code>name</code>、<code>input</code></td><td><code>runTools</code> 裡的 <code>call.id</code>、<code>call.name</code>、<code>call.input</code></td></tr>
-<tr><td>含有 <code>tool_result</code> 的訊息</td><td><code>runTools()</code> 的回傳值</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-tool-use"><code>tool_use</code></a> 的 <code>id</code>、<code>name</code>、<code>input</code></td><td><code>runTools</code> 裡的 <code>call.id</code>、<code>call.name</code>、<code>call.input</code></td></tr>
+<tr><td>含有 <a href="../../reference/glossary.html#g-tool-result"><code>tool_result</code></a> 的訊息</td><td><code>runTools()</code> 的回傳值</td></tr>
 </tbody></table>
 
 <h2>假模型：不連網路，怎麼測試？</h2>
@@ -348,7 +348,7 @@ export type Llm = (request: Request) =&gt; Promise&lt;Reply&gt;;</pre>
 };</pre>
 <ul>
 <li><code>call_1</code> 從這裡來：工單編號是「<code>call_</code> 加上第幾次呼叫」。</li>
-<li><code>llm.requests</code> 保存每一次收到的請求，測試就靠它檢查「第 2 趟有沒有帶著正確的 <code>tool_result</code>」。</li>
+<li><code>llm.requests</code> 保存每一次收到的請求，測試就靠它檢查「第 2 趟有沒有帶著正確的 <a href="../../reference/glossary.html#g-tool-result"><code>tool_result</code></a>」。</li>
 <li>用 <code>structuredClone</code> 複製，是因為 <code>messages</code> 陣列之後還會繼續增加。不複製的話，之前的紀錄也會跟著變。</li>
 </ul>
 <p>把一次執行中的每個請求、回應和工具呼叫都記下來，這種完整的紀錄叫做 <b>trace</b>。能不能從外部的紀錄看出系統內部發生什麼事，叫做 <b>observability（可觀測性）</b>。這兩個詞和後端監控的用法相同，M0-10 會用在正式環境。</p>
@@ -356,7 +356,7 @@ export type Llm = (request: Request) =&gt; Promise&lt;Reply&gt;;</pre>
 <h3>假模型省略了什麼？</h3>
 <table><thead><tr><th>真實世界的問題</th><th>假模型</th><th>實際上要怎麼處理</th></tr></thead><tbody>
 <tr><td>網路斷線、逾時</td><td>永遠立刻成功</td><td>官方 SDK 預設重試 2 次，每次等久一點再試，這種做法叫 <b>backoff</b></td></tr>
-<tr><td>429：呼叫太頻繁，超過 <b>rate limit</b>（速率限制）</td><td>沒有上限</td><td>控制同時送出的數量，M0-05 會練習</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-rate-limit">429</a>：呼叫太頻繁，超過 <b>rate limit</b>（速率限制）</td><td>沒有上限</td><td>控制同時送出的數量，M0-05 會練習</td></tr>
 <tr><td>529：服務暫時過載</td><td>不會發生</td><td>SDK 會重試；一直失敗時，要有備用的回應</td></tr>
 <tr><td>費用</td><td>免費，也沒有 <code>usage</code></td><td>記錄每次的 <code>usage</code>，M0-10 會計算成本</td></tr>
 <tr><td>參數缺漏、型別錯誤，或不是合法的 JSON</td><td>只有你寫進劇本才會發生</td><td>每次都驗證。測試裡也要故意寫幾個壞的劇本</td></tr>
@@ -399,10 +399,10 @@ node --test 00-foundations/02-augmented-llm/main.test.ts</pre>
 }</pre>
 <details><summary>寫完再看答案</summary>
 <ol>
-<li>看到 <code>stop_reason</code> 是 <code>tool_use</code>，知道還沒結束。「我來查一下」只是過程，不是最後的答案。</li>
+<li>看到 <a href="../../reference/glossary.html#g-stop-reason"><code>stop_reason</code></a> 是 <a href="../../reference/glossary.html#g-tool-use"><code>tool_use</code></a>，知道還沒結束。「我來查一下」只是過程，不是最後的答案。</li>
 <li>執行 <code>t1</code>，得到訂單狀態。</li>
 <li><code>t2</code> 缺少 <code>order_id</code>，不能執行。準備一個 <code>is_error: true</code> 的結果，說明缺少哪個參數。</li>
-<li>送出第 2 趟，<code>messages</code> 有三則：客人的問題、上面這整段回應（包含文字區塊）、一則 <code>user</code> 訊息，裡面有 <code>t1</code> 和 <code>t2</code> 兩個 <code>tool_result</code>。</li>
+<li>送出第 2 趟，<code>messages</code> 有三則：客人的問題、上面這整段回應（包含文字區塊）、一則 <code>user</code> 訊息，裡面有 <code>t1</code> 和 <code>t2</code> 兩個 <a href="../../reference/glossary.html#g-tool-result"><code>tool_result</code></a>。</li>
 </ol>
 <p>最常見的錯誤是只回覆成功的 <code>t1</code>。每張工單都要有結果，失敗的也一樣。</p></details>
 
@@ -415,7 +415,7 @@ node --test 00-foundations/02-augmented-llm/main.test.ts</pre>
 <dt>護欄</dt><dd>由程式強制執行的限制，例如次數上限、退款要真人核准。像資料庫的 constraint，不管上層怎麼寫都擋得住。</dd>
 <dt>沙盒（sandbox）</dt><dd>和正式環境隔離的執行空間，出錯也不會影響真正的資料。</dd>
 </dl>
-<p>M0-01 的程式片段是虛擬碼，對照方式是：<code>history</code> 就是 <code>messages</code>，<code>reply.toolCall</code> 就是 <code>tool_use</code> 區塊，<code>run()</code> 就是執行工具並產生 <code>tool_result</code>。</p>
+<p>M0-01 的程式片段是虛擬碼，對照方式是：<code>history</code> 就是 <code>messages</code>，<code>reply.toolCall</code> 就是 <a href="../../reference/glossary.html#g-tool-use"><code>tool_use</code></a> 區塊，<code>run()</code> 就是執行工具並產生 <a href="../../reference/glossary.html#g-tool-result"><code>tool_result</code></a>。</p>
 <p>這一課有任何地方看不懂，把那一段貼給我直接問。這裡是地基，值得多花一點時間。</p>
 <p class="soft">延伸閱讀（不讀也能完成後面的課）：Claude 官方文件的 <a href="https://platform.claude.com/docs/en/build-with-claude/working-with-messages">Using the Messages API</a>、<a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls">Handle tool calls</a>、<a href="https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons">Stop reasons</a>、<a href="https://platform.claude.com/docs/en/build-with-claude/context-windows">Context windows</a> 與 <a href="https://platform.claude.com/docs/en/api/errors">Errors</a>。</p>
 </main>

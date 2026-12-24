@@ -6,8 +6,8 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining">原文（選讀）</a></nav>
 <main>
 <h1>把一件難事拆成幾件簡單的事</h1>
-<p class="lead">一次要求模型做太多事，它常會漏掉一項，而且你很難發現。Prompt chaining 讓每次呼叫只做一小步，並在步驟之間用程式把關。這道關卡叫 <b>gate</b>：檢查上一步的輸出，通過才往下走，沒通過就重試或停止。學完後，你能替一條 chain 寫出 gate，不讓錯誤流到下一步。</p>
-<p>先備知識：<a href="01-workflow-vs-agent.html">M0-01</a> 的 workflow，以及 <a href="02-augmented-llm.html">M0-02</a> 的單次呼叫。這課不會用到工具。</p>
+<p class="lead">一次要求模型做太多事，它常會漏掉一項，而且你很難發現。<a href="../../reference/glossary.html#g-prompt-chaining">Prompt chaining</a> 讓每次呼叫只做一小步，並在步驟之間用程式把關。這道關卡叫 <b>gate</b>：檢查上一步的輸出，通過才往下走，沒通過就重試或停止。學完後，你能替一條 chain 寫出 gate，不讓錯誤流到下一步。</p>
+<p>先備知識：<a href="01-workflow-vs-agent.html">M0-01</a> 的 <a href="../../reference/glossary.html#g-workflow">workflow</a>，以及 <a href="02-augmented-llm.html">M0-02</a> 的<a href="../../reference/glossary.html#g-single-call">單次呼叫</a>。這課不會用到工具。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -36,7 +36,7 @@
 
 <h2>拆成一條 chain</h2>
 <figure><img src="../../assets/img/prompt-chaining.png" width="2401" height="1000" alt="Prompt chaining：輸入經過第一個 LLM 呼叫，通過 gate 後依序進入第二、第三個呼叫；沒通過就離開">
-<figcaption>三次呼叫依序執行，第一次之後有一道 gate，沒過就離開。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining">Building effective agents</a></figcaption></figure>
+<figcaption>三次呼叫依序執行，第一次之後有一道 <a href="../../reference/glossary.html#g-gate">gate</a>，沒過就離開。圖：Anthropic，<a href="https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining">Building effective agents</a></figcaption></figure>
 <p>同一份公告，現在分成三步：</p>
 <table><thead><tr><th>步驟</th><th>輸入</th><th>輸出</th></tr></thead><tbody>
 <tr><td>1. 列大綱</td><td>事實</td><td>3 到 5 個重點</td></tr>
@@ -49,9 +49,9 @@
 
 <h3>為什麼拆開通常比較準？</h3>
 <ul>
-<li><b>每次的任務比較簡單。</b>翻譯那一步只要顧好翻譯，不必同時記得字數和語氣。原文說，prompt chaining 的主要目的就是用延遲換取更高的準確度，做法是讓每次呼叫都是更簡單的任務。</li>
+<li><b>每次的任務比較簡單。</b>翻譯那一步只要顧好翻譯，不必同時記得字數和語氣。原文說，<a href="../../reference/glossary.html#g-prompt-chaining">prompt chaining</a> 的主要目的就是用延遲換取更高的準確度，做法是讓每次呼叫都是更簡單的任務。</li>
 <li><b>每一步都能單獨測試。</b>給一份固定的大綱，就能反覆測寫公告的 prompt，不受其他步驟影響。</li>
-<li><b>找得到錯在哪裡。</b>中間輸出都留著，看大綱有沒有補償，就知道是第幾步漏掉的。</li>
+<li><b>找得到錯在哪裡。</b><a href="../../reference/glossary.html#g-intermediate-output">中間輸出</a>都留著，看大綱有沒有補償，就知道是第幾步漏掉的。</li>
 <li><b>可以只重做失敗的那一步。</b></li>
 </ul>
 <p>拆開也有副作用：每一步只看得到前一步給的內容。翻譯那一步不知道原始事實，寫公告那一步也不知道。<b>前面漏掉的，後面不會發現。</b>這就是 gate 存在的理由。</p>
@@ -70,7 +70,7 @@
 <tr><td>禁用詞清單</td><td>有沒有出現「保證」「絕對」這類法務禁止的字</td></tr>
 <tr><td>和來源比對</td><td>原文的每個數字，譯文裡都還在嗎</td></tr>
 </tbody></table>
-<p>為什麼不請另一個模型檢查？因為上面這些都有明確的規則，用程式檢查有三個好處：<b>不花 token</b>、<b>幾乎不用等</b>，而且<b>結果固定</b>，同一份輸出檢查一百次都一樣。你也可以替它寫一般的單元測試。</p>
+<p>為什麼不請另一個模型檢查？因為上面這些都有明確的規則，用程式檢查有三個好處：<b>不花 <a href="../../reference/glossary.html#g-token">token</a></b>、<b>幾乎不用等</b>，而且<b>結果固定</b>，同一份輸出檢查一百次都一樣。你也可以替它寫一般的單元測試。</p>
 
 <h3>Gate 擋不住什麼？</h3>
 <p>它只擋得住你寫得出規則的錯誤。這課的範例檢查大綱有沒有「補償」兩個字，所以這份大綱會<b>通過</b>：</p>
@@ -81,7 +81,7 @@
 <p>還有一些標準寫不成規則，像「語氣夠不夠誠懇」。那才值得多花一次模型呼叫來評估，<a href="07-evaluator-optimizer.html">M0-07</a> 會教。</p>
 
 <h2>沒通過，然後呢？</h2>
-<p>Gate 只負責找出問題，要怎麼處理是另一個決定。有三種選擇，通常會組合使用：</p>
+<p><a href="../../reference/glossary.html#g-gate">Gate</a> 只負責找出問題，要怎麼處理是另一個決定。有三種選擇，通常會組合使用：</p>
 <figure><img src="../../assets/img/gate-branches.svg" width="1000" height="515" alt="流程圖：步驟 1 的輸出進入 gate。通過就進入步驟 2。沒通過而且還有重試次數，就附上問題再做一次；沒有次數了，就改用備用做法，或中止並回報錯誤">
 <figcaption>不管走哪一條，壞資料都不會進入步驟 2。</figcaption></figure>
 <h3>重試：附上哪裡錯了</h3>
@@ -102,12 +102,12 @@
 <p class="soft">3 秒是為了計算方便的假設。實際時間依模型和輸出長度而異，要自己量。</p>
 <p>如果公告是背景工作，多等 9 秒沒有人在意。如果客人正盯著畫面，就要想清楚準確度值不值得。</p>
 <h3>什麼時候適合？</h3>
-<blockquote><p>原文：適合能<b>輕易且乾淨地拆成固定子任務</b>的工作。</p></blockquote>
+<blockquote><p>原文：適合能<b>輕易且乾淨地拆成固定<a href="../../reference/glossary.html#g-subtask">子任務</a></b>的工作。</p></blockquote>
 <p>「固定」是關鍵。你在寫程式的時候，就要知道有哪幾步、順序是什麼。</p>
 <h3>什麼時候不要用？</h3>
 <ul>
-<li><b>單次呼叫已經夠好。</b>先用真實的輸入測過。沒有失敗，就不需要拆。</li>
-<li><b>步驟之間沒有關係。</b>把公告同時翻成英文、日文和韓文，三種翻譯互不影響，排隊執行只是浪費時間。應該同時做，也就是 parallelization（平行執行），<a href="05-parallelization.html">M0-05</a> 會教。</li>
+<li><b><a href="../../reference/glossary.html#g-single-call">單次呼叫</a>已經夠好。</b>先用真實的輸入測過。沒有失敗，就不需要拆。</li>
+<li><b>步驟之間沒有關係。</b>把公告同時翻成英文、日文和韓文，三種翻譯互不影響，排隊執行只是浪費時間。應該同時做，也就是 <a href="../../reference/glossary.html#g-parallelization">parallelization</a>（平行執行），<a href="05-parallelization.html">M0-05</a> 會教。</li>
 <li><b>步驟的數量要看情況。</b>「找出這個 bug 的原因」可能要三步，也可能要二十步，寫不成固定的 chain。</li>
 <li><b>對延遲極度敏感。</b>輸入時的自動完成要在一瞬間回應，等不了三次呼叫。</li>
 <li><b>拆開會遺失必要的資訊。</b>如果第三步常常需要第一步看過的細節，代表切的位置不對。</li>
@@ -117,7 +117,7 @@
 <p>這兩個例子來自原文。「合在一起會怎樣」是我們補充的分析。</p>
 <h3>先列大綱，檢查，再寫全文</h3>
 <p>寫一份技術文件：模型先列大綱，程式檢查必要的章節都在，再依大綱寫全文。</p>
-<p><b>合在一起會怎樣？</b>模型一邊寫一邊決定結構，寫到一半才發現少了「錯誤處理」，已經來不及調整。你也要等整篇寫完才知道結構錯了。大綱只有幾行，在這裡發現錯誤，重做的成本最低。所以 gate 要盡量放在前面。</p>
+<p><b>合在一起會怎樣？</b>模型一邊寫一邊決定結構，寫到一半才發現少了「錯誤處理」，已經來不及調整。你也要等整篇寫完才知道結構錯了。大綱只有幾行，在這裡發現錯誤，重做的成本最低。所以 <a href="../../reference/glossary.html#g-gate">gate</a> 要盡量放在前面。</p>
 <h3>先寫文案，再翻譯</h3>
 <p>行銷文案先用中文寫好，再翻成其他語言，並檢查品牌名稱和數字都還在。</p>
 <p><b>合在一起會怎樣？</b>兩個版本同時產生，內容可能不一致，例如中文說「買一送一」，英文變成「50% off」。分開之後，中文版可以先由人確認，翻譯只需要忠於它。中文不變時，也能只重跑翻譯。</p>
@@ -126,7 +126,7 @@
 <h3>檔案導覽</h3>
 <p>都在 <code>code/00-foundations/03-prompt-chaining/</code>：</p>
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
-<tr><td><code>main.ts</code></td><td>完整的公告 chain，大綱後面有 gate。先讀這份</td></tr>
+<tr><td><code>main.ts</code></td><td>完整的公告 chain，大綱後面有 <a href="../../reference/glossary.html#g-gate">gate</a>。先讀這份</td></tr>
 <tr><td><code>main.test.ts</code></td><td>4 項測試：資料怎麼傳遞、重試、停止、回報所有問題</td></tr>
 <tr><td><code>exercise.ts</code></td><td>你要完成的練習：替翻譯加上 gate</td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 5 項驗收條件</td></tr>
@@ -141,7 +141,7 @@
   "中文",                                // 第 3 次：公告
   "English",                             // 第 4 次：譯文
 );</pre>
-<p>假模型<b>不讀指示</b>。第 3 次回傳「中文」，只因為它排在第三個。所以如果你的程式少重試一次，拿到的就會是錯的那一句，測試就會失敗。如果多呼叫一次，劇本用完，會丟出錯誤。</p>
+<p><a href="../../reference/glossary.html#g-fake-llm">假模型</a><b>不讀指示</b>。第 3 次回傳「中文」，只因為它排在第三個。所以如果你的程式少重試一次，拿到的就會是錯的那一句，測試就會失敗。如果多呼叫一次，劇本用完，會丟出錯誤。</p>
 <p>它省略了網路、認證、等待時間、限流和費用，也不會自己犯錯，所有錯誤都是劇本安排的。測試通過能證明：<b>壞輸出出現時，你的程式會正確處理</b>。它不能證明真的模型多久會漏一次補償，也不能證明重試的說明真的有用。</p>
 
 <h3>逐段解析 main.ts</h3>
@@ -198,7 +198,7 @@
   return { zh, en };
 }</pre>
 <p>輸出交給下一步，就只是把變數傳進下一個函式。<code>makeOutline</code> 丟出錯誤時，後面兩行不會執行，這就是「中止」。</p>
-<p>要降級的話，由呼叫的一方決定，因為只有它知道這份公告有多急。以下是示意，不在檔案裡：</p>
+<p>要<a href="../../reference/glossary.html#g-fallback">降級</a>的話，由呼叫的一方決定，因為只有它知道這份公告有多急。以下是示意，不在檔案裡：</p>
 <pre data-lang="ts">try {
   return await delayNotice(llm, facts);
 } catch (error) {
@@ -211,7 +211,7 @@
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：不讓翻譯弄丟數字</h2>
-<p><code>main.ts</code> 只檢查了大綱。如果翻譯把「補償 100 元」變成「a coupon」，沒有人會發現，直到客人來問。替步驟 3 加上 gate：打開 <code>exercise.ts</code>，完成兩個函式。</p>
+<p><code>main.ts</code> 只檢查了大綱。如果翻譯把「補償 100 元」變成「a coupon」，沒有人會發現，直到客人來問。替步驟 3 加上 <a href="../../reference/glossary.html#g-gate">gate</a>：打開 <code>exercise.ts</code>，完成兩個函式。</p>
 <h3>第一個：missingNumbers(zh, en)</h3>
 <p>這就是 gate。找出中文有、英文沒有的數字，依出現順序，不重複：</p>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="missingNumbers 的輸入與輸出"><table style="min-width:600px"><thead><tr><th>中文</th><th>英文</th><th>結果</th></tr></thead><tbody>
@@ -255,12 +255,12 @@
 <div class="note"><p><b>想一想：這個 gate 也有盲點</b></p><p>如果中文是「1000 元」，英文寫成「1,000」，<code>\d+</code> 會把它切成 <code>1</code> 和 <code>000</code>，於是誤判為遺漏。測試沒有要求處理這種情況，但真實的翻譯很常見。你會怎麼改？改完之後，還有哪些情況會誤判？</p></div>
 
 <h2>回想前兩課</h2>
-<p>1. 公告流程有三次模型呼叫，還會重試。為什麼它仍是 workflow，不是 agent？<br>2. 每步成功率 95%，三步全對的機率大約多少？Gate 改變了什麼？<br>3. 步驟 3 為什麼看不到最初的事實？如果想讓它看到，要改哪裡？</p>
-<details><summary>看答案</summary><ol><li>步驟、順序、重試上限都寫在程式裡，執行前就畫得出所有路徑。模型沒有決定下一步的權力。</li><li>假設各步獨立，0.95 × 0.95 × 0.95 約 86%。Gate 能抓到一部分錯誤並重試，所以整體成功率會提高；抓不到的錯誤仍會往下流。</li><li>API 是無狀態的，<code>ask</code> 每次又只送出一段輸入，所以它只看得到中文公告。想讓它看到事實，就要把事實也寫進那一步的輸入，代價是多花 token。</li></ol></details>
+<p>1. 公告流程有三次模型呼叫，還會重試。為什麼它仍是 <a href="../../reference/glossary.html#g-workflow">workflow</a>，不是 agent？<br>2. 每步成功率 95%，三步全對的機率大約多少？<a href="../../reference/glossary.html#g-gate">Gate</a> 改變了什麼？<br>3. 步驟 3 為什麼看不到最初的事實？如果想讓它看到，要改哪裡？</p>
+<details><summary>看答案</summary><ol><li>步驟、順序、重試上限都寫在程式裡，執行前就畫得出所有路徑。模型沒有決定下一步的權力。</li><li>假設各步獨立，0.95 × 0.95 × 0.95 約 86%。Gate 能抓到一部分錯誤並重試，所以整體成功率會提高；抓不到的錯誤仍會往下流。</li><li>API 是無狀態的，<code>ask</code> 每次又只送出一段輸入，所以它只看得到中文公告。想讓它看到事實，就要把事實也寫進那一步的輸入，代價是多花 <a href="../../reference/glossary.html#g-token">token</a>。</li></ol></details>
 
 <h2>接下來</h2>
 <p>Chain 讓每個輸入都走同一條路。但客服收到的訊息有退款、有技術問題，處理方式完全不同。<a href="04-routing.html">M0-04</a> 會教怎麼先分類，再交給不同的流程。</p>
-<p><b>把你的 <code>exercise.ts</code> 貼給我</b>，或告訴我一個你工作上的多步驟任務，我陪你找出 gate 該放在哪裡。</p>
+<p><b>把你的 <code>exercise.ts</code> 貼給我</b>，或告訴我一個你工作上的多步驟任務，我陪你找出 <a href="../../reference/glossary.html#g-gate">gate</a> 該放在哪裡。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining">Building effective agents</a>〉的 prompt chaining 一節，以及 Anthropic 的<a href="https://platform.claude.com/cookbook/patterns-agents-basic-workflows">範例實作</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
