@@ -6,8 +6,8 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://hamel.dev/blog/posts/llm-judge/">原文（選讀）</a></nav>
 <main>
 <h1>評分的模型，自己也要先考試</h1>
-<p class="lead">有一個評分模型，和真人的判斷有 95% 一致。聽起來可以用了？它可能一個錯都抓不到。這課從 M3-05 找到的一種失敗出發，做一個只管這件事的評分模型，再用真人的標註考它，直到知道它漏抓幾筆、冤枉幾筆。學完後，你能寫出清楚的 judge prompt、把資料切成三份不互相洩漏，並用四個數字判斷它能不能用。</p>
-<p>先備知識：<a href="02-grader-selection-and-design.html">M3-02</a> 的模型評分、<a href="05-error-analysis-and-coding.html">M3-05</a> 的失敗分類表，以及 <a href="../02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04</a> 的誤放行與誤攔截。</p>
+<p class="lead">有一個評分模型，和真人的判斷有 95% 一致。聽起來可以用了？它可能一個錯都抓不到。這課從 M3-05 找到的一種失敗出發，做一個只管這件事的評分模型，再用真人的標註考它，直到知道它漏抓幾筆、冤枉幾筆。學完後，你能寫出清楚的 <a href="../../reference/glossary.html#g-model-grader">judge</a> prompt、把資料切成三份不互相洩漏，並用四個數字判斷它能不能用。</p>
+<p>先備知識：<a href="02-grader-selection-and-design.html">M3-02</a> 的模型評分、<a href="05-error-analysis-and-coding.html">M3-05</a> 的<a href="../../reference/glossary.html#g-failure-taxonomy">失敗分類表</a>，以及 <a href="../02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04</a> 的<a href="../../reference/glossary.html#g-false-accept">誤放行</a>與<a href="../../reference/glossary.html#g-false-reject">誤攔截</a>。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -21,18 +21,18 @@
 </dl>
 
 <h2>問題：95% 一致，卻什麼都沒抓到</h2>
-<p>100 筆客服對話，其中 5 筆真的有問題。有一個 judge 永遠回答「通過」：</p>
+<p>100 筆客服對話，其中 5 筆真的有問題。有一個 <a href="../../reference/glossary.html#g-model-grader">judge</a> 永遠回答「通過」：</p>
 <pre data-lang="text">和真人一致的：95 筆
 壞的抓到幾筆：0 / 5</pre>
-<p>一致率 95%，完全沒有用。這就是類別不平衡：失敗越少，「什麼都說好」看起來就越準。而上線的產品，失敗通常就是少數。</p>
+<p><a href="../../reference/glossary.html#g-agreement-rate">一致率</a> 95%，完全沒有用。這就是類別不平衡：失敗越少，「什麼都說好」看起來就越準。而上線的產品，失敗通常就是少數。</p>
 <p>所以這課不看一個總數，而是看四個。先看兩版 judge 的差別：</p>
 <div class="trace" id="trace"></div>
 <p class="soft">來自 <code>main.ts</code>。Judge 的回答是寫死的劇本，不代表真的模型有多準。</p>
 
 <h2>先決定：這件事值得做 judge 嗎？</h2>
-<p>Judge 是最貴的一種檢查：要一兩百筆標註，要校準，還要持續維護。先問三個問題：</p>
+<p>Judge 是最貴的一種檢查：要一兩百筆標註，要<a href="../../reference/glossary.html#g-evaluator-calibration">校準</a>，還要持續維護。先問三個問題：</p>
 <ol>
-<li><b>程式能判斷嗎？</b>能，就寫 assertion。</li>
+<li><b>程式能判斷嗎？</b>能，就寫 <a href="../../reference/glossary.html#g-assertion">assertion</a>。</li>
 <li><b>改一次 prompt 就會好嗎？</b>先修，看它還會不會出現。</li>
 <li><b>它重要，而且會重複發生嗎？</b>是，才值得。</li>
 </ol>
@@ -57,7 +57,7 @@ pass：其他情況。客人只是生氣，不算。
 <tr><td><b>一個 judge 只抓一種失敗</b></td><td>FAQ 說，最常見的錯誤就是要一個 judge 抓太多種。只問一件事，比較容易和真人一致，沒過時也知道要修哪裡</td></tr>
 <tr><td><b>只回答通過或不通過</b></td><td>「3 分還是 4 分」連兩個人都講不清楚。二選一會逼你把界線想明白</td></tr>
 <tr><td><b>寫出兩邊的定義</b></td><td>什麼算 fail，什麼<b>不算</b>。「只是生氣，不算」就是用來避免冤枉</td></tr>
-<tr><td><b>先評語，再結論</b></td><td>模型一個字一個字產生。先寫理由，結論才會根據理由；反過來，理由只是在替已經說出口的答案辯護</td></tr>
+<tr><td><b>先<a href="../../reference/glossary.html#g-critique">評語</a>，再結論</b></td><td>模型一個字一個字產生。先寫理由，結論才會根據理由；反過來，理由只是在替已經說出口的答案辯護</td></tr>
 <tr><td><b>附上有評語的例子，特別是難分的</b></td><td>原文的經驗是，加上帶評語的範例，和真人的一致程度常常提高 15% 到 20%</td></tr></tbody></table>
 <h3>回傳的格式</h3>
 <pre data-lang="json">{
@@ -68,7 +68,7 @@ pass：其他情況。客人只是生氣，不算。
 <div class="note"><p><b>M3-02 的練習不是用 1 到 5 分嗎？</b></p>
 <p>那個練習要練的是「怎麼把分數和硬性檢查組合起來」。實際開始做時，建議先用通過／不通過。真的需要表達程度，就拆成幾個二選一的問題，例如「有沒有道歉」「有沒有說明入帳時間」。</p></div>
 <h3>給它剛好夠的資料</h3>
-<p>只給判斷這種失敗需要的部分。給太少，它不知道公司規定，只能猜。給太多，整份 50 輪的 trace 會讓它分心，也就是 M1-04 的 context rot。不確定某一段有沒有用，就拿掉它再跑一次，看和真人的一致程度有沒有變差。</p>
+<p>只給判斷這種失敗需要的部分。給太少，它不知道公司規定，只能猜。給太多，整份 50 輪的 <a href="../../reference/glossary.html#g-trace">trace</a> 會讓它分心，也就是 M1-04 的 <a href="../../reference/glossary.html#g-context-rot">context rot</a>。不確定某一段有沒有用，就拿掉它再跑一次，看和真人的一致程度有沒有變差。</p>
 <h3>用哪個模型？</h3>
 <p>和你的產品用同一個模型，通常沒問題，因為工作不同，重點是它和真人合不合。先用能力最強的模型做到可靠，再試便宜的。</p>
 
@@ -104,40 +104,40 @@ pass：其他情況。客人只是生氣，不算。
 <h3>看分歧，再改準則</h3>
 <p>每一筆不一致，都要讀。它有三種可能：</p>
 <ol>
-<li><b>Judge 錯了。</b>「我已經錄音存證了」沒被當成法律行動，就把「存證」寫進定義。</li>
+<li><b><a href="../../reference/glossary.html#g-model-grader">Judge</a> 錯了。</b>「我已經錄音存證了」沒被當成法律行動，就把「存證」寫進定義。</li>
 <li><b>資料不夠。</b>它不知道這位客人早就要求過真人，就要多給前幾輪對話。</li>
-<li><b>真人錯了，或標準沒說清楚。</b>這很常見。Honeycomb 的領域專家 Phillip Carter 發現，讀模型的評語，反而幫他把自己的標準說得更清楚。</li>
+<li><b>真人錯了，或標準沒說清楚。</b>這很常見。Honeycomb 的領域專家 Phillip Carter 發現，讀模型的<a href="../../reference/glossary.html#g-critique">評語</a>，反而幫他把自己的標準說得更清楚。</li>
 </ol>
 <p>第三種就是 <b>criteria drift</b>：沒有人能在看資料之前，把標準完全定好。遇到時更新定義，再回頭重新標註受影響的案例。</p>
-<p>Hamel Husain 協助 Honeycomb 評估「自然語言轉查詢」時，就用試算表來回對照，<b>三輪之後，和專家的一致率超過 90%</b>。原文特別說明，那時敢直接看一致率，是因為資料裡大約一半是失敗的。你的資料不是這樣，就要看四格。</p>
+<p>Hamel Husain 協助 Honeycomb 評估「自然語言轉查詢」時，就用試算表來回對照，<b>三輪之後，和專家的<a href="../../reference/glossary.html#g-agreement-rate">一致率</a>超過 90%</b>。原文特別說明，那時敢直接看一致率，是因為資料裡大約一半是失敗的。你的資料不是這樣，就要看四格。</p>
 <p>先自己讀過分歧，再考慮用工具自動調整 prompt。太早自動化，會錯過「資料沒給」或「標註標錯」這種改 prompt 也沒用的問題。</p>
 
 <h2>做好之後，還要做什麼？</h2>
 <ul>
 <li><b>用它量更多資料</b>，再按功能、客群分開看失敗率，找出集中在哪裡。</li>
 <li><b>定期重考。</b>換模型、改產品、改政策之後，拿新的標註再對一次。</li>
-<li><b>慢慢放手。</b>一開始每筆都由人看過，一致的情況穩定之後，再改成抽查。</li>
+<li><b>慢慢放手。</b>一開始每筆都由人看過，一致的情況穩定之後，再改成<a href="../../reference/glossary.html#g-spot-check">抽查</a>。</li>
 </ul>
 
 <h2>和前面的課有什麼不同？</h2>
 <table><thead><tr><th>課</th><th>重點</th></tr></thead><tbody>
-<tr><td>M0-07</td><td>線上的 evaluator，回饋給模型去改稿</td></tr>
-<tr><td>M2-04</td><td>在一個 sprint 裡，用少量案例挑選 evaluator 的門檻</td></tr>
-<tr><td>M3-02</td><td>三種 grader 怎麼選、怎麼組合</td></tr>
-<tr><td><b>M3-06</b></td><td><b>怎麼從頭打造一個 judge，並證明它可靠</b></td></tr></tbody></table>
+<tr><td>M0-07</td><td>線上的 <a href="../../reference/glossary.html#g-evaluator">evaluator</a>，回饋給模型去改稿</td></tr>
+<tr><td>M2-04</td><td>在一個 <a href="../../reference/glossary.html#g-sprint">sprint</a> 裡，用少量案例挑選 evaluator 的門檻</td></tr>
+<tr><td>M3-02</td><td>三種 <a href="../../reference/glossary.html#g-grader">grader</a> 怎麼選、怎麼組合</td></tr>
+<tr><td><b>M3-06</b></td><td><b>怎麼從頭打造一個 <a href="../../reference/glossary.html#g-model-grader">judge</a>，並證明它可靠</b></td></tr></tbody></table>
 
 <h2>失敗模式</h2>
 <table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
-<tr><td>怎麼改都和真人不合</td><td>一次問太多事，或標準本身不清楚</td><td>拆成幾個 judge。連你都猶豫的案例，先把定義寫清楚</td></tr>
+<tr><td>怎麼改都和真人不合</td><td>一次問太多事，或標準本身不清楚</td><td>拆成幾個 <a href="../../reference/glossary.html#g-model-grader">judge</a>。連你都猶豫的案例，先把定義寫清楚</td></tr>
 <tr><td>Dev 很好，test 很差</td><td>過度配合 dev</td><td>重看準則與範例，改用新的 test 驗證</td></tr>
-<tr><td>評語都是「回覆恰當」</td><td>範例的評語太短</td><td>把範例寫到新同事看得懂</td></tr>
-<tr><td>上線後 judge 都說好，客訴卻增加</td><td>出現了沒有任何 judge 負責的新失敗</td><td>回到 M3-05，重新讀 trace</td></tr></tbody></table>
+<tr><td><a href="../../reference/glossary.html#g-critique">評語</a>都是「回覆恰當」</td><td>範例的評語太短</td><td>把範例寫到新同事看得懂</td></tr>
+<tr><td>上線後 judge 都說好，客訴卻增加</td><td>出現了沒有任何 judge 負責的新失敗</td><td>回到 M3-05，重新讀 <a href="../../reference/glossary.html#g-trace">trace</a></td></tr></tbody></table>
 
 <h2>對照程式碼</h2>
 <h3>檔案導覽</h3>
 <p>都在 <code>code/03-evals-and-patterns/06-llm-as-a-judge-calibration/</code>，建議照這個順序讀：</p>
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
-<tr><td><code>main.ts</code></td><td>三份資料、兩版 prompt、四格表與分歧清單。先讀這份</td></tr>
+<tr><td><code>main.ts</code></td><td>三份資料、兩版 prompt、<a href="../../reference/glossary.html#g-confusion-matrix">四格表</a>與分歧清單。先讀這份</td></tr>
 <tr><td><code>main.test.ts</code></td><td>5 項測試，包含「永遠說通過」的反例</td></tr>
 <tr><td><code>exercise.ts</code></td><td>你要完成的練習：切分、防洩漏、對照、下結論</td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
@@ -145,12 +145,12 @@ pass：其他情況。客人只是生氣，不算。
 
 <h3>哪些是真的，哪些是假的？</h3>
 <table><thead><tr><th></th><th>這裡怎麼做</th><th>真實環境</th></tr></thead><tbody>
-<tr><td>Judge 的回答</td><td><code>fakeLlm</code> 照劇本。<b>就算把 v2 的 prompt 改成亂碼，結果也一樣</b></td><td>取決於模型與 prompt</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-model-grader">Judge</a> 的回答</td><td><code>fakeLlm</code> 照劇本。<b>就算把 v2 的 prompt 改成亂碼，結果也一樣</b></td><td>取決於模型與 prompt</td></tr>
 <tr><td>標註資料</td><td>19 筆人工設計的例子</td><td>每種失敗 100 到 200 筆，由領域專家標註</td></tr>
 <tr><td>v1 到 v2 的進步</td><td>我們寫的劇情</td><td>要跑過才知道，可能要很多輪</td></tr>
 <tr><td>四格表</td><td>真的計算</td><td>一樣</td></tr>
 <tr><td>練習</td><td>沒有模型，直接處理回應的字串</td><td></td></tr></tbody></table>
-<p>所以這課能證明的是<b>校準的流程與計算沒有寫錯</b>，完全不能證明真的 judge 有多準。那必須用你的模型和你的資料去跑。</p>
+<p>所以這課能證明的是<b><a href="../../reference/glossary.html#g-evaluator-calibration">校準</a>的流程與計算沒有寫錯</b>，完全不能證明真的 judge 有多準。那必須用你的模型和你的資料去跑。</p>
 
 <h3>逐段解析 main.ts</h3>
 <p class="soft">以下片段的換行、註解、型別與部分省略和檔案略有不同，邏輯一樣。</p>
@@ -175,7 +175,7 @@ v2Test: await align(llm, PROMPT_V2, TEST),</pre>
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：考一考你的 judge</h2>
-<p>打開 <code>exercise.ts</code>，完成四個函式。它們剛好是校準的四個步驟：</p>
+<p>打開 <code>exercise.ts</code>，完成四個函式。它們剛好是<a href="../../reference/glossary.html#g-evaluator-calibration">校準</a>的四個步驟：</p>
 <table><thead><tr><th>函式</th><th>做什麼</th></tr></thead><tbody>
 <tr><td><code>split</code></td><td>切成三份，擋下重複的題目</td></tr>
 <tr><td><code>findLeaks</code></td><td>找出不該出現在 prompt 裡的案例</td></tr>
@@ -213,20 +213,20 @@ v2Test: await align(llm, PROMPT_V2, TEST),</pre>
 <li>測試 2 顯示「沒有擋下：換了 id 的同一題」：只檢查了 id，或沒有去掉空白。</li>
 <li>測試 3 顯示「dev 和 test 都不可以」：只擋了 test。</li>
 <li>測試 4 顯示「應該是 invalid：大寫」：先轉成小寫，或把不是 pass 的都當成 fail。</li>
-<li>測試 5 顯示「100 筆有 95 筆一致，但壞的一筆都沒抓到」：用了整體的一致率。</li>
+<li>測試 5 顯示「100 筆有 95 筆一致，但壞的一筆都沒抓到」：用了整體的<a href="../../reference/glossary.html#g-agreement-rate">一致率</a>。</li>
 <li>測試 6 顯示「漏抓的分母是壞的案例，不是全部」：除以了總數。</li>
 </ul>
-<p>想看兩版 judge 的四格表與分歧清單，可以執行：</p>
+<p>想看兩版 judge 的<a href="../../reference/glossary.html#g-confusion-matrix">四格表</a>與分歧清單，可以執行：</p>
 <pre data-lang="sh">node 03-evals-and-patterns/06-llm-as-a-judge-calibration/main.ts</pre>
 
 <h2>回想前幾課</h2>
-<p>1. M1-03 的保留任務，對應這課的哪一份資料？為什麼？<br>2. M0-05 的 voting 讓模型投三次票。能解決 judge 不準的問題嗎？<br>3. M3-02 說評分壞了要記成 <code>error</code>。這課的 <code>invalid</code> 也是同樣的道理嗎？</p>
+<p>1. M1-03 的<a href="../../reference/glossary.html#g-held-out">保留任務</a>，對應這課的哪一份資料？為什麼？<br>2. M0-05 的 <a href="../../reference/glossary.html#g-voting">voting</a> 讓模型投三次票。能解決 <a href="../../reference/glossary.html#g-model-grader">judge</a> 不準的問題嗎？<br>3. M3-02 說評分壞了要記成 <code>error</code>。這課的 <code>invalid</code> 也是同樣的道理嗎？</p>
 <details><summary>看答案</summary><ol><li>Test。兩者都不能用來做任何修改，才能告訴你面對新案例的表現。</li><li>只能減少隨機的誤差。如果準則漏寫了「存證算法律行動」，投三次會一起錯。</li><li>是。沒有量到，和量到不好是兩回事。混在一起，你會去修一個其實沒壞的客服。</li></ol></details>
 
 <h2>接下來</h2>
 <p>到這裡，你能找出失敗、量測失敗，也能證明量得準。剩下的問題在時間的兩端：產品還沒上線，沒有真實對話，怎麼開始？上線之後，每天一萬筆，又該看哪些、多久看一次？下一課 <a href="07-synthetic-data-and-production-evals.html">M3-07</a> 把這兩端接起來。</p>
-<p>另外，就算校準過，評分模型還有幾種系統性的偏差：偏好放在前面的答案、偏好比較長的答案、偏好自己寫的答案。<a href="10-judge-biases-and-llm-patterns.html">M3-10</a> 會專門談它們。</p>
-<p><b>挑一種你的失敗模式，寫出「什麼算 fail」和「什麼不算」各兩行</b>，貼給我，我來出三個難分的例子考你的定義。</p>
+<p>另外，就算<a href="../../reference/glossary.html#g-evaluator-calibration">校準</a>過，評分模型還有幾種系統性的偏差：偏好放在前面的答案、偏好比較長的答案、偏好自己寫的答案。<a href="10-judge-biases-and-llm-patterns.html">M3-10</a> 會專門談它們。</p>
+<p><b>挑一種你的<a href="../../reference/glossary.html#g-failure-mode">失敗模式</a>，寫出「什麼算 fail」和「什麼不算」各兩行</b>，貼給我，我來出三個難分的例子考你的定義。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：Hamel Husain〈<a href="https://hamel.dev/blog/posts/llm-judge/">Using LLM-as-a-Judge For Evaluation: A Complete Guide</a>〉（2024-10-29，2026-09-01 更新），以及〈<a href="https://hamel.dev/blog/posts/evals-faq/">AI Evals: Everything You Need to Know</a>〉關於信任自動評估的問答。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>

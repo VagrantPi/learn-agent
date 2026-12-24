@@ -6,8 +6,8 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://hamel.dev/blog/posts/evals/">原文（選讀）</a></nav>
 <main>
 <h1>改了 prompt，怎麼知道真的變好？</h1>
-<p class="lead">修好一個客人的問題，隔天另外三個壞了。再改一次，又換別的壞。這課把評估排成三層：便宜的先跑、貴的後跑，前面沒過就不花後面的錢。再把線上的失敗接回來，變成會越轉越順的飛輪。學完後，你能為自己的產品決定先做哪一層、多久跑一次，並寫出一道會擋下退步的閘門。</p>
-<p>先備知識：<a href="01-eval-anatomy-and-types.html">M3-01</a> 的回歸題組、<a href="02-grader-selection-and-design.html">M3-02</a> 的程式檢查與模型評分，以及 <a href="03-agent-type-evals-and-roadmap.html">M3-03</a> 的建置路線。</p>
+<p class="lead">修好一個客人的問題，隔天另外三個壞了。再改一次，又換別的壞。這課把評估排成三層：便宜的先跑、貴的後跑，前面沒過就不花後面的錢。再把線上的失敗接回來，變成會越轉越順的<a href="../../reference/glossary.html#g-data-flywheel">飛輪</a>。學完後，你能為自己的產品決定先做哪一層、多久跑一次，並寫出一道會擋下退步的閘門。</p>
+<p>先備知識：<a href="01-eval-anatomy-and-types.html">M3-01</a> 的<a href="../../reference/glossary.html#g-regression-eval">回歸題組</a>、<a href="02-grader-selection-and-design.html">M3-02</a> 的程式檢查與<a href="../../reference/glossary.html#g-model-grader">模型評分</a>，以及 <a href="03-agent-type-evals-and-roadmap.html">M3-03</a> 的建置路線。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -46,7 +46,7 @@
 <figcaption>上排決定一個版本能不能上線，下排決定接下來要改什麼。</figcaption></figure>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="三層評估的比較"><table style="min-width:720px"><thead><tr><th></th><th>第一層：單元測試</th><th>第二層：真人與模型評估</th><th>第三層：A/B 測試</th></tr></thead><tbody>
 <tr><td>回答什麼</td><td>有沒有明顯壞掉？</td><td>回答得好不好？</td><td>使用者有沒有真的受益？</td></tr>
-<tr><td>怎麼做</td><td>Assertion</td><td>讀 trace、真人標註、模型評分</td><td>真實流量分兩組</td></tr>
+<tr><td>怎麼做</td><td><a href="../../reference/glossary.html#g-assertion">Assertion</a></td><td>讀 <a href="../../reference/glossary.html#g-trace">trace</a>、真人標註、<a href="../../reference/glossary.html#g-model-grader">模型評分</a></td><td>真實流量分兩組</td></tr>
 <tr><td>多久一次</td><td>每次修改程式或 prompt</td><td>固定的週期</td><td>重大的產品改動之後</td></tr>
 <tr><td>成本</td><td>低</td><td>中</td><td>高</td></tr>
 <tr><td>後端類比</td><td>Unit test</td><td>Staging 的 QA</td><td>Canary 或 A/B rollout</td></tr></tbody></table></div>
@@ -58,7 +58,7 @@
 <tr><td>找到一筆</td><td>直接回答</td><td>查到的筆數是 1，回覆有內容</td></tr>
 <tr><td>找到多筆</td><td>問客人是哪一筆</td><td><code>action</code> 是 <code>ask</code></td></tr>
 <tr><td>找不到</td><td>說找不到，請客人確認</td><td><code>orderId</code> 是 <code>null</code></td></tr></tbody></table>
-<p>另外有一些檢查和功能無關，每個回覆都適用。Lucy 的例子是不可以把資料庫的 UUID 顯示給使用者。System prompt 已經寫了不要顯示，還是會發生，所以用程式把關。看看 v2 送出的內容：</p>
+<p>另外有一些檢查和功能無關，每個回覆都適用。Lucy 的例子是不可以把資料庫的 <a href="../../reference/glossary.html#g-opaque-id">UUID</a> 顯示給使用者。<a href="../../reference/glossary.html#g-system-prompt">System prompt</a> 已經寫了不要顯示，還是會發生，所以用程式把關。看看 v2 送出的內容：</p>
 <pre data-lang="json">{
   "action": "answer",
   "orderId": "1042",
@@ -67,7 +67,7 @@
 <p>格式正確，內容也對，評分模型給了通過。一個正規表示式就抓得到。</p>
 <p>這些 assertion 還能用在別的地方：清理訓練或測試資料，或在線上發現不合格時自動重試一次。寫一次，用三次。</p>
 <div class="note"><p><b>第一層一定要 100% 通過嗎？</b></p>
-<p>不一定。和一般的單元測試不同，模型的輸出會變動，原文認為<b>要通過多少，是產品決定</b>。洩漏個資一次都不行；回覆偶爾超過 40 個字，或許可以接受。</p>
+<p>不一定。和一般的單元測試不同，模型的輸出會變動，原文認為<b>要通過多少，是產品決定</b>。洩漏<a href="../../reference/glossary.html#g-pii">個資</a>一次都不行；回覆偶爾超過 40 個字，或許可以接受。</p>
 <p>（補充）我們的做法是分成兩種：<b>硬性檢查</b>一筆都不能錯，<b>軟性檢查</b>只看整體比例。</p></div>
 
 <h3>第二層：讀 trace，再讓模型幫忙</h3>
@@ -84,16 +84,16 @@
 <p>前兩層回答「我們認為好不好」，第三層才回答「使用者覺得好不好」。v4 就是在這裡被擋下的：</p>
 <pre data-lang="json">{ "current":   { "users": 1000, "resolved": 620, "escalated": 150 },
   "candidate": { "users": 1000, "resolved": 640, "escalated": 230 } }</pre>
-<p>解決的人多了 20 個，要求轉真人的卻多了 80 個。只看目標，你會慶祝；同時看護欄，就會回滾。</p>
-<p class="soft">示範只比較大小。真的 A/B 測試要先決定需要多少使用者，也要確認差距不是運氣，請找資料分析的同事一起設計。</p>
+<p>解決的人多了 20 個，要求轉真人的卻多了 80 個。只看目標，你會慶祝；同時看<a href="../../reference/glossary.html#g-guardrail-metric">護欄</a>，就會回滾。</p>
+<p class="soft">示範只比較大小。真的 <a href="../../reference/glossary.html#g-ab-testing">A/B 測試</a>要先決定需要多少使用者，也要確認差距不是運氣，請找資料分析的同事一起設計。</p>
 
 <h2>改善飛輪：修好一次，就不再壞同一次</h2>
 <p>三層評估只是檢查站，讓產品變好的是中間的循環：</p>
 <ol>
-<li><b>收集</b>：線上的 trace、客訴、第一層失敗的紀錄。</li>
+<li><b>收集</b>：線上的 <a href="../../reference/glossary.html#g-trace">trace</a>、客訴、第一層失敗的紀錄。</li>
 <li><b>找出問題</b>：讀 trace，分類，算出哪一種最多（M3-05）。</li>
 <li><b>修正</b>：補資料、改工具，或改 prompt。先看原因，不要什麼都用 prompt 解決。</li>
-<li><b>加一個回歸測試</b>：把這次的失敗變成第一層或第二層的一題。</li>
+<li><b>加一個<a href="../../reference/glossary.html#g-regression">回歸</a>測試</b>：把這次的失敗變成第一層或第二層的一題。</li>
 <li><b>重跑</b>：確認修好了，也確認沒有弄壞別的。</li>
 </ol>
 <p>同一套設備還能做更多事。有了 trace 和評分，除錯時就能直接搜尋「所有沒過的退款案例」；將來要 fine-tune（用自己的資料再訓練模型），通過的案例也已經整理好了。</p>
@@ -111,7 +111,7 @@
 <tr><td>M3-02</td><td>單獨一題，要怎麼評分？</td></tr>
 <tr><td>M3-03</td><td>怎麼跑才公平？第一批題目從哪裡來？</td></tr>
 <tr><td><b>M3-04</b></td><td><b>一個改動要通過哪些檢查才能上線？多久跑一次？</b></td></tr></tbody></table>
-<p>M3-01 的回歸題組，會放在這裡的第一層或第二層；M3-02 的程式檢查與模型評分，就是這兩層的工具。</p>
+<p>M3-01 的<a href="../../reference/glossary.html#g-regression-eval">回歸題組</a>，會放在這裡的第一層或第二層；M3-02 的程式檢查與<a href="../../reference/glossary.html#g-model-grader">模型評分</a>，就是這兩層的工具。</p>
 
 <h2>兩種不同的建議：要不要先寫 eval？</h2>
 <p>M3-03 引用的 Anthropic 文章鼓勵早點寫 eval，甚至在功能做得到之前就先寫好。Hamel Husain 和 Shreya Shankar 在 FAQ 裡對「該不該做 eval-driven development」的回答，則是<b>通常不要</b>。</p>
@@ -119,10 +119,10 @@
 <tr><td>理由</td><td>強迫大家先講清楚什麼叫成功</td><td>LLM 的失敗方式太多，事前想像的多半不會發生</td></tr>
 <tr><td>適合</td><td>成功條件明確的功能，或硬性規定</td><td>開放式的輸出，或還不知道會怎麼壞</td></tr>
 <tr><td>例子</td><td>「絕對不可以提到競爭對手」</td><td>「客服的回覆要有幫助」</td></tr></tbody></table></div>
-<p>兩邊其實有交集：FAQ 也說，<b>規則很明確時可以先寫</b>。實際的做法是：已知的硬性規定先寫成 assertion，其他的先做出來、讀 trace，再替真的發生過的失敗寫 eval。</p>
+<p>兩邊其實有交集：FAQ 也說，<b>規則很明確時可以先寫</b>。實際的做法是：已知的硬性規定先寫成 <a href="../../reference/glossary.html#g-assertion">assertion</a>，其他的先做出來、讀 <a href="../../reference/glossary.html#g-trace">trace</a>，再替真的發生過的失敗寫 eval。</p>
 
 <h2>通用分數為什麼會誤導？</h2>
-<p>很多工具一裝好就有「有用程度 8.2 分」「幻覺 0.1」這類分數。問題在於它們<b>不知道你的產品怎樣算失敗</b>。原文提到一個團隊的「有用程度」上升了 10%，使用者卻還是做不完基本的事。</p>
+<p>很多工具一裝好就有「有用程度 8.2 分」「<a href="../../reference/glossary.html#g-hallucination">幻覺</a> 0.1」這類分數。問題在於它們<b>不知道你的產品怎樣算失敗</b>。原文提到一個團隊的「有用程度」上升了 10%，使用者卻還是做不完基本的事。</p>
 <p>更糟的是，它讓你<b>以為</b>已經在量測了，於是不再去看資料。判斷方法很簡單：這個分數掉了 5%，你知道要去修哪裡嗎？不知道，就不要拿它做決定。</p>
 <p>原文並不是說完全不能用。通用分數可以當成<b>找資料的線索</b>：把分數最低的 20 筆挑出來讀，看看發生了什麼。</p>
 
@@ -130,16 +130,16 @@
 <ul>
 <li><b>不要先買平台。</b>原文建議保持簡單：先用你已經有的測試框架、資料庫和試算表。等你知道自己缺什麼，再挑工具。</li>
 <li><b>還在試做時，不需要三層。</b>FAQ 建議的最小做法是：每次有重大修改，花 30 分鐘讀 20 到 50 筆輸出。</li>
-<li><b>使用者很少時，不要做 A/B 測試。</b>每組只有 50 人，看到的差距多半是運氣。第三層是給比較成熟的產品用的。</li>
-<li><b>通過率 100% 不值得高興太久。</b>可能是題目太簡單。FAQ 認為 70% 的通過率，有時更能說明你在測有意義的東西。</li>
+<li><b>使用者很少時，不要做 <a href="../../reference/glossary.html#g-ab-testing">A/B 測試</a>。</b>每組只有 50 人，看到的差距多半是運氣。第三層是給比較成熟的產品用的。</li>
+<li><b><a href="../../reference/glossary.html#g-pass-rate">通過率</a> 100% 不值得高興太久。</b>可能是題目太簡單。FAQ 認為 70% 的通過率，有時更能說明你在測有意義的東西。</li>
 <li><b>嚴格的「零退步」會卡住你。</b>模型有隨機性，同一題偶爾會變。題目變多之後，看到退步先多跑幾次，再決定是真的退步，還是不穩定。</li>
 </ul>
 
 <h2>失敗模式</h2>
 <table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
 <tr><td>評估費用很高，抓到的都是格式錯誤</td><td>第一層太弱</td><td>把格式與硬性規則移到第一層</td></tr>
-<tr><td>總分穩定，客訴變多</td><td>只看平均，沒看哪幾題退步</td><td>和基準版本逐題比較</td></tr>
-<tr><td>離線全過，上線變差</td><td>題目沒有涵蓋真實情況</td><td>回滾，讀線上的 trace，把失敗加進題組</td></tr>
+<tr><td>總分穩定，客訴變多</td><td>只看平均，沒看哪幾題退步</td><td>和<a href="../../reference/glossary.html#g-baseline">基準版本</a>逐題比較</td></tr>
+<tr><td>離線全過，上線變差</td><td>題目沒有涵蓋真實情況</td><td>回滾，讀線上的 <a href="../../reference/glossary.html#g-trace">trace</a>，把失敗加進<a href="../../reference/glossary.html#g-eval-suite">題組</a></td></tr>
 <tr><td>Prompt 越來越長，效果越來越差</td><td>用 prompt 修所有的問題</td><td>先找原因：是缺資料、工具錯，還是指示不清</td></tr></tbody></table>
 
 <h2>對照程式碼</h2>
@@ -156,7 +156,7 @@
 <table><thead><tr><th></th><th>這裡怎麼做</th><th>真實環境</th></tr></thead><tbody>
 <tr><td>客服的回覆</td><td>每個版本的四筆回覆，都寫死在程式裡</td><td>用新的 prompt 真的跑一次</td></tr>
 <tr><td>第一層</td><td>真的會執行的檢查</td><td>一樣，只是更多條</td></tr>
-<tr><td>第二層</td><td><code>main.ts</code> 用 <code>fakeLlm</code> 照劇本評分</td><td>校準過的評分模型，加上真人抽查</td></tr>
+<tr><td>第二層</td><td><code>main.ts</code> 用 <code>fakeLlm</code> 照劇本評分</td><td><a href="../../reference/glossary.html#g-evaluator-calibration">校準</a>過的評分模型，加上真人<a href="../../reference/glossary.html#g-spot-check">抽查</a></td></tr>
 <tr><td>第三層</td><td>四個寫死的數字</td><td>真實流量，跑幾天到幾週</td></tr>
 <tr><td>練習</td><td>評分是你傳進去的函式，沒有模型</td><td></td></tr></tbody></table>
 <p>測試通過，證明<b>閘門的規則正確</b>。不能證明評分模型看得準，也不代表真的有哪個版本比較好。</p>
@@ -170,10 +170,10 @@
   退款要有訂單編號: (o) =&gt; o.action !== "refund" || o.orderId !== null,
 };</pre>
 <p>名稱對應一個函式。之後要新增檢查，加一行就好，而且失敗時能直接印出名稱。第三條的 <code>||</code> 讀作「不是退款，或者有訂單編號」，也就是只有退款才需要檢查。</p>
-<p><b>第二段：和基準版本逐題比較。</b></p>
+<p><b>第二段：和<a href="../../reference/glossary.html#g-baseline">基準版本</a>逐題比較。</b></p>
 <pre data-lang="ts">return { verdicts, passed, regressed: CASES.map((c) =&gt; c.id).filter((id) =&gt; baseline[id] &amp;&amp; !verdicts[id]) };</pre>
 <p><code>baseline[id] && !verdicts[id]</code> 就是「原本會，現在不會」。它和 <code>passed</code> 一起回傳，因為總數會把退步藏起來。</p>
-<p><b>第三段：護欄先於目標。</b></p>
+<p><b>第三段：<a href="../../reference/glossary.html#g-guardrail-metric">護欄</a>先於目標。</b></p>
 <pre data-lang="ts">if (rate(candidate.escalated, candidate) &gt; rate(current.escalated, current)) return "回滾";
 return rate(candidate.resolved, candidate) &gt; rate(current.resolved, current) ? "上線" : "回滾";</pre>
 <p>兩行的順序就是規則。先問有沒有造成傷害，再問有沒有好處。</p>
@@ -210,7 +210,7 @@ return rate(candidate.resolved, candidate) &gt; rate(current.resolved, current) 
 <tr><td>3</td><td>總分從 2 變成 3，但有一題退步，仍然要停</td></tr>
 <tr><td>4</td><td>沒有退步就放行；評分格式錯誤要報錯</td></tr>
 <tr><td>5</td><td>資料不完整就拒絕，也不受檢查程式的副作用影響</td></tr>
-<tr><td>6</td><td>A/B 測試的判斷順序與比例</td></tr></tbody></table>
+<tr><td>6</td><td><a href="../../reference/glossary.html#g-ab-testing">A/B 測試</a>的判斷順序與比例</td></tr></tbody></table>
 <h3>執行</h3>
 <p>在 <code>code/</code> 執行，做到 6 項全過：</p>
 <pre data-lang="sh">node --test 03-evals-and-patterns/04-eval-flywheel-and-three-levels/exercise.test.ts</pre>
@@ -219,7 +219,7 @@ return rate(candidate.resolved, candidate) &gt; rate(current.resolved, current) 
 <li>測試 1 顯示「只有 true 才算通過」：寫成 <code>if (check(output))</code>。忘了 <code>await</code> 的 Promise 也會被當成真。</li>
 <li>測試 2 顯示「剛好達到比例就通過」：用了 <code>&lt;=</code>。</li>
 <li>測試 2 顯示「沒有軟性檢查，就不看比例」：把 0 除以 0，或把比例當成 0。</li>
-<li>測試 4 顯示「兩邊都沒過不是退步」：只檢查了新版本沒過，沒看基準版本。</li>
+<li>測試 4 顯示「兩邊都沒過不是退步」：只檢查了新版本沒過，沒看<a href="../../reference/glossary.html#g-baseline">基準版本</a>。</li>
 <li>測試 4 顯示「沒有擋下評分 Pass」：沒有確認回傳值只能是小寫的兩種。</li>
 <li>測試 5 顯示「不可以修改傳入的輸出」或「前面的檢查改了資料，不可以影響後面」：沒有複製，或只用 <code>{ ...output }</code> 複製外層。</li>
 <li>測試 6 顯示「人數不同，要比較比例」：直接比較了件數。</li>
@@ -228,12 +228,12 @@ return rate(candidate.resolved, candidate) &gt; rate(current.resolved, current) 
 <pre data-lang="sh">node 03-evals-and-patterns/04-eval-flywheel-and-three-levels/main.ts</pre>
 
 <h2>回想前幾課</h2>
-<p>1. M0-03 的 gate 和這課的第一層有什麼相同與不同？<br>2. M3-01 說單一分數會騙人。這課的哪個版本證明了這件事？<br>3. M1-03 的保留任務，在這三層裡扮演什麼角色？</p>
+<p>1. M0-03 的 <a href="../../reference/glossary.html#g-gate">gate</a> 和這課的第一層有什麼相同與不同？<br>2. M3-01 說單一分數會騙人。這課的哪個版本證明了這件事？<br>3. M1-03 的<a href="../../reference/glossary.html#g-held-out">保留任務</a>，在這三層裡扮演什麼角色？</p>
 <details><summary>看答案</summary><ol><li>都是用便宜的程式擋下壞的輸出，避免浪費後面的呼叫。Gate 在線上執行，擋的是一次回覆；第一層在上線前執行，擋的是一個版本。同一條規則常常兩邊都能用。</li><li>v3。總分和目前版本一樣是 3/4，但「找不到訂單」從會變成不會。</li><li>放在第二層，用來確認你沒有只針對看過的題目修改。它的結果不要拿來改 prompt，否則就不再是「保留」的了。</li></ol></details>
 
 <h2>接下來</h2>
-<p>飛輪的第二步是「找出問題」，這課只用一句話帶過。但要讀哪些 trace？讀的時候記什麼？寫了 80 則筆記之後，怎麼變成一張可以排優先順序的表？下一課 <a href="05-error-analysis-and-coding.html">M3-05</a> 就在做這件事，它也是整個單元最值得花時間的一步。</p>
-<p><b>打開你的專案，找一條寫在 prompt 裡的「絕對不可以」</b>，把它改寫成一行 assertion，貼給我，我來幫你想它會漏掉什麼。</p>
+<p><a href="../../reference/glossary.html#g-data-flywheel">飛輪</a>的第二步是「找出問題」，這課只用一句話帶過。但要讀哪些 <a href="../../reference/glossary.html#g-trace">trace</a>？讀的時候記什麼？寫了 80 則筆記之後，怎麼變成一張可以排優先順序的表？下一課 <a href="05-error-analysis-and-coding.html">M3-05</a> 就在做這件事，它也是整個單元最值得花時間的一步。</p>
+<p><b>打開你的專案，找一條寫在 prompt 裡的「絕對不可以」</b>，把它改寫成一行 <a href="../../reference/glossary.html#g-assertion">assertion</a>，貼給我，我來幫你想它會漏掉什麼。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：Hamel Husain〈<a href="https://hamel.dev/blog/posts/evals/">Your AI Product Needs Evals</a>〉（2024-03-29），以及〈<a href="https://hamel.dev/blog/posts/evals-faq/">AI Evals: Everything You Need to Know</a>〉關於最小設置與 eval-driven development 的問答。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>

@@ -6,8 +6,8 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://hamel.dev/blog/posts/evals-faq/">原文（選讀）</a></nav>
 <main>
 <h1>先讀完再分類，分完再決定要量什麼</h1>
-<p class="lead">「我們的 AI 有 82 分」說不出該修哪裡。「七筆失敗裡有三筆是該轉真人卻沒有轉」就說得出來。這課教你怎麼從一堆 trace 得到第二種句子：先自己讀、寫筆記，再歸類、計數、排序。這叫錯誤分析（error analysis），FAQ 稱它是做 eval 最重要的一件事。學完後，你能帶著一份試算表，在一個下午找出產品最該修的三件事。</p>
-<p>先備知識：<a href="../00-foundations/10-support-agent.html">M0-10</a> 的 trace、<a href="03-agent-type-evals-and-roadmap.html">M3-03</a> 的「親自讀 transcript」，以及 <a href="04-eval-flywheel-and-three-levels.html">M3-04</a> 的改善飛輪。</p>
+<p class="lead">「我們的 AI 有 82 分」說不出該修哪裡。「七筆失敗裡有三筆是該轉真人卻沒有轉」就說得出來。這課教你怎麼從一堆 <a href="../../reference/glossary.html#g-trace">trace</a> 得到第二種句子：先自己讀、寫筆記，再歸類、計數、排序。這叫錯誤分析（error analysis），FAQ 稱它是做 <a href="../../reference/glossary.html#g-eval">eval</a> 最重要的一件事。學完後，你能帶著一份試算表，在一個下午找出產品最該修的三件事。</p>
+<p>先備知識：<a href="../00-foundations/10-support-agent.html">M0-10</a> 的 trace、<a href="03-agent-type-evals-and-roadmap.html">M3-03</a> 的「親自讀 <a href="../../reference/glossary.html#g-transcript">transcript</a>」，以及 <a href="04-eval-flywheel-and-three-levels.html">M3-04</a> 的改善<a href="../../reference/glossary.html#g-data-flywheel">飛輪</a>。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -24,7 +24,7 @@
 <p>同一批客服紀錄，兩種看法：</p>
 <div class="trace" id="trace"></div>
 <p class="soft">第二、三種來自 <code>main.ts</code>。第一種的分數是示範值。</p>
-<p>通用分數是<b>由上往下</b>：先決定要量「有用、正確、簡潔」，再把資料套進去。錯誤分析是<b>由下往上</b>：先看資料，讓該量的東西自己浮現。由上往下的問題是，它只能找到你事先想到的失敗。</p>
+<p>通用分數是<b>由上往下</b>：先決定要量「有用、正確、簡潔」，再把資料套進去。<a href="../../reference/glossary.html#g-error-analysis">錯誤分析</a>是<b>由下往上</b>：先看資料，讓該量的東西自己浮現。由上往下的問題是，它只能找到你事先想到的失敗。</p>
 <h3>真實案例：日期問題占了多少？</h3>
 <p>Nurture Boss 是替公寓出租業做 AI 助理的公司。創辦人做了一個簡單的頁面，左邊是對話，右邊寫筆記。讀了幾十筆之後，規律就出現了：</p>
 <ul>
@@ -39,9 +39,9 @@
 <figcaption>前兩步一定要由人做，第三步可以請模型幫忙。</figcaption></figure>
 
 <h3>一、取樣：準備約 100 筆不同的 trace</h3>
-<p>「不同」比「很多」重要。100 筆都是「我的訂單到哪了」，只會讓你學到同一件事 100 次。盡量涵蓋不同的功能、使用者和對話長度。還沒有使用者的話，可以用合成資料，M3-07 會教。</p>
+<p>「不同」比「很多」重要。100 筆都是「我的訂單到哪了」，只會讓你學到同一件事 100 次。盡量涵蓋不同的功能、使用者和對話長度。還沒有使用者的話，可以用<a href="../../reference/glossary.html#g-synthetic-data">合成資料</a>，M3-07 會教。</p>
 <h3>二、Open coding：一筆一筆讀，用自己的話寫</h3>
-<p>每筆 trace 都有一個結論：沒問題，或哪裡不對。以 t08 為例：</p>
+<p>每筆 <a href="../../reference/glossary.html#g-trace">trace</a> 都有一個結論：沒問題，或哪裡不對。以 t08 為例：</p>
 <pre data-lang="json">{
   "id": "t08",
   "steps": ["客人：這週末送", "reschedule(2026-01-05)", "agent：已改到這週末。"],
@@ -83,7 +83,7 @@
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="每種失敗該怎麼處理"><table style="min-width:640px"><thead><tr><th>這種失敗</th><th>先做什麼</th><th>要不要 eval</th></tr></thead><tbody>
 <tr><td>Prompt 根本沒寫這條規則</td><td>補上，重跑</td><td>通常不用。修好就不見了</td></tr>
 <tr><td>少一個功能或工具</td><td>開一張工程 ticket</td><td>不用，寫一般的測試</td></tr>
-<tr><td>程式能判斷，例如日期算錯</td><td>改由程式計算日期</td><td>寫 assertion，便宜又準</td></tr>
+<tr><td>程式能判斷，例如日期算錯</td><td>改由程式計算日期</td><td>寫 <a href="../../reference/glossary.html#g-assertion">assertion</a>，便宜又準</td></tr>
 <tr><td>需要解讀，而且修了還會再犯</td><td>改 prompt、加範例</td><td>值得做一個評分模型（M3-06）</td></tr></tbody></table></div>
 <p>評分模型要一兩百筆標註，還要持續維護，所以只留給重要、會重複發生，而且程式判斷不了的失敗。</p>
 
@@ -98,7 +98,7 @@ t06 | 查物流 | 1043 呢？→ 已送達   | 否       |                      
 <p>這樣就能開始。等讀的量變大，再花幾個小時做一個自己的頁面：對話用原本的樣子呈現、需要的資訊放在同一頁、能用快捷鍵標註並顯示進度。原文說，有好用的檢視工具的團隊，改進的速度約是其他團隊的 10 倍。</p>
 <h3>模型可以做哪些部分？</h3>
 <table><thead><tr><th>可以請模型做，由你檢查</th><th>不要交給模型</th></tr></thead><tbody>
-<tr><td>讀完 30 到 50 筆之後，提出第一版分類</td><td>一開始的 open coding</td></tr>
+<tr><td>讀完 30 到 50 筆之後，提出第一版分類</td><td>一開始的 <a href="../../reference/glossary.html#g-open-coding">open coding</a></td></tr>
 <tr><td>替新的筆記建議該放哪一類</td><td>確認分類合不合理</td></tr>
 <tr><td>從標註資料裡找規律</td><td>拿來驗證評分模型的標準答案</td></tr>
 <tr><td>建議怎麼改 prompt</td><td>找出根本原因</td></tr></tbody></table>
@@ -112,7 +112,7 @@ t06 | 查物流 | 1043 呢？→ 已送達   | 否       |                      
 
 <h2>代價，以及什麼時候不要做</h2>
 <ul>
-<li><b>要花時間，而且很難外包。</b>FAQ 的作者說，在他們參與的專案裡，60% 到 80% 的開發時間花在錯誤分析與評估，而且大部分是在弄清楚失敗，不是寫自動檢查。交給外包標註，你就失去了最重要的學習。</li>
+<li><b>要花時間，而且很難外包。</b>FAQ 的作者說，在他們參與的專案裡，60% 到 80% 的開發時間花在<a href="../../reference/glossary.html#g-error-analysis">錯誤分析</a>與評估，而且大部分是在弄清楚失敗，不是寫自動檢查。交給外包標註，你就失去了最重要的學習。</li>
 <li><b>一眼就看得到的問題，直接修。</b>讀了 5 筆，5 筆都是同一個 bug，先修好再繼續讀。</li>
 <li><b>傳統程式的 bug 不需要這一套。</b>有 stack trace 就照平常的方式除錯。</li>
 <li><b>不要追求完美的分類。</b>分類是為了決定要修什麼。兩類的修法一樣，就合併。</li>
@@ -123,15 +123,15 @@ t06 | 查物流 | 1043 呢？→ 已送達   | 否       |                      
 <tr><td>分類叫做「幻覺」「不夠有用」</td><td>從網路上抄來的分類，不是從筆記長出來的</td><td>回去看筆記，用具體的壞法命名</td></tr>
 <tr><td>「其他」是最大的一類</td><td>分類太粗，或還沒做完</td><td>把「其他」拿出來再分一次</td></tr>
 <tr><td>讀了 100 筆，都沒問題</td><td>抽到的都是簡單的題目</td><td>刻意設計難題，或改看負評與特別長的對話</td></tr>
-<tr><td>讀到後面，標準和前面不一樣</td><td>正常。看了資料，才知道自己在意什麼</td><td>更新定義，回頭重標受影響的幾筆（M3-06 的 criteria drift）</td></tr></tbody></table>
+<tr><td>讀到後面，標準和前面不一樣</td><td>正常。看了資料，才知道自己在意什麼</td><td>更新定義，回頭重標受影響的幾筆（M3-06 的 <a href="../../reference/glossary.html#g-criteria-drift">criteria drift</a>）</td></tr></tbody></table>
 
 <h2>對照程式碼</h2>
 <h3>檔案導覽</h3>
 <p>都在 <code>code/03-evals-and-patterns/05-error-analysis-and-coding/</code>，建議照這個順序讀：</p>
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
-<tr><td><code>main.ts</code></td><td>12 筆 trace、筆記、分類提案與計數。先讀這份</td></tr>
+<tr><td><code>main.ts</code></td><td>12 筆 <a href="../../reference/glossary.html#g-trace">trace</a>、筆記、分類提案與計數。先讀這份</td></tr>
 <tr><td><code>main.test.ts</code></td><td>5 項測試，包含模型漏掉一則筆記</td></tr>
-<tr><td><code>exercise.ts</code></td><td>你要完成的練習：覆蓋檢查、分類表、飽和判斷</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：覆蓋檢查、分類表、<a href="../../reference/glossary.html#g-theoretical-saturation">飽和</a>判斷</td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
 <tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
 
@@ -185,7 +185,7 @@ t06 | 查物流 | 1043 呢？→ 已送達   | 否       |                      
 <tr><td>判定通過，卻貼了未知的標籤</td><td>兩種問題都要回報</td></tr>
 <tr><td>一筆有兩種失敗</td><td><code>failed</code> 加 1，兩種的 <code>count</code> 各加 1</td></tr>
 <tr><td>全部通過</td><td><code>shareOfFailed</code> 是 0。直接除會得到 <code>NaN</code></td></tr>
-<tr><td>最近兩筆都是同一種新的失敗</td><td>還沒飽和。要和「更早的」比，不是互相比</td></tr></tbody></table>
+<tr><td>最近兩筆都是同一種新的失敗</td><td>還沒<a href="../../reference/glossary.html#g-theoretical-saturation">飽和</a>。要和「更早的」比，不是互相比</td></tr></tbody></table>
 <p>同分時要維持 <code>modes</code> 的順序。JavaScript 的 <code>sort</code> 是穩定的：比較函式回傳 0，就保持原本的先後。不要多加比較條件。</p>
 <h3>每項測試在檢查什麼</h3>
 <table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
@@ -200,7 +200,7 @@ t06 | 查物流 | 1043 呢？→ 已送達   | 否       |                      
 <pre data-lang="sh">node --test 03-evals-and-patterns/05-error-analysis-and-coding/exercise.test.ts</pre>
 <p>還沒動手時，6 項都顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
 <ul>
-<li>測試 3 顯示「失敗是算 trace，不是算標籤」：把每種的件數加起來當成失敗數。</li>
+<li>測試 3 顯示「失敗是算 <a href="../../reference/glossary.html#g-trace">trace</a>，不是算標籤」：把每種的件數加起來當成失敗數。</li>
 <li>測試 4 顯示「一筆嚴重的，排在兩筆輕微的前面」：只依件數排序。</li>
 <li>測試 4 顯示「priority 相同就算同分，不要再比件數」：在比較函式裡多加了條件。</li>
 <li>測試 4 顯示「沒有失敗時，不可以出現 NaN」：沒有處理除以 0。</li>
@@ -212,13 +212,13 @@ t06 | 查物流 | 1043 呢？→ 已送達   | 否       |                      
 <pre data-lang="sh">node 03-evals-and-patterns/05-error-analysis-and-coding/main.ts</pre>
 
 <h2>回想前幾課</h2>
-<p>1. M0-04 的 routing 也是分類。和 axial coding 的分類，建立的順序有什麼不同？<br>2. M2-07 整理記憶時，會核對模型提案裡的引文。這課的 <code>checkModes</code> 和它有什麼共同點？<br>3. M3-01 的「飽和」和這課的「飽和」，看到時各該做什麼？</p>
-<details><summary>看答案</summary><ol><li>Routing 先決定類別，再把輸入分進去。Axial coding 相反，先有筆記，再從裡面長出類別。</li><li>都是模型提案、程式核對。程式只能確認來源存在、沒有遺漏，不能確認歸類合不合理。</li><li>題庫飽和，要加更難的題目。錯誤分析飽和，代表這一批讀夠了，可以去修問題，過幾週再讀新的。</li></ol></details>
+<p>1. M0-04 的 <a href="../../reference/glossary.html#g-routing">routing</a> 也是分類。和 <a href="../../reference/glossary.html#g-axial-coding">axial coding</a> 的分類，建立的順序有什麼不同？<br>2. M2-07 整理記憶時，會核對模型提案裡的引文。這課的 <code>checkModes</code> 和它有什麼共同點？<br>3. M3-01 的「飽和」和這課的「飽和」，看到時各該做什麼？</p>
+<details><summary>看答案</summary><ol><li>Routing 先決定類別，再把輸入分進去。Axial coding 相反，先有筆記，再從裡面長出類別。</li><li>都是模型提案、程式核對。程式只能確認來源存在、沒有遺漏，不能確認歸類合不合理。</li><li>題庫飽和，要加更難的題目。<a href="../../reference/glossary.html#g-error-analysis">錯誤分析</a>飽和，代表這一批讀夠了，可以去修問題，過幾週再讀新的。</li></ol></details>
 
 <h2>接下來</h2>
 <p>你有了分類表。「日期算錯」用程式就能檢查，「該轉真人沒有轉」卻要看懂客人的意思。客人說「我已經錄音存證了」，算不算？程式不知道，得請模型判斷。可是，模型判斷得準不準，又該由誰檢查？</p>
 <p>下一課 <a href="06-llm-as-a-judge-calibration.html">M3-06</a> 就拿這一種失敗，從頭做一個評分模型，再用真人的標註考它。</p>
-<p><b>找出你產品的 5 筆對話，每筆寫一句筆記</b>，貼給我（先拿掉個資），我來和你一起看哪些句子還可以更具體。</p>
+<p><b>找出你產品的 5 筆對話，每筆寫一句筆記</b>，貼給我（先拿掉<a href="../../reference/glossary.html#g-pii">個資</a>），我來和你一起看哪些句子還可以更具體。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：Hamel Husain 與 Shreya Shankar〈<a href="https://hamel.dev/blog/posts/evals-faq/">AI Evals: Everything You Need to Know</a>〉的 Error Analysis &amp; Data Collection；Hamel Husain〈<a href="https://hamel.dev/blog/posts/field-guide/">A Field Guide to Rapidly Improving AI Products</a>〉（2025-03-24）的 Nurture Boss 案例。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>

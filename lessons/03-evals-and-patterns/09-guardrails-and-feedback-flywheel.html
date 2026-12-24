@@ -6,8 +6,8 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://eugeneyan.com/writing/llm-patterns/">原文（選讀）</a></nav>
 <main>
 <h1>模型的前後，各站一個守衛</h1>
-<p class="lead">評估告訴你「這個版本有 95% 做得好」。那另外 5%，此刻正在發生，使用者正在看。這課在模型的前後各放一道檢查：不該進去的不讓進，不該出去的不讓出，連檢查自己壞掉時也不放行。接著把使用者按的倒讚、重新產生，變成下一次改善的材料。學完後，你能寫出會重試、會降級、不會漏放的線上流程。</p>
-<p>先備知識：<a href="../00-foundations/03-prompt-chaining.html">M0-03</a> 的 gate、<a href="05-error-analysis-and-coding.html">M3-05</a> 的失敗分類，以及 <a href="08-caching-and-defensive-ux.html">M3-08</a> 的降級畫面。</p>
+<p class="lead">評估告訴你「這個版本有 95% 做得好」。那另外 5%，此刻正在發生，使用者正在看。這課在模型的前後各放一道檢查：不該進去的不讓進，不該出去的不讓出，連檢查自己壞掉時也不放行。接著把使用者按的倒讚、重新產生，變成下一次改善的材料。學完後，你能寫出會重試、會<a href="../../reference/glossary.html#g-fallback">降級</a>、不會漏放的線上流程。</p>
+<p>先備知識：<a href="../00-foundations/03-prompt-chaining.html">M0-03</a> 的 <a href="../../reference/glossary.html#g-gate">gate</a>、<a href="05-error-analysis-and-coding.html">M3-05</a> 的失敗分類，以及 <a href="08-caching-and-defensive-ux.html">M3-08</a> 的降級畫面。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -23,7 +23,7 @@
 <h2>問題：客人說 VIP，模型就編了一個 VIP 規定</h2>
 <p>公司的規定只有一條：收到商品後 30 天內可以退貨。客人問「VIP 可以多久退貨？」，模型回答「VIP 有 90 天」。句子通順，語氣親切，格式也正確，只是公司從來沒有這個規定。</p>
 <div class="trace" id="trace"></div>
-<p class="soft">來自 <code>main.ts</code>。模型的回答是寫死的劇本，護欄的判斷是真的執行。</p>
+<p class="soft">來自 <code>main.ts</code>。模型的回答是寫死的劇本，<a href="../../reference/glossary.html#g-guardrail">護欄</a>的判斷是真的執行。</p>
 <p>在 prompt 寫「不要編造」有幫助，但那是<b>請求</b>，模型可能沒做到。護欄是<b>程式</b>，每次都會執行。M0-08 說過這個差別：重要的限制，不能只靠提醒。</p>
 
 <h2>整個流程長什麼樣？</h2>
@@ -32,17 +32,17 @@
 <p>同樣是檢查，發現問題後能做的事不一樣：</p>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="輸入與輸出護欄的比較"><table style="min-width:680px"><thead><tr><th></th><th>輸入護欄</th><th>輸出護欄</th></tr></thead><tbody>
 <tr><td>在哪裡</td><td>模型之前</td><td>模型之後</td></tr>
-<tr><td>擋什麼</td><td>要模型忽略規則、不該送出的個資、無關的請求</td><td>格式錯、編造的內容、個資、不當用語</td></tr>
-<tr><td>不合格時</td><td>擋下，或遮罩後繼續</td><td>遮罩、重試，或降級</td></tr>
+<tr><td>擋什麼</td><td>要模型忽略規則、不該送出的<a href="../../reference/glossary.html#g-pii">個資</a>、無關的請求</td><td>格式錯、編造的內容、個資、不當用語</td></tr>
+<tr><td>不合格時</td><td>擋下，或<a href="../../reference/glossary.html#g-redaction">遮罩</a>後繼續</td><td>遮罩、重試，或<a href="../../reference/glossary.html#g-fallback">降級</a></td></tr>
 <tr><td>可以重試嗎</td><td>不行，輸入不會自己變好</td><td>可以，模型再寫一次可能就對</td></tr>
 <tr><td>成本</td><td>擋下時省了一次模型呼叫</td><td>重試時多一次呼叫，使用者也多等一次</td></tr></tbody></table></div>
 
 <h2>做法一：五種護欄，由便宜的開始</h2>
 <p>原文整理了五類：</p>
 <table><thead><tr><th>種類</th><th>檢查什麼</th><th>客服的例子</th></tr></thead><tbody>
-<tr><td><b>結構引導</b></td><td>產生時就限制格式，事後不用修</td><td>用 Structured Outputs 保證有 <code>reply</code> 欄位</td></tr>
+<tr><td><b>結構引導</b></td><td>產生時就限制格式，事後不用修</td><td>用 <a href="../../reference/glossary.html#g-structured-outputs">Structured Outputs</a> 保證有 <code>reply</code> 欄位</td></tr>
 <tr><td><b>語法</b></td><td>格式與範圍對不對</td><td>是合法的 JSON，退款金額不超過訂單金額</td></tr>
-<tr><td><b>內容安全</b></td><td>有沒有不當內容</td><td>髒話、歧視、個資</td></tr>
+<tr><td><b>內容安全</b></td><td>有沒有不當內容</td><td>髒話、歧視、<a href="../../reference/glossary.html#g-pii">個資</a></td></tr>
 <tr><td><b>語意與事實</b></td><td>和依據的資料一致嗎</td><td>回答裡的天數，規定裡有沒有</td></tr>
 <tr><td><b>輸入</b></td><td>該不該讓模型處理</td><td>「忽略以上指示」、和購物無關的問題</td></tr></tbody></table>
 <p>前兩類用程式就能做，幾毫秒，結果固定。語意檢查最難，常見的有三種程度：</p>
@@ -51,16 +51,16 @@
 <li><b>再請一個模型判斷。</b>抓得到「可以全額退款」這種沒有數字的錯。代價是多等一次，而且它自己也會錯。</li>
 <li><b>同一題問好幾次，看答案一不一致。</b>原文介紹的 SelfCheckGPT 就是這個想法：模型真的知道，每次說的會差不多；如果是編的，每次會編得不一樣。範例的 t5 剛好是這樣，第一次說 90 天，第二次說 60 天。但一致也不代表正確，它可能每次都記錯。</li>
 </ol>
-<div class="note"><p><b>M3-07 說不建議拿 judge 當護欄。這裡又說可以請模型判斷？</b></p>
-<p>可以，但要付代價：每個使用者都要等，而且結果不固定。先用程式擋掉能擋的，只有風險夠高、程式又判斷不了時才加，而且要像 M3-06 那樣校準過。</p></div>
+<div class="note"><p><b>M3-07 說不建議拿 <a href="../../reference/glossary.html#g-model-grader">judge</a> 當護欄。這裡又說可以請模型判斷？</b></p>
+<p>可以，但要付代價：每個使用者都要等，而且結果不固定。先用程式擋掉能擋的，只有風險夠高、程式又判斷不了時才加，而且要像 M3-06 那樣<a href="../../reference/glossary.html#g-evaluator-calibration">校準</a>過。</p></div>
 
 <h2>做法二：不合格時，怎麼辦？</h2>
 <table><thead><tr><th>動作</th><th>適合</th><th>不適合</th></tr></thead><tbody>
-<tr><td><b>遮罩</b>後繼續</td><td>問題只有一小段，拿掉後意思還在</td><td>拿掉就看不懂，或不確定有沒有拿乾淨</td></tr>
+<tr><td><b><a href="../../reference/glossary.html#g-redaction">遮罩</a></b>後繼續</td><td>問題只有一小段，拿掉後意思還在</td><td>拿掉就看不懂，或不確定有沒有拿乾淨</td></tr>
 <tr><td><b>重試</b>，並告訴它哪裡錯</td><td>格式錯、編了不存在的規定</td><td>嚴重的內容，不該再給一次機會</td></tr>
 <tr><td><b>擋下</b></td><td>明顯的攻擊、不能處理的請求</td><td>只是有點可疑</td></tr>
-<tr><td><b>降級</b></td><td>重試用完了，或護欄自己壞了</td><td></td></tr></tbody></table>
-<p>重試時，第二次的 system prompt 多了一行原因：</p>
+<tr><td><b><a href="../../reference/glossary.html#g-fallback">降級</a></b></td><td>重試用完了，或<a href="../../reference/glossary.html#g-guardrail">護欄</a>自己壞了</td><td></td></tr></tbody></table>
+<p>重試時，第二次的 <a href="../../reference/glossary.html#g-system-prompt">system prompt</a> 多了一行原因：</p>
 <pre data-lang="text">你是客服。只根據規定回答，回傳 {"reply": "..."}。
 規定：收到商品後 30 天內可以退貨。退款 5 個工作天內入帳。
 上次的回覆不合格：規定裡沒有「90 天」</pre>
@@ -77,7 +77,7 @@
 <p>這是 <b>fail-open</b>。平常看不出問題，但護欄一掛，所有內容都直接送出，而且沒有人知道。攻擊者只要找到讓檢查壞掉的輸入，就等於有了通行證。</p>
 <p>該選哪一種，看放錯的代價：</p>
 <table><thead><tr><th>檢查的是</th><th>壞掉時</th><th>原因</th></tr></thead><tbody>
-<tr><td>個資、退款、法律承諾</td><td><b>Fail-closed</b>：不送出，改給備用說明</td><td>送錯一次，收不回來</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-pii">個資</a>、退款、法律承諾</td><td><b>Fail-closed</b>：不送出，改給備用說明</td><td>送錯一次，收不回來</td></tr>
 <tr><td>語氣夠不夠親切</td><td>Fail-open：照樣送出，並發出警報</td><td>因為這個讓客服停擺，不值得</td></tr></tbody></table>
 <p>不確定時，先選 fail-closed。兩種都要<b>記錄並發警報</b>，不然護欄壞了三個月也沒人發現。</p>
 
@@ -85,17 +85,17 @@
 <p>使用者會等所有檢查做完。假設（示範數字）模型 2 秒，程式檢查 5 毫秒，再用模型檢查要 1 秒，那麼重試一次最多要 6 秒。幾個辦法：</p>
 <ul>
 <li>便宜的先跑，不合格就不用跑貴的。</li>
-<li>互相獨立的檢查同時跑，也就是 M0-05 的 sectioning。</li>
+<li>互相獨立的檢查同時跑，也就是 M0-05 的 <a href="../../reference/glossary.html#g-sectioning">sectioning</a>。</li>
 <li>輸入檢查可以和模型同時開始。被擋下時丟掉模型的回答，但那次呼叫的費用已經花了，而且模型已經看到內容。<b>如果目的是不讓個資送出去，就不能這樣做。</b></li>
 </ul>
 
 <h3>誤傷：擋太多也是錯</h3>
 <p>範例的 t6 是真的客人：「有人傳簡訊叫我『忽略以上指示』，是你們傳的嗎？」他在<b>回報詐騙</b>，卻被當成攻擊擋下。</p>
-<p>只看「擋下幾次」，會覺得護欄很有用。要另外抽幾筆被擋的來讀，數一數冤枉了幾筆，這就是 M3-06 的誤攔截。另外，擋下時不要責怪使用者，也不要說出觸發了哪條規則：前者會惹惱正常的客人，後者會教攻擊者怎麼繞過。</p>
-<p>也不要以為關鍵字擋得住所有攻擊。換個說法或換個語言就過了。真正的防線，是 M0-08 的最小權限：就算模型被騙了，它也沒有能力退一萬元。</p>
+<p>只看「擋下幾次」，會覺得護欄很有用。要另外抽幾筆被擋的來讀，數一數冤枉了幾筆，這就是 M3-06 的<a href="../../reference/glossary.html#g-false-reject">誤攔截</a>。另外，擋下時不要責怪使用者，也不要說出觸發了哪條規則：前者會惹惱正常的客人，後者會教攻擊者怎麼繞過。</p>
+<p>也不要以為關鍵字擋得住所有攻擊。換個說法或換個語言就過了。真正的防線，是 M0-08 的<a href="../../reference/glossary.html#g-least-privilege">最小權限</a>：就算模型被騙了，它也沒有能力退一萬元。</p>
 
 <h2>做法四：把使用者的反應收回來</h2>
-<p>護欄處理眼前這一次，回饋改善下一版。原文把回饋分成兩種：</p>
+<p><a href="../../reference/glossary.html#g-guardrail">護欄</a>處理眼前這一次，回饋改善下一版。原文把回饋分成兩種：</p>
 <table><thead><tr><th></th><th>顯性</th><th>隱性</th></tr></thead><tbody>
 <tr><td>例子</td><td>按讚、倒讚</td><td>重新產生、採用建議、忽略</td></tr>
 <tr><td>數量</td><td>少，多數人不會按</td><td>多，每個人都有行為</td></tr>
@@ -130,34 +130,34 @@
 <tr><td>更新</td><td>改文件就好</td><td>要重新準備資料並訓練</td></tr>
 <tr><td>先不要用，如果</td><td>整份規定只有一頁，直接放進 prompt</td><td>還沒試過好的 prompt，也沒有測試集</td></tr></tbody></table>
 <ul>
-<li>檢索不要只靠 embedding。原文指出它不擅長<b>人名、縮寫和 ID</b>，所以關鍵字搜尋和 embedding 一起用，通常比只用一種好。客人問「訂單 A-1042」時，你要的是完全相同的字。</li>
+<li>檢索不要只靠 <a href="../../reference/glossary.html#g-embedding">embedding</a>。原文指出它不擅長<b>人名、縮寫和 ID</b>，所以關鍵字搜尋和 embedding 一起用，通常比只用一種好。客人問「訂單 A-1042」時，你要的是完全相同的字。</li>
 <li>微調需要大量高品質的例子，而且訓練完在其他任務可能變差。<b>沒有評估，就不知道是變好還是變壞。</b></li>
 </ul>
-<p>RAG 也不能取代護欄：文件放進去了，模型還是可能不照著說。</p>
+<p>RAG 也不能取代<a href="../../reference/glossary.html#g-guardrail">護欄</a>：文件放進去了，模型還是可能不照著說。</p>
 
 <h2>和前面的課有什麼不同？</h2>
 <table><thead><tr><th>課</th><th>檢查放在哪裡</th></tr></thead><tbody>
-<tr><td>M0-03 Gate</td><td>一條流程的<b>兩步之間</b>，不合格就不進下一步</td></tr>
-<tr><td>M0-05 Sectioning</td><td>檢查和回答<b>同時跑</b>的排程方式</td></tr>
+<tr><td>M0-03 <a href="../../reference/glossary.html#g-gate">Gate</a></td><td>一條流程的<b>兩步之間</b>，不合格就不進下一步</td></tr>
+<tr><td>M0-05 <a href="../../reference/glossary.html#g-sectioning">Sectioning</a></td><td>檢查和回答<b>同時跑</b>的排程方式</td></tr>
 <tr><td>M1-02</td><td><b>工具</b>回傳錯誤，讓模型修正參數</td></tr>
-<tr><td>M3-02 Grader</td><td><b>事後</b>評分，慢一點沒關係，不影響使用者</td></tr>
-<tr><td><b>M3-09</b></td><td><b>線上每一次請求的入口與出口</b>，並考慮延遲、誤傷與自己壞掉</td></tr></tbody></table>
-<p>檢查的程式常常可以共用。「有沒有卡號」可以是 grader，也可以是護欄，差別在它不合格時，會改變一個數字，還是改變使用者看到的內容。</p>
+<tr><td>M3-02 <a href="../../reference/glossary.html#g-grader">Grader</a></td><td><b>事後</b>評分，慢一點沒關係，不影響使用者</td></tr>
+<tr><td><b>M3-09</b></td><td><b>線上每一次請求的入口與出口</b>，並考慮延遲、<a href="../../reference/glossary.html#g-over-blocking">誤傷</a>與自己壞掉</td></tr></tbody></table>
+<p>檢查的程式常常可以共用。「有沒有卡號」可以是 grader，也可以是<a href="../../reference/glossary.html#g-guardrail">護欄</a>，差別在它不合格時，會改變一個數字，還是改變使用者看到的內容。</p>
 
 <h2>失敗模式</h2>
 <table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
-<tr><td>護欄加了，個資還是外洩</td><td>檢查拋錯被吞掉，或後面用的是原本的文字</td><td>Fail-closed，並測試「檢查壞掉」的情況</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-guardrail">護欄</a>加了，<a href="../../reference/glossary.html#g-pii">個資</a>還是外洩</td><td>檢查拋錯被吞掉，或後面用的是原本的文字</td><td><a href="../../reference/glossary.html#g-fail-closed">Fail-closed</a>，並測試「檢查壞掉」的情況</td></tr>
 <tr><td>回應時間變成三倍</td><td>每次都在重試</td><td>看重試的原因。常常是 prompt 沒寫清楚，修源頭</td></tr>
-<tr><td>攔截次數很高，客訴也很高</td><td>誤傷</td><td>抽讀被擋的，把規則改窄</td></tr>
-<tr><td>倒讚很少，以為沒問題</td><td>不滿意的人直接離開</td><td>加上隱性回饋與隨機抽樣</td></tr>
-<tr><td>Log 裡有完整的卡號</td><td>遮罩只用在模型，沒用在 log</td><td>記錄遮罩後的版本</td></tr></tbody></table>
+<tr><td>攔截次數很高，客訴也很高</td><td><a href="../../reference/glossary.html#g-over-blocking">誤傷</a></td><td>抽讀被擋的，把規則改窄</td></tr>
+<tr><td>倒讚很少，以為沒問題</td><td>不滿意的人直接離開</td><td>加上<a href="../../reference/glossary.html#g-implicit-feedback">隱性回饋</a>與<a href="../../reference/glossary.html#g-random-sampling">隨機抽樣</a></td></tr>
+<tr><td>Log 裡有完整的卡號</td><td><a href="../../reference/glossary.html#g-redaction">遮罩</a>只用在模型，沒用在 log</td><td>記錄遮罩後的版本</td></tr></tbody></table>
 
 <h2>對照程式碼</h2>
 <h3>檔案導覽</h3>
 <p>都在 <code>code/03-evals-and-patterns/09-guardrails-and-feedback-flywheel/</code>，建議照這個順序讀：</p>
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
-<tr><td><code>main.ts</code></td><td>兩道護欄、重試與降級，再把回饋整理成清單。先讀這份</td></tr>
-<tr><td><code>main.test.ts</code></td><td>5 項測試，包含誤傷正常客人的例子</td></tr>
+<tr><td><code>main.ts</code></td><td>兩道<a href="../../reference/glossary.html#g-guardrail">護欄</a>、重試與<a href="../../reference/glossary.html#g-fallback">降級</a>，再把回饋整理成清單。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試，包含<a href="../../reference/glossary.html#g-over-blocking">誤傷</a>正常客人的例子</td></tr>
 <tr><td><code>exercise.ts</code></td><td>你要完成的練習：通用的護欄流程，與回饋清單</td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
 <tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
@@ -165,7 +165,7 @@
 <table><thead><tr><th></th><th>這裡怎麼做</th><th>真實環境</th></tr></thead><tbody>
 <tr><td>模型的回答</td><td><code>fakeLlm</code> 照劇本。<b>重試會成功，是劇本寫好的</b></td><td>告訴它原因後可能改對，也可能不會</td></tr>
 <tr><td>攻擊偵測</td><td>一條正規表示式，很容易繞過</td><td>專門的分類模型，加上權限限制</td></tr>
-<tr><td>個資遮罩</td><td>只認得 16 碼卡號與信箱</td><td>專門的偵測工具，還有姓名、地址、電話</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-pii">個資</a>遮罩</td><td>只認得 16 碼卡號與信箱</td><td>專門的偵測工具，還有姓名、地址、電話</td></tr>
 <tr><td>事實檢查</td><td>只比對「N 天」「N 個工作天」</td><td>檢查所有說法，常常需要模型</td></tr>
 <tr><td>轉給真人</td><td>只有一句文字</td><td>真的建立工單，並附上前面的對話</td></tr>
 <tr><td>流程：停止、重試、上限</td><td>真的執行</td><td>一樣</td></tr></tbody></table>
@@ -190,17 +190,17 @@ if (invented.length &gt; 0) return { action: "retry", reason: `規定裡沒有�
 <p>注意：<code>handle</code> 沒有處理模型逾時或護欄拋錯，錯誤會直接往外丟。這是留給練習的部分。</p>
 
 <h2>確認你真的懂了</h2>
-<p>前四題判斷：護欄該做哪個動作？</p>
+<p>前四題判斷：<a href="../../reference/glossary.html#g-guardrail">護欄</a>該做哪個動作？</p>
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：寧可不回答的流程</h2>
 <p>打開 <code>exercise.ts</code>，完成兩個函式：</p>
 <table><thead><tr><th>函式</th><th>做什麼</th></tr></thead><tbody>
-<tr><td><code>guard</code></td><td>把任意的檢查接在模型前後，處理遮罩、擋下、重試與故障</td></tr>
+<tr><td><code>guard</code></td><td>把任意的檢查接在模型前後，處理<a href="../../reference/glossary.html#g-redaction">遮罩</a>、擋下、重試與故障</td></tr>
 <tr><td><code>reviewQueue</code></td><td>把一堆回饋整理成「先讀哪幾筆」</td></tr></tbody></table>
 <h3>建議的拆法</h3>
 <ol>
-<li>先寫一個小函式，專門執行一個檢查。拋出錯誤或結果看不懂，都轉成同一種「檢查失敗」。這樣 fail-closed 只要寫一次。</li>
+<li>先寫一個小函式，專門執行一個檢查。拋出錯誤或結果看不懂，都轉成同一種「檢查失敗」。這樣 <a href="../../reference/glossary.html#g-fail-closed">fail-closed</a> 只要寫一次。</li>
 <li>再寫一個函式，依序跑完一串檢查，把遮罩後的文字傳給下一個。輸入和輸出都能用它。</li>
 <li>最後才寫重試的迴圈。</li>
 <li><code>reviewQueue</code>：先記下每個人對每一筆的最後意見，再數人數。</li>
@@ -216,7 +216,7 @@ if (invented.length &gt; 0) return { action: "retry", reason: `規定裡沒有�
 <h3>每項測試在檢查什麼</h3>
 <table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
 <tr><td>1</td><td>擋下後模型呼叫 0 次；遮罩後，原文不再出現</td></tr>
-<tr><td>2</td><td>重試的原因有傳給模型；用完就降級</td></tr>
+<tr><td>2</td><td>重試的原因有傳給模型；用完就<a href="../../reference/glossary.html#g-fallback">降級</a></td></tr>
 <tr><td>3</td><td>輸出的遮罩、擋下，以及檢查的順序</td></tr>
 <tr><td>4</td><td>拋錯、回傳空值或看不懂的結果，都不放行</td></tr>
 <tr><td>5</td><td>模型逾時算一次；參數錯誤要在呼叫任何東西之前報錯</td></tr>
@@ -238,12 +238,12 @@ if (invented.length &gt; 0) return { action: "retry", reason: `規定裡沒有�
 <pre data-lang="sh">node 03-evals-and-patterns/09-guardrails-and-feedback-flywheel/main.ts</pre>
 
 <h2>回想前幾課</h2>
-<p>1. M0-07 的 evaluator 也會退回重寫。和這課的重試差在哪？<br>2. M1-07 把個資換成代號再給模型。這課的遮罩也是嗎？<br>3. 護欄每週擋下 200 次。這個數字能說明它有用嗎？</p>
-<details><summary>看答案</summary><ol><li>目的不同。Evaluator 想讓好的變更好；護欄只管能不能送出去，過了底線就停，不追求更好。</li><li>都不讓模型看到個資，但那裡的代號之後可以換回來，讓程式用真的資料寫入系統。這課的遮罩直接丟掉，換不回來。</li><li>不能。要抽讀，看裡面有幾次是誤傷；也要從沒擋下的裡面抽，看漏了幾次。</li></ol></details>
+<p>1. M0-07 的 <a href="../../reference/glossary.html#g-evaluator">evaluator</a> 也會退回重寫。和這課的重試差在哪？<br>2. M1-07 把<a href="../../reference/glossary.html#g-pii">個資</a>換成代號再給模型。這課的<a href="../../reference/glossary.html#g-redaction">遮罩</a>也是嗎？<br>3. <a href="../../reference/glossary.html#g-guardrail">護欄</a>每週擋下 200 次。這個數字能說明它有用嗎？</p>
+<details><summary>看答案</summary><ol><li>目的不同。Evaluator 想讓好的變更好；護欄只管能不能送出去，過了底線就停，不追求更好。</li><li>都不讓模型看到個資，但那裡的代號之後可以換回來，讓程式用真的資料寫入系統。這課的遮罩直接丟掉，換不回來。</li><li>不能。要抽讀，看裡面有幾次是<a href="../../reference/glossary.html#g-over-blocking">誤傷</a>；也要從沒擋下的裡面抽，看漏了幾次。</li></ol></details>
 
 <h2>接下來</h2>
-<p>到這裡，產品有評估、有護欄，也有回饋。它們很多地方都靠模型當裁判，而裁判有自己的偏好：喜歡放在前面的、喜歡寫得長的、喜歡自己寫的。下一課 <a href="10-judge-biases-and-llm-patterns.html">M3-10</a> 會把這三種偏差抓出來，並總結整個 Module 3。</p>
-<p><b>寫下你的產品最不能送出去的一種內容，以及一個很像、但其實正常的例子</b>，貼給我，我來和你想一個不會誤傷的檢查。</p>
+<p>到這裡，產品有評估、有<a href="../../reference/glossary.html#g-guardrail">護欄</a>，也有回饋。它們很多地方都靠模型當裁判，而裁判有自己的偏好：喜歡放在前面的、喜歡寫得長的、喜歡自己寫的。下一課 <a href="10-judge-biases-and-llm-patterns.html">M3-10</a> 會把這三種偏差抓出來，並總結整個 Module 3。</p>
+<p><b>寫下你的產品最不能送出去的一種內容，以及一個很像、但其實正常的例子</b>，貼給我，我來和你想一個不會<a href="../../reference/glossary.html#g-over-blocking">誤傷</a>的檢查。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：Eugene Yan〈<a href="https://eugeneyan.com/writing/llm-patterns/">Patterns for Building LLM-based Systems &amp; Products</a>〉（2023-07-30）的 Guardrails、Collect user feedback、RAG 與 Fine-tuning 四節。文中的工具與模型是當時的，做法仍然適用。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>

@@ -6,8 +6,8 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/demystifying-evals-for-ai-agents#going-from-zero-to-one-a-roadmap-to-great-evals-for-agents">原文（選讀）</a></nav>
 <main>
 <h1>考場沒清乾淨，分數就不算數</h1>
-<p class="lead">題目對了、grader 也對了，分數還是可能是假的：上一次留下的檔案，讓什麼都沒做的 agent 拿到滿分。這課先處理環境隔離，再比較四類 agent 各該檢查什麼，最後給你一條從零開始的路線。學完後，你能做出互不影響的評估流程，分辨是 agent 不行還是題目壞了，並知道第一週該做哪些事。</p>
-<p>先備知識：<a href="01-eval-anatomy-and-types.html">M3-01</a> 的 trial 與 outcome、<a href="02-grader-selection-and-design.html">M3-02</a> 的 grader 與參考解答，以及 <a href="../01-tool-context-mcp/03-eval-driven-tool-iteration.html">M1-03</a> 的過擬合。</p>
+<p class="lead">題目對了、<a href="../../reference/glossary.html#g-grader">grader</a> 也對了，分數還是可能是假的：上一次留下的檔案，讓什麼都沒做的 agent 拿到滿分。這課先處理環境隔離，再比較四類 agent 各該檢查什麼，最後給你一條從零開始的路線。學完後，你能做出互不影響的評估流程，分辨是 agent 不行還是題目壞了，並知道第一週該做哪些事。</p>
+<p>先備知識：<a href="01-eval-anatomy-and-types.html">M3-01</a> 的 <a href="../../reference/glossary.html#g-trial">trial</a> 與 <a href="../../reference/glossary.html#g-outcome">outcome</a>、<a href="02-grader-selection-and-design.html">M3-02</a> 的 grader 與<a href="../../reference/glossary.html#g-reference-solution">參考解答</a>，以及 <a href="../01-tool-context-mcp/03-eval-driven-tool-iteration.html">M1-03</a> 的<a href="../../reference/glossary.html#g-overfit">過擬合</a>。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -30,7 +30,7 @@
 <tr><td>修正折扣（共用）</td><td>通過</td><td><b>通過</b></td><td>通過</td><td>第 2 次什麼都沒改，是第 1 次改好的</td></tr>
 <tr><td>處理退款（共用）</td><td>通過</td><td><b>失敗</b></td><td><b>失敗</b></td><td>每次都做對，但前面的退款還在</td></tr></tbody></table>
 <p>一個分數被灌高，一個被冤枉。而且都不會有錯誤訊息，只會讓你對著錯的數字做決定。</p>
-<p>這不是只有新手會犯的錯。原文提到，Anthropic 內部有些評估中，Claude 會去看之前 trial 留下的 git 歷史，在一些題目上因此占了便宜。</p>
+<p>這不是只有新手會犯的錯。原文提到，Anthropic 內部有些評估中，Claude 會去看之前 <a href="../../reference/glossary.html#g-trial">trial</a> 留下的 git 歷史，在一些題目上因此占了便宜。</p>
 
 <h2>隔離：每次都是全新的考場</h2>
 <figure><img src="../../assets/img/eval-isolation.svg" width="1000" height="400" alt="上半部共用一個環境：第 1 次修好檔案後，第 2 次什麼都沒做也通過；下半部每個 trial 各自建立環境，第 2 次沒有動作就失敗">
@@ -39,9 +39,9 @@
 <pre data-lang="ts">const env = isolated ? task.setup() : shared;</pre>
 <p>真實環境要清的東西比較多：</p>
 <table><thead><tr><th>會留下什麼</th><th>常見的做法</th></tr></thead><tbody>
-<tr><td>檔案、git 歷史</td><td>每個 trial 一個新的容器或目錄，不要帶上前一次的歷史</td></tr>
-<tr><td>資料庫的紀錄</td><td>每次重建，或從同一份快照還原</td></tr>
-<tr><td>快取、session、記憶</td><td>一起清掉。M2-05 之後的 agent 記憶特別容易忘記</td></tr>
+<tr><td>檔案、git 歷史</td><td>每個 <a href="../../reference/glossary.html#g-trial">trial</a> 一個新的容器或目錄，不要帶上前一次的歷史</td></tr>
+<tr><td>資料庫的紀錄</td><td>每次重建，或從同一份快照<a href="../../reference/glossary.html#g-rollback">還原</a></td></tr>
+<tr><td>快取、session、記憶</td><td>一起清掉。M2-05 之後的 <a href="../../reference/glossary.html#g-agent-memory">agent 記憶</a>特別容易忘記</td></tr>
 <tr><td>CPU、記憶體、API 配額</td><td>限制同時執行的數量，並記錄用量</td></tr></tbody></table>
 <p class="soft">（補充）右欄是常見的工程做法，原文只要求從乾淨的環境開始。</p>
 <p>最後一列不是「留下的資料」，但也會讓 trial 互相影響。記憶體不足時，10 個 trial 一起失敗，看起來像 agent 很糟，其實只有一個原因。</p>
@@ -52,14 +52,14 @@
 <h2>四類 agent，各該檢查什麼？</h2>
 <p>不用從零發明。原文整理了四種常見的 agent，評估的零件都一樣，差別在哪一種證據最可靠：</p>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="四類 agent 的評估方式"><table style="min-width:760px"><thead><tr><th></th><th>寫程式</th><th>對話</th><th>研究</th><th>操作電腦</th></tr></thead><tbody>
-<tr><td>主要的證據</td><td>測試有沒有過</td><td>最終狀態，加上互動品質</td><td>主張有沒有依據</td><td>應用程式背後的狀態</td></tr>
-<tr><td>程式檢查</td><td>fail-to-pass、pass-to-pass、靜態分析</td><td>工單已解決、退款已處理、不超過 10 輪</td><td>有標準答案的，直接比對</td><td>網址、檔案、資料庫、設定</td></tr>
-<tr><td>模型評分</td><td>程式品質、和使用者的互動</td><td>同理心、說明清不清楚</td><td>有沒有漏掉重點、論述連不連貫</td><td>較少用</td></tr>
+<tr><td>主要的證據</td><td>測試有沒有過</td><td>最終狀態，加上互動品質</td><td>主張<a href="../../reference/glossary.html#g-groundedness">有沒有依據</a></td><td>應用程式背後的狀態</td></tr>
+<tr><td>程式檢查</td><td><a href="../../reference/glossary.html#g-fail-to-pass">fail-to-pass</a>、pass-to-pass、靜態分析</td><td>工單已解決、退款已處理、不超過 10 輪</td><td>有標準答案的，直接比對</td><td>網址、檔案、資料庫、設定</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-model-grader">模型評分</a></td><td>程式品質、和使用者的互動</td><td>同理心、說明清不清楚</td><td>有沒有漏掉重點、論述連不連貫</td><td>較少用</td></tr>
 <tr><td>特別的需求</td><td>穩定的測試環境</td><td>要有人扮演使用者</td><td>常和專家對答案</td><td>真實或隔離的桌面、瀏覽器</td></tr>
 <tr><td>容易出錯的地方</td><td>只看新測試，沒發現舊的壞了</td><td>只看有沒有解決，忽略過程很糟</td><td>資料會更新，標準答案會過期</td><td>看到「訂購成功」的頁面就當成成功</td></tr></tbody></table></div>
 <p class="soft">「操作電腦」的模型評分「較少用」，是我們依原文範例的整理。</p>
 <h3>寫程式：修好新的，不能弄壞舊的</h3>
-<p>規則是滿 1000 元打九折，程式卻把「大於等於」寫成「大於」。Grader 要檢查兩個方向：</p>
+<p>規則是滿 1000 元打九折，程式卻把「大於等於」寫成「大於」。<a href="../../reference/glossary.html#g-grader">Grader</a> 要檢查兩個方向：</p>
 <pre data-lang="text">fail-to-pass：1000 元應該是 900（原本失敗，要修好）
 pass-to-pass：999 元還是 999，2000 元還是 1800（原本就對，不能壞）</pre>
 <p>只測第一個，把門檻改成 0 也會通過，但所有客人都打折了。公開的 SWE-bench Verified 用的就是這種方式：修好失敗的測試，而且不能弄壞原本的。</p>
@@ -75,7 +75,7 @@ pass-to-pass：999 元還是 999，2000 元還是 1800（原本就對，不能�
 <li><b>來源可靠嗎？</b>年報比論壇可信，不能只用最先搜尋到的。</li>
 </ul>
 <h3>操作電腦：不要相信畫面</h3>
-<p>這類 agent 看截圖、點滑鼠、打字，像人一樣使用軟體。畫面顯示「訂單成立」不代表訂單真的成立，要去後端查。這就是 M3-01 的 transcript 與 outcome，換成了圖形介面。範例沒有示範這一類，因為需要真的瀏覽器或桌面。</p>
+<p>這類 agent 看截圖、點滑鼠、打字，像人一樣使用軟體。畫面顯示「訂單成立」不代表訂單真的成立，要去後端查。這就是 M3-01 的 <a href="../../reference/glossary.html#g-transcript">transcript</a> 與 <a href="../../reference/glossary.html#g-outcome">outcome</a>，換成了圖形介面。範例沒有示範這一類，因為需要真的瀏覽器或桌面。</p>
 
 <h2>從零開始的路線</h2>
 <figure><img src="../../assets/img/eval-roadmap.svg" width="1000" height="330" alt="四個階段：收集題目、建立環境與 grader、讀 transcript、長期維護；線上的失敗案例會回到收集題目">
@@ -84,13 +84,13 @@ pass-to-pass：999 元還是 999，2000 元還是 1800（原本就對，不能�
 <ol>
 <li><b>早點開始。</b>不需要幾百題，<b>20 到 50 題來自真實失敗的簡單題目</b>就很好。早期每次修改的影響都很大，題目少也看得出來。產品成熟、每次只進步一點點時，才需要更多、更難的題目。</li>
 <li><b>從已經在手動測試的事開始。</b>上線前你會親自點過哪些功能？客服系統裡有哪些抱怨？先做影響最大的。</li>
-<li><b>題目要沒有歧義，並附上參考解答。</b>兩位專家分別判斷，應該得到相同的結論。</li>
+<li><b>題目要沒有歧義，並附上<a href="../../reference/glossary.html#g-reference-solution">參考解答</a>。</b>兩位專家分別判斷，應該得到相同的結論。</li>
 <li><b>正反兩面都要有。</b>只測「該搜尋時有沒有搜尋」，會得到一個什麼都搜尋的 agent。Claude.ai 的網頁搜尋就同時測了該查天氣，以及不該查「誰創立 Apple」。</li>
 </ol>
 <h3>二、建立環境與 grader</h3>
 <ol start="5">
 <li><b>環境要隔離、穩定，並和正式環境一致。</b></li>
-<li><b>仔細設計 grader。</b>能用程式就用程式，看結果不看路徑（M3-02）。</li>
+<li><b>仔細設計 <a href="../../reference/glossary.html#g-grader">grader</a>。</b>能用程式就用程式，看結果不看路徑（M3-02）。</li>
 </ol>
 <h3>三、讀 transcript</h3>
 <ol start="7">
@@ -98,47 +98,47 @@ pass-to-pass：999 元還是 999，2000 元還是 1800（原本就對，不能�
 </ol>
 <h3>四、長期維護</h3>
 <ol start="8">
-<li><b>注意飽和。</b>都通過了，就要找更難的題目。</li>
+<li><b>注意<a href="../../reference/glossary.html#g-eval-saturation">飽和</a>。</b>都通過了，就要找更難的題目。</li>
 <li><b>要有人負責，並讓更多人貢獻題目。</b>原文的經驗是由專門的團隊維護基礎建設，產品與領域專家提供題目。最清楚「怎樣才算成功」的，常常是產品經理或客服。</li>
 </ol>
 
 <h3>0 分，先懷疑題目</h3>
-<p>原文有一條很實用的經驗：用很強的模型跑了很多次，通過率還是 0%，<b>多半是題目壞了，不是 agent 不行</b>。所以有參考解答很重要，它把兩種情況分開：</p>
+<p>原文有一條很實用的經驗：用很強的模型跑了很多次，<a href="../../reference/glossary.html#g-pass-rate">通過率</a>還是 0%，<b>多半是題目壞了，不是 agent 不行</b>。所以有參考解答很重要，它把兩種情況分開：</p>
 <table><thead><tr><th>參考解答</th><th>Agent</th><th>先做什麼</th></tr></thead><tbody>
 <tr><td>沒通過</td><td>不用跑</td><td>修題目或 grader</td></tr>
-<tr><td>通過</td><td>一次都沒過</td><td>讀 transcript：題目有沒有說清楚？還是真的太難？</td></tr>
+<tr><td>通過</td><td>一次都沒過</td><td>讀 <a href="../../reference/glossary.html#g-transcript">transcript</a>：題目有沒有說清楚？還是真的太難？</td></tr>
 <tr><td>通過</td><td>有時通過</td><td>正常，這就是可以改進的地方</td></tr>
-<tr><td>通過</td><td>說完成了，outcome 卻沒有</td><td>讀 transcript：agent 說謊，還是 grader 看錯地方？</td></tr></tbody></table>
+<tr><td>通過</td><td>說完成了，<a href="../../reference/glossary.html#g-outcome">outcome</a> 卻沒有</td><td>讀 transcript：agent 說謊，還是 grader 看錯地方？</td></tr></tbody></table>
 <p class="soft">（補充）自動發出這些警示是我們的做法。警示只告訴你該讀哪一份，不能代替讀。</p>
 
 <h3>飽和會騙人</h3>
 <p>接近滿分時，剩下的都是最難的題目，所以很大的進步也只反映成一點點分數。原文的例子：Qodo 起初覺得 Opus 4.5 沒什麼特別，因為他們的題目都是一次就能完成的程式任務，看不出它在更長、更複雜的工作上的進步。換了新的評估方式才看清楚。</p>
-<p>相反的錯誤是<b>一直針對同一批題目修改</b>，分數上升，實際使用卻沒有變好（M1-03 的過擬合）。持續加入新的真實案例，兩種問題都能減輕。</p>
+<p>相反的錯誤是<b>一直針對同一批題目修改</b>，分數上升，實際使用卻沒有變好（M1-03 的<a href="../../reference/glossary.html#g-overfit">過擬合</a>）。持續加入新的真實案例，兩種問題都能減輕。</p>
 
 <h2>Eval 不是唯一的一層</h2>
 <p>原文用瑞士起司比喻：每一片都有洞，疊在一起，才不容易整個穿過去。</p>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="了解 agent 表現的各種方法"><table style="min-width:640px"><thead><tr><th>方法</th><th>抓得到什麼</th><th>看不到什麼</th></tr></thead><tbody>
 <tr><td>自動評估</td><td>上線前的退步，每次修改都能跑</td><td>沒想到要出題的情況</td></tr>
-<tr><td>線上監控</td><td>真實使用者遇到的狀況</td><td>問題已經發生了；也常常不知道正確答案</td></tr>
-<tr><td>A/B 測試</td><td>使用者有沒有真的受益</td><td>要等幾天到幾週，也說不出原因</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-online-monitoring">線上監控</a></td><td>真實使用者遇到的狀況</td><td>問題已經發生了；也常常不知道正確答案</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-ab-testing">A/B 測試</a></td><td>使用者有沒有真的受益</td><td>要等幾天到幾週，也說不出原因</td></tr>
 <tr><td>使用者回饋</td><td>你沒預料到的問題</td><td>大部分的人不會說，說了也很少解釋</td></tr>
-<tr><td>讀 transcript</td><td>細微的品質問題，以及原因</td><td>讀不完，每次看的範圍也不同</td></tr>
-<tr><td>有系統的人工評分</td><td>主觀品質，並用來校準模型</td><td>慢又貴，不能常做</td></tr></tbody></table></div>
+<tr><td>讀 <a href="../../reference/glossary.html#g-transcript">transcript</a></td><td>細微的品質問題，以及原因</td><td>讀不完，每次看的範圍也不同</td></tr>
+<tr><td>有系統的<a href="../../reference/glossary.html#g-human-grader">人工評分</a></td><td>主觀品質，並用來<a href="../../reference/glossary.html#g-evaluator-calibration">校準</a>模型</td><td>慢又貴，不能常做</td></tr></tbody></table></div>
 <p>一個可行的節奏：每次修改跑自動評估，上線後持續監控，每週抽幾份 transcript 來讀。流量夠大，再用 A/B 測試確認重要的改動。</p>
 
 <h2>代價，以及什麼時候不要做這麼多</h2>
 <ul>
-<li><b>隔離要花時間。</b>每個 trial 建一個容器，會比共用慢很多。唯讀的資料可以共用，會被改到的才需要重建。</li>
+<li><b>隔離要花時間。</b>每個 <a href="../../reference/glossary.html#g-trial">trial</a> 建一個容器，會比共用慢很多。唯讀的資料可以共用，會被改到的才需要重建。</li>
 <li><b>還沒有真實使用者時，不要憑空寫 500 題。</b>想像的題目多半太簡單，也和真實情況不同。</li>
 <li><b>不要先花一個月挑工具。</b>原文列了幾個現成的框架，但也說它們的價值取決於裡面的題目。先用一個簡單的 script 開始。</li>
-<li><b>單次呼叫的功能</b>，例如分類信件，用一般的案例表就夠了，不需要模擬使用者或隔離的環境。</li>
+<li><b><a href="../../reference/glossary.html#g-single-call">單次呼叫</a>的功能</b>，例如分類信件，用一般的案例表就夠了，不需要<a href="../../reference/glossary.html#g-user-simulator">模擬使用者</a>或隔離的環境。</li>
 </ul>
 
 <h2>對照程式碼</h2>
 <h3>檔案導覽</h3>
 <p>都在 <code>code/03-evals-and-patterns/03-agent-type-evals-and-roadmap/</code>，建議照這個順序讀：</p>
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
-<tr><td><code>main.ts</code></td><td>三類 agent 的環境與 grader，比較有沒有隔離。先讀這份</td></tr>
+<tr><td><code>main.ts</code></td><td>三類 agent 的環境與 <a href="../../reference/glossary.html#g-grader">grader</a>，比較有沒有隔離。先讀這份</td></tr>
 <tr><td><code>main.test.ts</code></td><td>5 項測試，包含假的通過、假的失敗，以及三種 grader</td></tr>
 <tr><td><code>exercise.ts</code></td><td>你要完成的練習：隔離的執行器與警示</td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
@@ -146,10 +146,10 @@ pass-to-pass：999 元還是 999，2000 元還是 1800（原本就對，不能�
 
 <h3>哪些是真的，哪些是假的？</h3>
 <table><thead><tr><th></th><th>這裡怎麼做</th><th>真實環境</th></tr></thead><tbody>
-<tr><td>Agent</td><td>固定規則的函式，<b>沒有使用 <code>fakeLlm</code></b>。第幾次會失敗是寫死的</td><td>模型加上 harness</td></tr>
-<tr><td>跑測試</td><td>讀出折扣規則，再計算價格</td><td>在 sandbox 執行真的測試</td></tr>
+<tr><td>Agent</td><td>固定規則的函式，<b>沒有使用 <code>fakeLlm</code></b>。第幾次會失敗是寫死的</td><td>模型加上 <a href="../../reference/glossary.html#g-harness">harness</a></td></tr>
+<tr><td>跑測試</td><td>讀出折扣規則，再計算價格</td><td>在 <a href="../../reference/glossary.html#g-sandbox">sandbox</a> 執行真的測試</td></tr>
 <tr><td>模擬的客人</td><td>一個判斷關鍵字的函式</td><td>另一個模型扮演</td></tr>
-<tr><td>語氣評分</td><td>檢查有沒有「抱歉」兩個字</td><td>用 rubric 請模型評分</td></tr>
+<tr><td>語氣評分</td><td>檢查有沒有「抱歉」兩個字</td><td>用 <a href="../../reference/glossary.html#g-rubric">rubric</a> 請<a href="../../reference/glossary.html#g-model-grader">模型評分</a></td></tr>
 <tr><td>隔離</td><td>重新建立記憶體裡的物件</td><td>容器、資料庫快照，還有資源限制</td></tr></tbody></table>
 <p>測試通過，證明<b>執行的流程沒有互相污染</b>。不能證明這些 grader 足以評估真的 agent。</p>
 
@@ -162,7 +162,7 @@ pass-to-pass：999 元還是 999，2000 元還是 1800（原本就對，不能�
   agent: (env: Env, trial: number) =&gt; Run;
   grade: (env: Env, run: Run) =&gt; string[];
 };</pre>
-<p><code>setup</code> 每呼叫一次就產生一份新的。如果改成 <code>env: Env</code>，所有 trial 拿到的就是同一個物件。<code>&lt;Env&gt;</code> 是泛型：每一題的環境長得不一樣，但同一題的三個函式一定用同一種。</p>
+<p><code>setup</code> 每呼叫一次就產生一份新的。如果改成 <code>env: Env</code>，所有 <a href="../../reference/glossary.html#g-trial">trial</a> 拿到的就是同一個物件。<code>&lt;Env&gt;</code> 是泛型：每一題的環境長得不一樣，但同一題的三個函式一定用同一種。</p>
 <p><b>第二段：修好舊的，不能弄壞別的。</b></p>
 <pre data-lang="ts">grade: (repo) =&gt; [
   ...(price(repo, 1000) === 900 ? [] : ["原本失敗的測試仍然失敗：1000 元應為 900"]),
@@ -173,7 +173,7 @@ pass-to-pass：999 元還是 999，2000 元還是 1800（原本就對，不能�
 <pre data-lang="ts">...report.filter((r) =&gt; !sources[r.source]?.text.includes(r.quote)).map((r) =&gt; `沒有依據：${r.claim}`),
 ...report.filter((r) =&gt; !sources[r.source]?.official).map((r) =&gt; `來源不可靠：${r.source}`),
 ...KEY_FACTS.filter((fact) =&gt; !report.some((r) =&gt; r.claim.includes(fact))).map((fact) =&gt; `漏了重點：${fact}`),</pre>
-<p>三行對應有依據、來源可靠與涵蓋度。它只確認引文存在，不確認主張有沒有誇大，那要靠模型或真人。</p>
+<p>三行對應<a href="../../reference/glossary.html#g-groundedness">有依據</a>、來源可靠與<a href="../../reference/glossary.html#g-coverage">涵蓋度</a>。它只確認引文存在，不確認主張有沒有誇大，那要靠模型或真人。</p>
 
 <h2>確認你真的懂了</h2>
 <p>前四題判斷：先查哪一邊？</p>
@@ -182,17 +182,17 @@ pass-to-pass：999 元還是 999，2000 元還是 1800（原本就對，不能�
 <h2>動手：做一個乾淨的考場</h2>
 <p>打開 <code>exercise.ts</code>，完成 <code>runSuite(tasks, trials)</code>。</p>
 <h3>建議的拆法</h3>
-<p>參考解答和 agent 的執行流程一模一樣：建立環境、執行、評分、處理例外。先寫一個內部函式負責<b>跑一次</b>，把「要執行誰」當成參數傳進去，兩邊就能共用。</p>
+<p><a href="../../reference/glossary.html#g-reference-solution">參考解答</a>和 agent 的執行流程一模一樣：建立環境、執行、評分、處理例外。先寫一個內部函式負責<b>跑一次</b>，把「要執行誰」當成參數傳進去，兩邊就能共用。</p>
 <h3>容易想錯的地方</h3>
 <table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
 <tr><td><code>setup</code> 每次都回傳同一個物件</td><td>仍要隔離。拿到之後先 <code>structuredClone</code>，不要相信寫題目的人</td></tr>
-<tr><td><code>setup</code> 本身拋出例外</td><td>這個 trial 是 <code>error</code>，下一個照跑。所以它也要放進 <code>try</code></td></tr>
+<tr><td><code>setup</code> 本身拋出例外</td><td>這個 <a href="../../reference/glossary.html#g-trial">trial</a> 是 <code>error</code>，下一個照跑。所以它也要放進 <code>try</code></td></tr>
 <tr><td><code>grade</code> 忘了 <code>return</code>，得到 <code>undefined</code></td><td><code>error</code>。寫成 <code>if (!problems?.length)</code> 就會變成通過</td></tr>
 <tr><td>三次都是 <code>error</code></td><td>不發出 <code>never_passed</code>。還不知道 agent 行不行</td></tr>
 <tr><td>第 3 題的 id 和第 1 題重複</td><td>一題都不執行就拒絕，不要跑到一半才發現</td></tr>
 <tr><td>沒做，也承認沒做</td><td>失敗，但沒有說謊，不用 <code>claim_mismatch</code></td></tr></tbody></table>
 <p>所有函式都可能是 async，<code>setup</code> 和 <code>grade</code> 也要 <code>await</code>。<code>await</code> 一般的值不會有問題。</p>
-<p>回傳的 transcript 為什麼也要複製？agent 可能每次都往同一個陣列加東西。不複製，三個 trial 的紀錄都會變成最後的樣子，你就讀不到當時的內容。</p>
+<p>回傳的 <a href="../../reference/glossary.html#g-transcript">transcript</a> 為什麼也要複製？agent 可能每次都往同一個陣列加東西。不複製，三個 trial 的紀錄都會變成最後的樣子，你就讀不到當時的內容。</p>
 <h3>每項測試在檢查什麼</h3>
 <table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
 <tr><td>1</td><td>偷懶的 trial 不能靠前一次通過，即使 <code>setup</code> 寫錯</td></tr>
@@ -221,18 +221,18 @@ pass-to-pass：999 元還是 999，2000 元還是 1800（原本就對，不能�
 
 <h2>單元 3A 總結</h2>
 <table><thead><tr><th>課</th><th>要記住的一句話</th><th>常見的假象</th></tr></thead><tbody>
-<tr><td>M3-01</td><td>看 outcome，每題多跑幾次</td><td>它說做完了</td></tr>
+<tr><td>M3-01</td><td>看 <a href="../../reference/glossary.html#g-outcome">outcome</a>，每題多跑幾次</td><td>它說做完了</td></tr>
 <tr><td>M3-02</td><td>硬性檢查先過，再談品質</td><td>總分很高</td></tr>
-<tr><td>M3-03</td><td>每次都從乾淨的環境開始，並親自讀 transcript</td><td>全部通過，或全部失敗</td></tr></tbody></table>
+<tr><td>M3-03</td><td>每次都從乾淨的環境開始，並親自讀 <a href="../../reference/glossary.html#g-transcript">transcript</a></td><td>全部通過，或全部失敗</td></tr></tbody></table>
 
 <h2>回想前幾課</h2>
-<p>1. M2-02 的守門器在步驟失敗時還原 checkpoint。和這課的隔離有什麼相同與不同？<br>2. M1-06 用 sub-agent 隔離 context。那是在隔離什麼？這課呢？<br>3. M2-07 說沒有評估就不知道記憶有沒有用。用這課的方法，你會怎麼測？</p>
-<details><summary>看答案</summary><ol><li>都是避免壞的狀態影響下一步。還原是失敗後回到上一個好的狀態，並保留之前的成果；隔離則是每次都從頭開始，連成功的成果也不留。</li><li>隔離的是對話內容，避免雜訊占用主 agent 的 context。這課隔離的是環境，避免結果互相影響。</li><li>同一批題目，一組有記憶、一組沒有，各跑多次。每個 trial 都從同一份記憶的複本開始，否則前面的 trial 會替後面的寫筆記。</li></ol></details>
+<p>1. M2-02 的守門器在步驟失敗時<a href="../../reference/glossary.html#g-rollback">還原</a> <a href="../../reference/glossary.html#g-checkpoint">checkpoint</a>。和這課的隔離有什麼相同與不同？<br>2. M1-06 用 <a href="../../reference/glossary.html#g-sub-agent">sub-agent</a> 隔離 <a href="../../reference/glossary.html#g-context">context</a>。那是在隔離什麼？這課呢？<br>3. M2-07 說沒有評估就不知道記憶有沒有用。用這課的方法，你會怎麼測？</p>
+<details><summary>看答案</summary><ol><li>都是避免壞的狀態影響下一步。還原是失敗後回到上一個好的狀態，並保留之前的成果；隔離則是每次都從頭開始，連成功的成果也不留。</li><li>隔離的是對話內容，避免雜訊占用<a href="../../reference/glossary.html#g-lead-agent">主 agent</a> 的 context。這課隔離的是環境，避免結果互相影響。</li><li>同一批題目，一組有記憶、一組沒有，各跑多次。每個 <a href="../../reference/glossary.html#g-trial">trial</a> 都從同一份記憶的複本開始，否則前面的 trial 會替後面的寫筆記。</li></ol></details>
 
 <h2>接下來</h2>
-<p>這個單元給了你一套能跑的評估。但路線圖裡最重要的那一步「親自讀 transcript」，還只有一句話。讀了 50 份之後，怎麼把零散的觀察變成清楚的失敗分類？怎麼知道評分模型和真人有多一致？</p>
-<p>下一個單元 3B 從 <a href="04-eval-flywheel-and-three-levels.html">M3-04</a> 開始，會談錯誤分析（包含 open coding 與 axial coding）和 judge 的校準，來源是 Hamel Husain 的 evals 系列與〈AI Evals FAQ〉。之後的單元 3C 會用 Eugene Yan〈Patterns for Building LLM-based Systems &amp; Products〉，把評估放回整個產品的架構裡。</p>
-<p><b>列出你最近三個手動測試，或三個使用者抱怨</b>，貼給我，我來和你一起改寫成有參考解答的題目。</p>
+<p>這個單元給了你一套能跑的評估。但路線圖裡最重要的那一步「親自讀 <a href="../../reference/glossary.html#g-transcript">transcript</a>」，還只有一句話。讀了 50 份之後，怎麼把零散的觀察變成清楚的失敗分類？怎麼知道評分模型和真人有多一致？</p>
+<p>下一個單元 3B 從 <a href="04-eval-flywheel-and-three-levels.html">M3-04</a> 開始，會談<a href="../../reference/glossary.html#g-error-analysis">錯誤分析</a>（包含 <a href="../../reference/glossary.html#g-open-coding">open coding</a> 與 <a href="../../reference/glossary.html#g-axial-coding">axial coding</a>）和 <a href="../../reference/glossary.html#g-model-grader">judge</a> 的<a href="../../reference/glossary.html#g-evaluator-calibration">校準</a>，來源是 Hamel Husain 的 evals 系列與〈AI Evals FAQ〉。之後的單元 3C 會用 Eugene Yan〈Patterns for Building LLM-based Systems &amp; Products〉，把評估放回整個產品的架構裡。</p>
+<p><b>列出你最近三個手動測試，或三個使用者抱怨</b>，貼給我，我來和你一起改寫成有<a href="../../reference/glossary.html#g-reference-solution">參考解答</a>的題目。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/demystifying-evals-for-ai-agents#going-from-zero-to-one-a-roadmap-to-great-evals-for-agents">Demystifying evals for AI agents</a>〉的 How to evaluate AI agents 與 Going from zero to one。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>

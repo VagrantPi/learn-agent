@@ -7,7 +7,7 @@
 <main>
 <h1>同一個答案，可以給下一個人嗎？</h1>
 <p class="lead">快取是後端最熟的加速方法：算過一次，下次直接拿。放到 LLM 產品裡，它變得又誘人又危險。誘人，是因為每次呼叫都要等好幾秒、還要付錢。危險，是因為「看起來一樣的問題」常常不是同一個問題。學完後，你能決定哪些回答可以快取、key 該放什麼，並在 AI 答錯或答不出來時，讓使用者有路可走。</p>
-<p>先備知識：<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的真人確認，以及 <a href="07-synthetic-data-and-production-evals.html">M3-07</a> 的線上監控。</p>
+<p>先備知識：<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的真人確認，以及 <a href="07-synthetic-data-and-production-evals.html">M3-07</a> 的<a href="../../reference/glossary.html#g-online-monitoring">線上監控</a>。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -38,8 +38,8 @@
 <tr><td>會給錯答案嗎</td><td>key 漏東西就會</td><td><b>會</b>，這是它的本質</td><td>不會因此拿到別題的答案</td></tr></tbody></table></div>
 
 <h3>語意快取：等著發生的災難</h3>
-<p>常見的做法是這樣：把新問題轉成 embedding，在存過的問題裡找最像的，超過某個相似度就回傳那一題的答案。聽起來很聰明，因為使用者問同一件事，用字常常不同。</p>
-<p>Eugene Yan 在原文說，有些實務工作者覺得語意快取像是<b>「等著發生的災難」</b>，而他傾向同意。他舉的例子是：有人要《不可能的任務 2》的摘要，系統覺得很像，回了《不可能的任務 3》的。</p>
+<p>常見的做法是這樣：把新問題轉成 <a href="../../reference/glossary.html#g-embedding">embedding</a>，在存過的問題裡找最像的，超過某個相似度就回傳那一題的答案。聽起來很聰明，因為使用者問同一件事，用字常常不同。</p>
+<p>Eugene Yan 在原文說，有些實務工作者覺得<a href="../../reference/glossary.html#g-semantic-cache">語意快取</a>像是<b>「等著發生的災難」</b>，而他傾向同意。他舉的例子是：有人要《不可能的任務 2》的摘要，系統覺得很像，回了《不可能的任務 3》的。</p>
 <p>換成客服更清楚。範例用「共用多少個字」粗略代替相似度：</p>
 <pre data-lang="text">0.85  訂單 1042 退款了嗎？ ／ 訂單 1043 退款了嗎？   ← 不同的訂單
 0.23  幾天內可以退貨？     ／ 退貨期限是多久？       ← 同一個意思</pre>
@@ -79,7 +79,7 @@
 <h3>什麼時候不要快取？</h3>
 <ul>
 <li><b>一變就會出事的資料。</b>原文引用的例子是結帳頁的價格：可以慢，不可以錯。訂單狀態、庫存、餘額也是。</li>
-<li><b>每次都不同的問題。</b>命中率很低，只是多一套系統要維護。</li>
+<li><b>每次都不同的問題。</b><a href="../../reference/glossary.html#g-hit-rate">命中率</a>很低，只是多一套系統要維護。</li>
 <li><b>會執行動作的回應。</b>（補充）把「已呼叫退款工具」存起來重播，就會退款兩次。</li>
 <li><b>和這個人有關的內容。</b>（補充）「我的包裹在哪」，每個人的答案都不同。</li>
 </ul>
@@ -94,7 +94,7 @@
 <h2>做法二：會改變答案的，全部放進 key</h2>
 <figure><img src="../../assets/img/cache-key-and-ux.svg" width="1000" height="470" alt="上半部：租戶、模型、prompt 版本與整理過的問題組成 key，命中就回傳，沒中才呼叫模型；下半部：回答分成有來源、沒有依據、答不出來三種狀態，各有不同的畫面">
 <figcaption>上面決定答案能不能重用，下面決定使用者看到什麼。</figcaption></figure>
-<p class="soft">（補充）原文討論了要用什麼當 key，但沒有談到多租戶與版本。以下是後端常見的做法。</p>
+<p class="soft">（補充）原文討論了要用什麼當 key，但沒有談到多<a href="../../reference/glossary.html#g-tenant">租戶</a>與版本。以下是後端常見的做法。</p>
 <pre data-lang="json">["shop-a", "model-1", "v1", "幾天內可以退貨？"]</pre>
 <table><thead><tr><th>欄位</th><th>漏掉會怎樣</th></tr></thead><tbody>
 <tr><td>租戶</td><td>B 店客人看到 A 店的規定，甚至 A 店的資料</td></tr>
@@ -115,7 +115,7 @@
 <table><thead><tr><th>做法</th><th>在客服裡</th></tr></thead><tbody>
 <tr><td><b>設定正確的期待</b></td><td>寫明「由 AI 產生，可能有誤」，並說明它能做什麼、不能做什麼</td></tr>
 <tr><td><b>容易關閉</b></td><td>建議不對，一下就能關掉，不會擋住原本的操作</td></tr>
-<tr><td><b>標示來源</b></td><td>附上規定的連結，使用者能自己確認</td></tr>
+<tr><td><b><a href="../../reference/glossary.html#g-attribution">標示來源</a></b></td><td>附上規定的連結，使用者能自己確認</td></tr>
 <tr><td><b>沿用熟悉的介面</b></td><td>放在原本就有的搜尋框或表單旁邊，不用重新學</td></tr></tbody></table>
 <p>作者在後續的補充文章裡，再加上一項：<b>讓使用者容易修正</b>。能直接改草稿，比整份重來好得多。</p>
 <h3>聊天框不一定是對的介面</h3>
@@ -131,18 +131,18 @@
 }</pre>
 <table><thead><tr><th>狀態</th><th>什麼時候</th><th>畫面</th></tr></thead><tbody>
 <tr><td><code>answered</code></td><td>有回答，也有確實存在的來源</td><td>顯示來源，並提供「回答有誤」</td></tr>
-<tr><td><code>unverified</code></td><td>有回答，但找不到依據</td><td>提醒沒有依據，提供真人確認</td></tr>
+<tr><td><code>unverified</code></td><td>有回答，但找不到依據</td><td>提醒<a href="../../reference/glossary.html#g-groundedness">沒有依據</a>，提供真人確認</td></tr>
 <tr><td><code>degraded</code></td><td>逾時或出錯</td><td>備用說明加上真人客服，不要只顯示「發生錯誤」</td></tr></tbody></table>
 <p>要注意：<b>來源要由程式確認</b>。模型會列出看起來合理、其實不存在的文件。而且就算文件存在，也只代表「有這份文件」，不代表文件真的這樣說。那要靠 M3-02 的 groundedness 檢查。</p>
 <h3>等待與確認</h3>
 <ul>
-<li><b>Streaming</b>：模型每寫幾個字就先顯示，使用者不用盯著空白畫面。總時間沒有變短。原文只在後續文章提到，也提醒有些產品不適合：如果要等整份回答檢查完才能顯示（下一課的輸出護欄），就不能邊寫邊給。</li>
+<li><b>Streaming</b>：模型每寫幾個字就先顯示，使用者不用盯著空白畫面。總時間沒有變短。原文只在後續文章提到，也提醒有些產品不適合：如果要等整份回答檢查完才能顯示（下一課的<a href="../../reference/glossary.html#g-output-guardrail">輸出護欄</a>），就不能邊寫邊給。</li>
 <li><b>高風險操作要先確認</b>（補充）：退款、刪除、寄信，都先讓使用者看到「即將退款 1,200 元」再按下去。這就是 M0-08 的真人確認。</li>
 </ul>
 
 <h2>和前面的課有什麼不同？</h2>
 <table><thead><tr><th>課</th><th>管的是</th></tr></thead><tbody>
-<tr><td>M0-08</td><td>Agent 執行動作<b>之前</b>，由真人核准</td></tr>
+<tr><td>M0-08</td><td>Agent 執行動作<b>之前</b>，由<a href="../../reference/glossary.html#g-human-approval">真人核准</a></td></tr>
 <tr><td>M3-01 到 M3-03</td><td>產品<b>上線前</b>，用測試集量好不好</td></tr>
 <tr><td>M3-04 到 M3-07</td><td>從線上找出失敗，<b>改善下一版</b></td></tr>
 <tr><td><b>M3-08</b></td><td><b>就算會出錯，現在這位使用者也能又快又安全地走下去</b></td></tr></tbody></table>
@@ -151,8 +151,8 @@
 <h2>失敗模式</h2>
 <table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
 <tr><td>改了 prompt，線上沒變</td><td>版本沒有放進 key</td><td>放進 key，不要靠手動清快取</td></tr>
-<tr><td>命中率只有 2%</td><td>問題太分散，或 key 裡放了時間、請求編號</td><td>先看分布。真的分散就拿掉快取</td></tr>
-<tr><td>客人截圖說「你們 AI 說可以」</td><td>沒有來源，也沒有說明可能有誤</td><td>附上來源；沒有依據時明白說</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-hit-rate">命中率</a>只有 2%</td><td>問題太分散，或 key 裡放了時間、請求編號</td><td>先看分布。真的分散就拿掉快取</td></tr>
+<tr><td>客人截圖說「你們 AI 說可以」</td><td>沒有來源，也沒有說明可能有誤</td><td>附上來源；<a href="../../reference/glossary.html#g-groundedness">沒有依據</a>時明白說</td></tr>
 <tr><td>模型供應商一掛，整頁都不能用</td><td>沒有 <code>degraded</code> 狀態</td><td>保留沒有 AI 也能走的路</td></tr>
 <tr><td>免責聲明都有，客訴沒減少</td><td>每個畫面都寫，沒有人看</td><td>只在沒有依據、高風險時加強提醒</td></tr></tbody></table>
 
@@ -170,7 +170,7 @@
 <tr><td>模型的回答</td><td><code>fakeLlm</code> 照劇本依序回傳</td><td>每次可能不同，要等幾秒</td></tr>
 <tr><td>快取</td><td>記憶體裡的 <code>Map</code></td><td>通常是 Redis，多台機器共用，還會遇到連線失敗</td></tr>
 <tr><td>時間</td><td>由參數 <code>now</code> 傳入</td><td>系統時鐘</td></tr>
-<tr><td>相似度</td><td>數共用的字，<b>不是 embedding</b></td><td>embedding 模型加上向量搜尋</td></tr>
+<tr><td>相似度</td><td>數共用的字，<b>不是 <a href="../../reference/glossary.html#g-embedding">embedding</a></b></td><td>embedding 模型加上向量搜尋</td></tr>
 <tr><td>同時有 100 人問同一題</td><td>沒有處理</td><td>第一個人還沒算完，會呼叫 100 次。要讓後面的人等同一個結果</td></tr>
 <tr><td>Key 的比對、來源的確認</td><td>真的執行</td><td>一樣</td></tr></tbody></table>
 
@@ -189,7 +189,7 @@ store.set(key, { answer: structuredClone(fresh), storedAt: now });</pre>
 <p><b>第三段：來源由程式確認。</b></p>
 <pre data-lang="ts">const known = sources.filter((id) =&gt; DOCS[tenantId]?.[id] !== undefined);
 if (known.length === 0) return { status: "unverified", text, sources: [], asOf: storedAt, actions: ["找真人確認", "關閉"] };</pre>
-<p>模型說根據 <code>a-vip</code>，但 A 店沒有這份文件，就當成沒有依據。查的是<b>這家店</b>的文件，列出 B 店的文件一樣不算。</p>
+<p>模型說根據 <code>a-vip</code>，但 A 店沒有這份文件，就當成<a href="../../reference/glossary.html#g-groundedness">沒有依據</a>。查的是<b>這家店</b>的文件，列出 B 店的文件一樣不算。</p>
 <p><b>第四段：任何錯誤都有備用的路。</b></p>
 <pre data-lang="ts">} catch {
   return { status: "degraded", text: "目前無法自動回答。你可以查看退貨說明，或聯絡真人客服。", sources: [], asOf: null, actions: ["查看退貨說明", "聯絡真人"] };
@@ -215,7 +215,7 @@ if (known.length === 0) return { status: "unverified", text, sources: [], asOf: 
 <h3>容易想錯的地方</h3>
 <table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
 <tr><td>「訂單 A1」和「訂單 a1」</td><td>不同的問題。整理時不要轉成小寫</td></tr>
-<tr><td>租戶是空字串</td><td>報錯。當成「沒有租戶」繼續做，大家就共用同一格</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-tenant">租戶</a>是空字串</td><td>報錯。當成「沒有租戶」繼續做，大家就共用同一格</td></tr>
 <tr><td>一筆資料一直有人讀</td><td>還是會到期。不然熱門的錯誤答案永遠不會消失</td></tr>
 <tr><td>滿了，裡面有一筆過期、一筆還有效</td><td>先清過期的，不要看誰比較久沒用</td></tr>
 <tr><td>滿了，更新一筆已經存在的</td><td>沒有變多，不用淘汰別人</td></tr>
@@ -247,7 +247,7 @@ if (known.length === 0) return { status: "unverified", text, sources: [], asOf: 
 <pre data-lang="sh">node 03-evals-and-patterns/08-caching-and-defensive-ux/main.ts</pre>
 
 <h2>回想前幾課</h2>
-<p>1. M1-04 說 prompt 越長，模型越容易分心。開了 prompt caching 之後，就可以放心把所有文件塞進去嗎？<br>2. M1-02 說工具要回傳可行動的錯誤。這課的 <code>degraded</code> 和它有什麼不同？<br>3. M3-07 要抽樣讀線上的 trace。加了快取之後，要多記錄什麼？</p>
+<p>1. M1-04 說 prompt 越長，模型越容易分心。開了 <a href="../../reference/glossary.html#g-prompt-cache">prompt caching</a> 之後，就可以放心把所有文件塞進去嗎？<br>2. M1-02 說工具要回傳<a href="../../reference/glossary.html#g-actionable-error">可行動的錯誤</a>。這課的 <code>degraded</code> 和它有什麼不同？<br>3. M3-07 要抽樣讀線上的 <a href="../../reference/glossary.html#g-trace">trace</a>。加了快取之後，要多記錄什麼？</p>
 <details><summary>看答案</summary><ol><li>不行。它省的是時間與費用，模型還是要讀完全部內容，一樣會分心。</li><li>對象不同。工具的錯誤是給模型看的，讓它換個方法再試；<code>degraded</code> 是給使用者看的，讓他不靠 AI 也能把事情做完。</li><li>有沒有命中、什麼時候存的、用哪個模型與 prompt 版本。不然你會拿舊版的答案，去檢查新版的 prompt。</li></ol></details>
 
 <h2>接下來</h2>
