@@ -7,7 +7,7 @@
 <main>
 <h1>先量再改，改完再量</h1>
 <p class="lead">前兩課給了很多建議，但用在你的系統上不一定都有效，「我覺得說明寫得很清楚」也不算證據。這課用評估來回答：讓 agent 用你的工具完成一組任務，從失敗的過程找出原因，改完再重跑。學完後，你能用數據說明一次工具改版值不值得上線。</p>
-<p>先備知識：<a href="../00-foundations/10-support-agent.html">M0-10</a> 的 eval 與觀測，以及 <a href="01-tool-naming-and-scoping.html">M1-01</a>、<a href="02-tool-response-design.html">M1-02</a>。</p>
+<p>先備知識：<a href="../00-foundations/10-support-agent.html">M0-10</a> 的 <a href="../../reference/glossary.html#g-eval">eval</a> 與觀測，以及 <a href="01-tool-naming-and-scoping.html">M1-01</a>、<a href="02-tool-response-design.html">M1-02</a>。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -28,7 +28,7 @@
 <li>有沒有哪些事原本會、現在不會了？</li>
 <li>改善的是哪個部分，說明、參數還是回傳？</li>
 </ul>
-<p>M0-10 用 eval 檢查<b>整個客服系統</b>能不能上線。這課用同樣的工具，反過來<b>改進工具本身</b>：分數只是起點，重點是從失敗裡讀出該改什麼。</p>
+<p>M0-10 用 <a href="../../reference/glossary.html#g-eval">eval</a> 檢查<b>整個客服系統</b>能不能上線。這課用同樣的工具，反過來<b>改進工具本身</b>：分數只是起點，重點是從失敗裡讀出該改什麼。</p>
 
 <h2>迴圈的四個步驟</h2>
 <figure><img src="../../assets/img/tool-eval-loop.svg" width="1000" height="380" alt="流程：先做 prototype，跑 eval，讀 transcript，改工具，再用同一組任務重跑；達標而且保留任務也通過才上線">
@@ -48,7 +48,7 @@
 <p>每一題都要有<b>驗證得了</b>的答案，但不要太嚴。「1,000 元」和「1000 元」都該算對。可以記錄預期會用到哪些工具，當作分析的參考，但不要因為走了別條路就判失敗，正確的路常常不只一條。</p>
 
 <h3>3. Analyze：讀 transcript，不要只看分數</h3>
-<p>分數告訴你<b>有沒有</b>問題，transcript 才告訴你<b>是什麼</b>問題。下一節會實際讀一次。</p>
+<p>分數告訴你<b>有沒有</b>問題，<a href="../../reference/glossary.html#g-transcript">transcript</a> 才告訴你<b>是什麼</b>問題。下一節會實際讀一次。</p>
 
 <h3>4. Refine：改工具，用同一組任務重跑</h3>
 <p>一次改一件事，才知道是誰的功勞。改完重跑全部的題目，不是只跑剛才失敗的那一題。</p>
@@ -69,7 +69,7 @@
 <p>逐行問「它為什麼會這樣做？」，答案都在工具裡：</p>
 <ol>
 <li><b>為什麼先呼叫 <code>get_record</code>？</b>有三個工具的說明都是「查詢資料。」，分不出來，只好從第一個開始試。</li>
-<li><b>為什麼填 UUID？</b>參數只叫 <code>id</code>，而剛收到的結果裡，剛好有個欄位也叫 <code>id</code>。它做了很合理的推論。</li>
+<li><b>為什麼填 <a href="../../reference/glossary.html#g-opaque-id">UUID</a>？</b>參數只叫 <code>id</code>，而剛收到的結果裡，剛好有個欄位也叫 <code>id</code>。它做了很合理的推論。</li>
 <li><b>為什麼沒有改填 1042？</b><code>E422 invalid value</code> 沒說正確的格式。</li>
 </ol>
 <p>v2 對應地改了三件事：說明寫出用途、參數說明寫出「4 位數訂單編號，例如 1042，由 shop_orders_search 取得」，回傳的欄位也叫 <code>order_id</code>，和參數同名。</p>
@@ -82,13 +82,13 @@ order_id：1042｜商品：藍牙耳機｜訂單狀態：運送中
 結果：已在訂單 1042 加上備註</pre>
 <h3>常見線索對照表</h3>
 <table><thead><tr><th>transcript 裡看到</th><th>可能的原因</th><th>先試試</th></tr></thead><tbody>
-<tr><td>選錯工具，或一個個試</td><td>說明太模糊，用途重疊</td><td>改規格（M0-09、M1-01）</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-selection-confusion">選錯工具</a>，或一個個試</td><td>說明太模糊，用途重疊</td><td>改規格（M0-09、M1-01）</td></tr>
 <tr><td>參數錯誤很多</td><td>參數名稱不清楚，沒有例子</td><td>改參數說明與錯誤訊息</td></tr>
-<tr><td>用相同參數重複呼叫</td><td>回傳看不懂，或被截斷卻沒說</td><td>改回傳與分頁（M1-02）</td></tr>
+<tr><td>用相同參數重複呼叫</td><td>回傳看不懂，或被<a href="../../reference/glossary.html#g-truncation">截斷</a>卻沒說</td><td>改回傳與<a href="../../reference/glossary.html#g-pagination">分頁</a>（M1-02）</td></tr>
 <tr><td>幾個工具總是連著用</td><td>切得太細</td><td>合併（M1-01）</td></tr></tbody></table>
 <p>原文有個真實例子：Claude 的網頁搜尋工具剛推出時，他們發現 Claude 會多此一舉，在 <code>query</code> 加上 2025，讓結果產生偏差。這種事只看分數不會知道，讀了參數才會發現。最後是靠<b>改工具說明</b>解決的。</p>
 <div class="note"><p><b>讓 agent 說出理由</b></p>
-<p>原文建議在評估用的 system prompt 裡，要求 agent 在呼叫工具<b>之前</b>先寫出推理和對工具的意見，你就能看到它為什麼選這個、不選那個。但不要全信：模型不一定會說出真正的原因，原文也提醒，它<b>沒提到</b>的事，常比寫出來的更重要。最後仍以實際的呼叫和結果為準。</p></div>
+<p>原文建議在評估用的 <a href="../../reference/glossary.html#g-system-prompt">system prompt</a> 裡，要求 agent 在呼叫工具<b>之前</b>先寫出推理和對工具的意見，你就能看到它為什麼選這個、不選那個。但不要全信：模型不一定會說出真正的原因，原文也提醒，它<b>沒提到</b>的事，常比寫出來的更重要。最後仍以實際的呼叫和結果為準。</p></div>
 
 <h2>只看通過率，會停在錯的地方</h2>
 <p>把規格和回傳拆開，各自換成 v2，用同樣的 7 個任務各跑一次：</p>
@@ -98,12 +98,12 @@ order_id：1042｜商品：藍牙耳機｜訂單狀態：運送中
 <tr><td>只改回傳</td><td>4 / 7</td><td>19</td><td>0</td><td>12,131</td></tr>
 <tr><td>v2：兩者都改</td><td>7 / 7</td><td>14</td><td>0</td><td>11,752</td></tr></tbody></table></div>
 
-<p>「只改規格」已經全部通過。如果只看通過率，你會在這裡慶祝。但它還有 12 次錯誤：選對了工具，卻照樣先填 UUID、再填 <code>cus_15f9a</code>，第三次才填 1042。<b>它是靠一再試錯才成功的</b>，token 是 v2 的兩倍多。步數上限再緊一點，它就會失敗。</p>
+<p>「只改規格」已經全部通過。如果只看通過率，你會在這裡慶祝。但它還有 12 次錯誤：選對了工具，卻照樣先填 <a href="../../reference/glossary.html#g-opaque-id">UUID</a>、再填 <code>cus_15f9a</code>，第三次才填 1042。<b>它是靠一再試錯才成功的</b>，<a href="../../reference/glossary.html#g-token">token</a> 是 v2 的兩倍多。步數上限再緊一點，它就會失敗。</p>
 <p>所以原文建議，除了正確率，也要記錄這些：</p>
 <table><thead><tr><th>指標</th><th>變多時，可能代表</th></tr></thead><tbody>
 <tr><td>工具呼叫次數</td><td>切得太細，或回傳不夠用，要一查再查</td></tr>
 <tr><td>工具錯誤</td><td>參數不清楚，缺少例子</td></tr>
-<tr><td>Token 用量</td><td>回傳太長，或繞了遠路</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-token-consumption">Token 用量</a></td><td>回傳太長，或繞了遠路</td></tr>
 <tr><td>執行時間</td><td>步數太多，或某個工具本身很慢</td></tr>
 </tbody></table>
 <p>指標是線索，不是目標。呼叫次數變少，也可能是 agent 太早放棄，所以一定要和通過率一起看。</p>
@@ -114,7 +114,7 @@ order_id：1042｜商品：藍牙耳機｜訂單狀態：運送中
 <p>不過人很會說服自己，所以要有制度：把任務分成兩組。</p>
 <ul>
 <li><b>開發任務（dev）</b>：用來找問題、改工具，可以盡量看。</li>
-<li><b>保留任務（held-out）</b>：平常不看 transcript，也不拿來改，只在最後確認。</li>
+<li><b>保留任務（held-out）</b>：平常不看 <a href="../../reference/glossary.html#g-transcript">transcript</a>，也不拿來改，只在最後確認。</li>
 </ul>
 <p>把上面的結果分開看，馬上看出差別：</p>
 <table><thead><tr><th></th><th>開發任務</th><th>保留任務</th></tr></thead><tbody>
@@ -125,18 +125,18 @@ order_id：1042｜商品：藍牙耳機｜訂單狀態：運送中
 <p>保留任務看久了，也會變成開發任務。每次都因為它失敗而修改，就等於在用它調整，這時要補新的題目。</p>
 
 <h2>請 agent 幫忙分析</h2>
-<p>幾十份 transcript 很難逐一讀完。原文的做法很直接：把它們全部接在一起，貼給 Claude Code，請它找出問題並重構工具。它擅長一次改很多工具，並讓說明和實作保持一致。可以這樣開始：</p>
+<p>幾十份 <a href="../../reference/glossary.html#g-transcript">transcript</a> 很難逐一讀完。原文的做法很直接：把它們全部接在一起，貼給 Claude Code，請它找出問題並重構工具。它擅長一次改很多工具，並讓說明和實作保持一致。可以這樣開始：</p>
 <pre data-lang="text">這是 4 個開發任務的 transcript，以及目前的工具定義。
 1. 找出重複呼叫、參數錯誤與選錯工具的地方，引用原文。
 2. 每個問題說明根本原因，是規格還是回傳。
 3. 一次只提一個修改，並預測哪個指標會改善。
 不要修改評估任務和評分方式。</pre>
-<p>最後一句是我們的補充。不擋住這條路，改考題會比改工具容易。保留任務也不要貼給它，否則它會替你 overfit。修改仍要由你審查，再重跑評估確認。</p>
+<p>最後一句是我們的補充。不擋住這條路，改考題會比改工具容易。<a href="../../reference/glossary.html#g-held-out">保留任務</a>也不要貼給它，否則它會替你 <a href="../../reference/glossary.html#g-overfit">overfit</a>。修改仍要由你審查，再重跑評估確認。</p>
 <h3>什麼時候不需要這麼做？</h3>
 <ul>
 <li><b>工具還在大改。</b>名稱和用途每天都在變，先靠自己試用，穩定一點再寫評估。</li>
 <li><b>問題很明顯。</b>說明只寫了「查詢資料」，先改好再量，不必用評估證明它不好。</li>
-<li><b>用錯了也沒關係的內部小工具。</b>評估要寫題目、付 token，也要維護。</li>
+<li><b>用錯了也沒關係的內部小工具。</b>評估要寫題目、付 <a href="../../reference/glossary.html#g-token">token</a>，也要維護。</li>
 </ul>
 
 <h2>對照程式碼</h2>
@@ -149,10 +149,10 @@ order_id：1042｜商品：藍牙耳機｜訂單狀態：運送中
 <tr><td><code>exercise.test.ts</code></td><td>練習的 5 項驗收條件</td></tr>
 <tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr>
 </tbody></table>
-<p>它也直接沿用前面的成果：M0-08 的 <code>runAgent()</code> 跑迴圈，M0-10 的 <code>observed()</code> 記錄每次呼叫的 token。</p>
+<p>它也直接沿用前面的成果：M0-08 的 <code>runAgent()</code> 跑迴圈，M0-10 的 <code>observed()</code> 記錄每次呼叫的 <a href="../../reference/glossary.html#g-token">token</a>。</p>
 
 <h3>規則模型怎麼跑完整個任務？</h3>
-<p>M1-01 只用規則模型<b>選</b>工具。這課的 <code>ruleModel()</code> 會跑完整個 agent 迴圈，和 <code>fakeLlm</code> 一樣是 <code>Llm</code> 型別，所以 <code>runAgent()</code> 不用改。差別是 <code>fakeLlm</code> 念你寫好的劇本，<code>ruleModel()</code> <b>真的會讀工具規格和回傳內容</b>，再決定下一步，因此改了工具，結果才會跟著變。它的規則是：</p>
+<p>M1-01 只用<a href="../../reference/glossary.html#g-rule-model">規則模型</a><b>選</b>工具。這課的 <code>ruleModel()</code> 會跑完整個 <a href="../../reference/glossary.html#g-agent-loop">agent 迴圈</a>，和 <code>fakeLlm</code> 一樣是 <code>Llm</code> 型別，所以 <code>runAgent()</code> 不用改。差別是 <code>fakeLlm</code> 念你寫好的劇本，<code>ruleModel()</code> <b>真的會讀工具規格和回傳內容</b>，再決定下一步，因此改了工具，結果才會跟著變。它的規則是：</p>
 <ol>
 <li><b>拆任務。</b>把「請做甲，然後做乙。」切成兩件事，依序處理。</li>
 <li><b>選工具。</b>和 M1-01 一樣數相同的詞。分不出來時，把同分的一個個試。</li>
@@ -160,13 +160,13 @@ order_id：1042｜商品：藍牙耳機｜訂單狀態：運送中
 <li><b>找來源。</b>缺少 ID，而參數說明裡寫了別的工具名稱，就先去呼叫那個工具。</li>
 <li><b>回答。</b>把每件事的結果接在一起，當成回覆。</li>
 </ol>
-<p>這樣就看得懂 v1 為什麼失敗了：第 2 步分不出來，第 3 步填了 UUID，第 4 步又沒有線索。</p>
+<p>這樣就看得懂 v1 為什麼失敗了：第 2 步分不出來，第 3 步填了 <a href="../../reference/glossary.html#g-opaque-id">UUID</a>，第 4 步又沒有線索。</p>
 <p>它省略的比做到的多，所以這些數字<b>不能預測 Claude 的表現</b>：</p>
 <ul>
 <li><b>規則是配合這些任務寫的。</b>一題有好幾個要求時，要寫成固定的句型；參數名稱也只認得幾種。真的模型不需要。</li>
 <li><b>它不會推理。</b>真的模型看到 <code>order_no</code> 是 1042，很可能自己就想到要改填它，v1 不一定會這麼慘。</li>
-<li><b>它不會寫答案。</b>「回覆」只是工具結果的拼接，連 system prompt 都沒有讀，所以評不出語氣和表達。</li>
-<li><b>每次都一樣。</b>真的模型同一題會有不同結果，每題要跑很多次，看通過率（M0-10）。</li>
+<li><b>它不會寫答案。</b>「回覆」只是工具結果的拼接，連 <a href="../../reference/glossary.html#g-system-prompt">system prompt</a> 都沒有讀，所以評不出語氣和表達。</li>
+<li><b>每次都一樣。</b>真的模型同一題會有不同結果，每題要跑很多次，看<a href="../../reference/glossary.html#g-pass-rate">通過率</a>（M0-10）。</li>
 <li><b>Token 是估算，時間沒有意義。</b>沒有網路，也沒有限流。</li>
 </ul>
 <p>那它有什麼用？它證明<b>評估管線是對的</b>：每次都從全新的狀態開始、評分抓得到失敗、指標算得正確，而且工具變差時分數真的會下降。這些確認好之後，再把 <code>ruleModel</code> 換成真的模型，結果才值得相信。<b>說明寫得好不好，最後仍要由真的模型跑很多輪來決定。</b></p>
@@ -193,7 +193,7 @@ order_id：1042｜商品：藍牙耳機｜訂單狀態：運送中
   grade: check(["中壢轉運站"], [{ order: "1042", note: "已告知包裹位置" }]),            // 2
 },</pre>
 <ol>
-<li><code>split</code> 標明是開發還是保留任務。</li>
+<li><code>split</code> 標明是開發還是<a href="../../reference/glossary.html#g-held-out">保留任務</a>。</li>
 <li>第一個參數是回覆要提到的事實，第二個是最後<b>實際存在</b>的備註。說了「已加上備註」但沒寫入，一樣算失敗。</li>
 </ol>
 <p>評分只檢查回覆<b>有沒有包含</b>那幾個字。這很寬鬆：v1 的「查訂單狀態」會通過，只是因為它把整包 JSON 當成回覆，裡面剛好有「運送中」。真的評估還要檢查回答讀不讀得懂。</p>
@@ -212,10 +212,10 @@ order_id：1042｜商品：藍牙耳機｜訂單狀態：運送中
   }));
 }</pre>
 <ol>
-<li>模型是<b>參數</b>，預設用規則模型。要接真的 Claude，傳入 <code>() =&gt; claude</code> 就好。但要先把 <code>Promise.all</code> 換成 M0-05 的 <code>mapLimit</code>，避免 429，並讓每題跑很多次。</li>
+<li>模型是<b>參數</b>，預設用規則模型。要接真的 Claude，傳入 <code>() =&gt; claude</code> 就好。但要先把 <code>Promise.all</code> 換成 M0-05 的 <code>mapLimit</code>，避免 <a href="../../reference/glossary.html#g-rate-limit">429</a>，並讓每題跑很多次。</li>
 <li>每題一個全新的 World，備註不會互相影響。</li>
 <li>包上 M0-10 的觀測，記下每次呼叫的用量。</li>
-<li><code>history</code> 就是 transcript，一定要留著。只存分數，之後就無從分析。</li>
+<li><code>history</code> 就是 <a href="../../reference/glossary.html#g-transcript">transcript</a>，一定要留著。只存分數，之後就無從分析。</li>
 </ol>
 <p>第 4 項測試很有啟發性：把 v2 說明裡的「，由 shop_orders_search 取得」拿掉，7 題就有 4 題失敗。評估能告訴你<b>哪一句話是有用的</b>。</p>
 
@@ -226,7 +226,7 @@ order_id：1042｜商品：藍牙耳機｜訂單狀態：運送中
 <h2>動手：決定 v2 能不能上線</h2>
 <p>打開 <code>exercise.ts</code>，完成四個函式。輸入都是 <code>runToolEval()</code> 產生的 <code>Trial[]</code>，每個 <code>Trial</code> 有 <code>task</code>、<code>split</code>、<code>passed</code>、<code>history</code> 和 <code>calls</code>。</p>
 <h3>1. summarize(trials)</h3>
-<p>算出通過率、工具呼叫次數、錯誤次數和 token。<code>history</code> 裡有兩種訊息：<code>content</code> 是字串的（使用者的任務），以及是陣列的。先把所有陣列攤平成一串區塊，再依 <code>type</code> 挑出 <code>tool_use</code> 和 <code>tool_result</code>，後面的函式也用得到。Token 直接用 <code>totalTokens</code>。沒有資料時，通過率是 0。</p>
+<p>算出<a href="../../reference/glossary.html#g-pass-rate">通過率</a>、工具呼叫次數、錯誤次數和 <a href="../../reference/glossary.html#g-token">token</a>。<code>history</code> 裡有兩種訊息：<code>content</code> 是字串的（使用者的任務），以及是陣列的。先把所有陣列攤平成一串區塊，再依 <code>type</code> 挑出 <a href="../../reference/glossary.html#g-tool-use"><code>tool_use</code></a> 和 <a href="../../reference/glossary.html#g-tool-result"><code>tool_result</code></a>，後面的函式也用得到。Token 直接用 <code>totalTokens</code>。沒有資料時，通過率是 0。</p>
 <h3>2. diagnose(history)</h3>
 <p>找出重複和失敗的呼叫。以 v1 的追蹤並留備註為例：</p>
 <pre data-lang="text">{ repeated: ["get_record", "get_detail"],
@@ -235,13 +235,13 @@ order_id：1042｜商品：藍牙耳機｜訂單狀態：運送中
            "update_record：Error: E422 invalid value"] }</pre>
 <ul>
 <li><b>重複</b>是工具和參數<b>都</b>相同。同一個工具換了參數再查，是正常的。</li>
-<li><b>失敗</b>的 <code>tool_result</code> 裡沒有工具名稱，只有 <code>tool_use_id</code>。先記下每個 id 是哪個工具，再用 id 查回來。不能靠順序，因為一次可以要求多個工具，結果的順序可能不同（M0-00）。</li>
+<li><b>失敗</b>的 <code>tool_result</code> 裡沒有工具名稱，只有 <a href="../../reference/glossary.html#g-tool-use-id"><code>tool_use_id</code></a>。先記下每個 id 是哪個工具，再用 id 查回來。不能靠順序，因為一次可以要求多個工具，結果的順序可能不同（M0-00）。</li>
 </ul>
 <h3>3. blockers(before, after)</h3>
 <p>回傳所有不能上線的理由，空陣列代表可以上線：</p>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="三種不能上線的理由"><table style="min-width:560px"><thead><tr><th>理由</th><th>條件</th></tr></thead><tbody>
 <tr><td>個別任務退步或消失</td><td>用 M0-10 的 <code>passRates</code> 和 <code>regressions</code>，每題一句，包含任務名稱</td></tr>
-<tr><td>可能 overfit</td><td>開發任務提高、保留任務沒有提高，<b>而且保留任務還沒滿分</b></td></tr>
+<tr><td>可能 <a href="../../reference/glossary.html#g-overfit">overfit</a></td><td>開發任務提高、<a href="../../reference/glossary.html#g-held-out">保留任務</a>沒有提高，<b>而且保留任務還沒滿分</b></td></tr>
 <tr><td>token 變多</td><td>比改版前多 10% 以上</td></tr>
 </tbody></table></div>
 
@@ -250,7 +250,7 @@ order_id：1042｜商品：藍牙耳機｜訂單狀態：運送中
 <p>v1 和 v2 各跑一次，回傳兩份摘要，以及 <code>blockers(v1, v2)</code>。執行評估的寫法是：</p>
 <pre data-lang="ts">await runToolEval((world) =&gt; supportTools(world, "v1", "v1"));</pre>
 <div class="note"><p><b>這些條件也有盲點</b></p>
-<p>拿「只改規格」和 v1 比，<code>blockers</code> 會回傳空陣列，因為它樣樣都比 v1 好一點。但你已經知道它還有 12 次錯誤。規則擋得住明顯的退步，看不出「還可以更好」，所以摘要和 transcript 仍然要看。</p></div>
+<p>拿「只改規格」和 v1 比，<code>blockers</code> 會回傳空陣列，因為它樣樣都比 v1 好一點。但你已經知道它還有 12 次錯誤。規則擋得住明顯的退步，看不出「還可以更好」，所以摘要和 <a href="../../reference/glossary.html#g-transcript">transcript</a> 仍然要看。</p></div>
 <h3>每項測試在檢查什麼</h3>
 <table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
 <tr><td>1</td><td>四個數字都算對，沒有資料時通過率是 0</td></tr>
@@ -275,12 +275,12 @@ order_id：1042｜商品：藍牙耳機｜訂單狀態：運送中
 <pre data-lang="sh">node 01-tool-context-mcp/03-eval-driven-tool-iteration/main.ts --transcript</pre>
 
 <h2>回想前幾課</h2>
-<p>1. M0-10 的 <code>observe.ts</code> 和 <code>eval.ts</code>，在這課各負責什麼？<br>2. M0-07 的 evaluator-optimizer，和這課的迴圈很像。改的東西有什麼不同？<br>3. 「只改規格」為什麼還會填錯 ID？要用 M1-02 的哪個方法解決？</p>
-<details><summary>看答案</summary><ol><li><code>observe.ts</code> 記錄每次模型呼叫的 token，直接沿用。<code>eval.ts</code> 提供原則：每次都從全新狀態開始，並檢查最後的結果，不檢查走了哪條路。</li><li>M0-07 改的是<b>這一次的輸出</b>，在執行時進行。這課改的是<b>工具本身</b>，在開發時進行，之後每次執行都受益。</li><li>回傳仍是原始 JSON，裡面有 <code>id</code>、<code>customer_id</code> 和 <code>order_no</code>，沒有一個叫 <code>order_id</code>。用看得懂的識別符，並讓欄位和參數同名。</li></ol></details>
+<p>1. M0-10 的 <code>observe.ts</code> 和 <code>eval.ts</code>，在這課各負責什麼？<br>2. M0-07 的 <a href="../../reference/glossary.html#g-evaluator-optimizer">evaluator-optimizer</a>，和這課的迴圈很像。改的東西有什麼不同？<br>3. 「只改規格」為什麼還會填錯 ID？要用 M1-02 的哪個方法解決？</p>
+<details><summary>看答案</summary><ol><li><code>observe.ts</code> 記錄每次模型呼叫的 <a href="../../reference/glossary.html#g-token">token</a>，直接沿用。<code>eval.ts</code> 提供原則：每次都從全新狀態開始，並檢查最後的結果，不檢查走了哪條路。</li><li>M0-07 改的是<b>這一次的輸出</b>，在執行時進行。這課改的是<b>工具本身</b>，在開發時進行，之後每次執行都受益。</li><li>回傳仍是原始 JSON，裡面有 <code>id</code>、<code>customer_id</code> 和 <code>order_no</code>，沒有一個叫 <code>order_id</code>。用看得懂的識別符，並讓欄位和參數同名。</li></ol></details>
 
 <h2>接下來</h2>
-<p>工具的設計到這裡告一段落：選哪些、回傳什麼、怎麼證明有效。下一個單元把範圍放大，看<b>整個 context</b> 裡該放什麼，第一課是 <a href="04-context-rot-and-altitude.html">M1-04</a>。複習可以看 <a href="../../reference/patterns.html">Pattern 速查表</a>的工具設計部分。</p>
-<p><b>貼一段你的 agent 失敗的 transcript 給我（先拿掉個資）</b>，我們一起判斷該改規格還是回傳。</p>
+<p>工具的設計到這裡告一段落：選哪些、回傳什麼、怎麼證明有效。下一個單元把範圍放大，看<b>整個 <a href="../../reference/glossary.html#g-context">context</a></b> 裡該放什麼，第一課是 <a href="04-context-rot-and-altitude.html">M1-04</a>。複習可以看 <a href="../../reference/patterns.html">Pattern 速查表</a>的工具設計部分。</p>
+<p><b>貼一段你的 agent 失敗的 <a href="../../reference/glossary.html#g-transcript">transcript</a> 給我（先拿掉<a href="../../reference/glossary.html#g-pii">個資</a>）</b>，我們一起判斷該改規格還是回傳。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/writing-tools-for-agents#running-an-evaluation">Writing effective tools for agents</a>〉的 Running an evaluation 與 <a href="https://www.anthropic.com/research/writing-tools-for-agents#collaborating-with-agents">Collaborating with agents</a> 兩節，以及官方的 <a href="https://platform.claude.com/cookbook/tool-evaluation-tool-evaluation">Tool evaluation cookbook</a>。</p>
 </main>
 <script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>

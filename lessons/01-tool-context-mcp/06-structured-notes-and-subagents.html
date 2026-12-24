@@ -6,8 +6,8 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#context-engineering-for-long-horizon-tasks">原文（選讀）</a></nav>
 <main>
 <h1>別讓搜尋過程占滿主視窗</h1>
-<p class="lead">上一課是等 context 變長再清理。這課從一開始就不讓它進來：進度寫到外部筆記，雜訊很多的搜尋交給 sub-agent。學完後，你能設計一個中途清空 context 也接得下去的長任務，並判斷什麼時候<b>不值得</b>這樣做。</p>
-<p>先備知識：<a href="../00-foundations/06-orchestrator-workers.html">M0-06</a> 的分工、<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的 agent 迴圈，以及 <a href="05-compaction-and-tool-clearing.html">M1-05</a> 的壓縮。</p>
+<p class="lead">上一課是等 <a href="../../reference/glossary.html#g-context">context</a> 變長再清理。這課從一開始就不讓它進來：進度寫到<a href="../../reference/glossary.html#g-structured-notes">外部筆記</a>，雜訊很多的搜尋交給 <a href="../../reference/glossary.html#g-sub-agent">sub-agent</a>。學完後，你能設計一個中途清空 context 也接得下去的長任務，並判斷什麼時候<b>不值得</b>這樣做。</p>
+<p>先備知識：<a href="../00-foundations/06-orchestrator-workers.html">M0-06</a> 的分工、<a href="../00-foundations/08-agent-loop.html">M0-08</a> 的 <a href="../../reference/glossary.html#g-agent-loop">agent 迴圈</a>，以及 <a href="05-compaction-and-tool-clearing.html">M1-05</a> 的<a href="../../reference/glossary.html#g-compaction">壓縮</a>。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -35,7 +35,7 @@ logs/deploy.log     INFO 12/20 09:58 部署：worker 數量 4 → 16</pre>
 <h2>做法一：sub-agent，把雜訊留在別的 context</h2>
 <figure><img src="../../assets/img/context-isolation.svg" width="1000" height="430" alt="主 agent 把一個問題交給 sub-agent；sub-agent 在自己的 context 讀三份紀錄原文，只交回幾句話的摘要；主 agent 把結論寫入外部筆記，重新開始時再讀回">
 <figcaption>原始紀錄只存在右邊的虛線框裡。</figcaption></figure>
-<p>對主 agent 來說，sub-agent <b>就是一個工具</b>：輸入是問題，輸出是摘要。主 agent 的 <code>messages</code> 只有這些：</p>
+<p>對<a href="../../reference/glossary.html#g-lead-agent">主 agent</a> 來說，sub-agent <b>就是一個工具</b>：輸入是問題，輸出是摘要。主 agent 的 <code>messages</code> 只有這些：</p>
 <pre data-lang="json">[
   { "role": "user", "content": "checkout 服務在 12/20 上午開始逾時，找出原因並提出修正。" },
   { "role": "assistant", "content": [{ "type": "tool_use", "id": "call_1", "name": "research",
@@ -43,25 +43,25 @@ logs/deploy.log     INFO 12/20 09:58 部署：worker 數量 4 → 16</pre>
   { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": "call_1",
     <b>"content": "原因是連線池太小：部署把 worker 從 4 增加到 16，資料庫連線仍只有 20（deploy.log、db.log）。"</b> }] }
 ]</pre>
-<p>程式收到 <code>research</code> 這個 <code>tool_use</code> 時，會用<b>全新的 <code>messages</code></b> 再跑一次 M0-08 的迴圈。Sub-agent 的第一次請求只有一則訊息，就是那個問題：</p>
+<p>程式收到 <code>research</code> 這個 <a href="../../reference/glossary.html#g-tool-use"><code>tool_use</code></a> 時，會用<b>全新的 <code>messages</code></b> 再跑一次 M0-08 的迴圈。Sub-agent 的第一次請求只有一則訊息，就是那個問題：</p>
 <pre data-lang="json">{
   "system": "你負責調查一個問題。用工具找出答案，最後只回報結論與依據的檔名，三句話以內。不要貼上原始紀錄。",
   "tools": [{ "name": "logs_read", … }],
   "messages": [{ "role": "user", "content": "checkout 服務在 12/20 上午開始逾時，找出原因並提出修正。紀錄在 logs/ 底下。" }]
 }</pre>
-<p>原文說，sub-agent 可能用掉<b>數萬個 token</b> 深入探索，但只交回濃縮過的摘要，通常是 <b>1,000 到 2,000 tokens</b>。主 agent 因此能專心在計畫與彙整。</p>
+<p>原文說，sub-agent 可能用掉<b>數萬個 <a href="../../reference/glossary.html#g-token">token</a></b> 深入探索，但只交回濃縮過的摘要，通常是 <b>1,000 到 2,000 tokens</b>。主 agent 因此能專心在計畫與彙整。</p>
 <h3>隔離是雙向的</h3>
 <p>主 agent 看不到搜尋過程，sub-agent 也<b>看不到主 agent 的對話</b>。所以問題要寫完整：</p>
 <table><thead><tr><th>不好的問題</th><th>好的問題</th></tr></thead><tbody>
 <tr><td>查一下那個錯誤</td><td>checkout 服務 12/20 上午開始逾時。請從 <code>logs/</code> 找出原因，回報結論與依據的檔名。</td></tr>
 </tbody></table>
-<p>背景、範圍、要回報什麼，三個都要有。這和 M0-06 寫 worker 任務的要求相同。</p>
+<p>背景、範圍、要回報什麼，三個都要有。這和 M0-06 寫 <a href="../../reference/glossary.html#g-worker">worker</a> 任務的要求相同。</p>
 
 <h3>和 M0-06 有什麼不同？</h3>
 <p>兩課都是「一個模型把工作交給別的模型」，但要解決的問題不一樣：</p>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="M0-06 與這課的比較"><table style="min-width:560px"><thead><tr><th></th><th>M0-06 Orchestrator-workers</th><th>這課的 sub-agent</th></tr></thead><tbody>
 <tr><td>焦點</td><td>任務怎麼<b>動態拆開、派工</b></td><td>把雜訊<b>隔離</b>，保護主 agent 的 context</td></tr>
-<tr><td>什麼時候需要</td><td>事先不知道有哪些子任務</td><td>過程很長，但只需要結論</td></tr>
+<tr><td>什麼時候需要</td><td>事先不知道有哪些<a href="../../reference/glossary.html#g-subtask">子任務</a></td><td>過程很長，但只需要結論</td></tr>
 <tr><td>執行的一方</td><td>通常呼叫一次模型</td><td>自己跑迴圈、用工具</td></tr>
 <tr><td>交回的內容</td><td>成品，例如改好的一段程式</td><td>濃縮過的結論與依據</td></tr>
 <tr><td>只有一個子任務</td><td>沒有意義</td><td>仍然有用，這課的範例就只派一個</td></tr>
@@ -73,17 +73,17 @@ logs/deploy.log     INFO 12/20 09:58 部署：worker 數量 4 → 16</pre>
 <div class="trace" id="trace"></div>
 <table><thead><tr><th>近似 token（估算）</th><th>最大的一次請求</th><th>全部請求合計</th></tr></thead><tbody>
 <tr><td>單一視窗</td><td>3,686</td><td>7,663</td></tr>
-<tr><td>主 agent</td><td>592</td><td>1,883</td></tr>
-<tr><td>sub-agent</td><td>3,698</td><td>7,709</td></tr></tbody></table>
-<p>主 agent 的 context 小了很多，但<b>總量沒有變少</b>：1,883 + 7,709 = 9,592，比單一視窗的 7,663 還多。紀錄總要有人讀，而且多了一份 system prompt、工具規格和來回。</p>
+<tr><td><a href="../../reference/glossary.html#g-lead-agent">主 agent</a></td><td>592</td><td>1,883</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-sub-agent">sub-agent</a></td><td>3,698</td><td>7,709</td></tr></tbody></table>
+<p>主 agent 的 <a href="../../reference/glossary.html#g-context">context</a> 小了很多，但<b>總量沒有變少</b>：1,883 + 7,709 = 9,592，比單一視窗的 7,663 還多。紀錄總要有人讀，而且多了一份 <a href="../../reference/glossary.html#g-system-prompt">system prompt</a>、工具規格和來回。</p>
 <p>差額約 1,900。如果任務到此結束，就是多花的；如果主 agent 還要繼續工作，單一視窗之後<b>每一次</b>請求至少 3,686，主 agent 只要 600 左右，很快就反過來。所以 sub-agent 適合<b>前面查很多、後面還有很多事要做</b>的任務。</p>
 <p>另外三個代價：</p>
 <ul>
 <li><b>等待時間。</b>主 agent 要等 sub-agent 整個迴圈跑完。同時派出多個獨立的調查（M0-05），才有機會縮短。</li>
 <li><b>摘要會失真。</b>Sub-agent 覺得不重要而沒提的，主 agent <b>永遠不會知道</b>。所以要求附上依據（檔名、行號），重要的結論才能回頭查證。</li>
-<li><b>更難除錯。</b>最後的答案錯了，要追到是哪一個 sub-agent。每一個的 transcript 都要留下來（M0-10）。</li>
+<li><b>更難除錯。</b>最後的答案錯了，要追到是哪一個 sub-agent。每一個的 <a href="../../reference/glossary.html#g-transcript">transcript</a> 都要留下來（M0-10）。</li>
 </ul>
-<p>Anthropic 在另一篇文章提到自己的數據：agent 用掉的 token 約是一般聊天的 4 倍，多 agent 系統約是 15 倍。任務的價值要夠高才划算。</p>
+<p>Anthropic 在另一篇文章提到自己的數據：agent 用掉的 <a href="../../reference/glossary.html#g-token">token</a> 約是一般聊天的 4 倍，多 agent 系統約是 15 倍。任務的價值要夠高才划算。</p>
 <h3>什麼時候不要用？</h3>
 <ul>
 <li><b>查一兩次就有答案。</b>直接呼叫工具，不要為了隔離而隔離。</li>
@@ -93,12 +93,12 @@ logs/deploy.log     INFO 12/20 09:58 部署：worker 數量 4 → 16</pre>
 </ul>
 
 <h2>做法二：外部筆記，清空之後還接得上</h2>
-<p>Sub-agent 讓主 agent 的 context 長得比較慢，但任務夠長，總有一天還是要重置，程式也可能當掉。這時<b>只有寫在外面的東西會留下</b>。</p>
+<p><a href="../../reference/glossary.html#g-sub-agent">Sub-agent</a> 讓<a href="../../reference/glossary.html#g-lead-agent">主 agent</a> 的 <a href="../../reference/glossary.html#g-context">context</a> 長得比較慢，但任務夠長，總有一天還是要重置，程式也可能當掉。這時<b>只有寫在外面的東西會留下</b>。</p>
 <p>原文的例子是玩寶可夢的 Claude。它記下在哪條路練了幾步、升了幾級、探索過哪些地方、哪種招式對哪個對手有效。Context 重置之後，它先讀自己的筆記，再接著玩好幾個小時。</p>
 <p>放到這課的範例：主 agent 確認原因後，呼叫 <code>notes_append</code> 寫下兩行。</p>
 <pre data-lang="text">- [完成] 原因是連線池太小：部署把 worker 從 4 增加到 16，資料庫連線仍只有 20（deploy.log、db.log）。
 - [待辦] 提出修正方案</pre>
-<p>接著模擬重置：全新的 <code>messages</code>，只有一則任務。但程式組 system prompt 時，把筆記讀了回來：</p>
+<p>接著模擬重置：全新的 <code>messages</code>，只有一則任務。但程式組 <a href="../../reference/glossary.html#g-system-prompt">system prompt</a> 時，把筆記讀了回來：</p>
 <pre data-lang="json">{
   "system": "你負責找出事故原因並提出修正。…每得到一個結論就寫進筆記。\n\n&lt;notes&gt;\n- [完成] 原因是連線池太小：…\n- [待辦] 提出修正方案\n&lt;/notes&gt;",
   "tools": [ … ],
@@ -122,11 +122,11 @@ logs/deploy.log     INFO 12/20 09:58 部署：worker 數量 4 → 16</pre>
 - [完成] 已提出修正方案</pre>
 <p>第二行是錯的，第四行已經做完，但每次讀回來都在。模型可能照著舊的那一行做，筆記越長也越占 context，又回到 M1-04 的問題。以下是我們的補充，把筆記當成系統狀態來設計：</p>
 <ul>
-<li><b>用固定的 id 覆蓋，不要只會往後加。</b>同一件事只有一筆，重寫幾次結果都一樣（M0-08 的 idempotency）。</li>
+<li><b>用固定的 id 覆蓋，不要只會往後加。</b>同一件事只有一筆，重寫幾次結果都一樣（M0-08 的 <a href="../../reference/glossary.html#g-idempotency">idempotency</a>）。</li>
 <li><b>記下狀態。</b>例如 <code>done</code> 或 <code>failed</code>，程式才判斷得出要跳過還是重做。</li>
 <li><b>附上依據與時間。</b>外面的世界會變，三天前的結論用之前要再確認。</li>
 <li><b>定期整理。</b>做完很久的合併成一行，或移到另一個檔案。</li>
-<li><b>不要存機密，也不要全信。</b>外部內容寫進筆記後，下次讀回來就像是自己的結論，會把 prompt injection 帶到之後的每一次。</li>
+<li><b>不要存機密，也不要全信。</b>外部內容寫進筆記後，下次讀回來就像是自己的結論，會把 <a href="../../reference/glossary.html#g-prompt-injection">prompt injection</a> 帶到之後的每一次。</li>
 </ul>
 <p>Claude API 有現成的 memory tool：模型提出檔案操作，由你的程式執行，所以存在哪裡由你決定。官方文件要求程式擋下 <code>/memories</code> 以外的路徑，否則模型可能讀寫到不該碰的檔案。</p>
 <h3>什麼時候不需要筆記？</h3>
@@ -136,18 +136,18 @@ logs/deploy.log     INFO 12/20 09:58 部署：worker 數量 4 → 16</pre>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="三種策略的比較"><table style="min-width:620px"><thead><tr><th></th><th>壓縮（M1-05）</th><th>外部筆記</th><th>Sub-agent</th></tr></thead><tbody>
 <tr><td>適合（原文建議）</td><td>大量來回對話</td><td>反覆開發，有明確里程碑</td><td>複雜的研究分析，可以同時探索</td></tr>
 <tr><td>什麼時候做</td><td>快到上限時</td><td>過程中，隨時寫</td><td>派工的那一刻</td></tr>
-<tr><td>保留在哪裡</td><td>context 裡</td><td>context 外面</td><td>只有摘要回到主 agent</td></tr>
+<tr><td>保留在哪裡</td><td><a href="../../reference/glossary.html#g-context">context</a> 裡</td><td>context 外面</td><td>只有摘要回到<a href="../../reference/glossary.html#g-lead-agent">主 agent</a></td></tr>
 <tr><td>程式當掉後</td><td>不見了</td><td>還在</td><td>不見了，除非寫進筆記</td></tr>
 <tr><td>主要風險</td><td>摘要漏掉細節</td><td>過時、互相矛盾</td><td>摘要失真、總量變多</td></tr>
 </tbody></table></div>
-<p>它們可以組合。一個要跑幾小時的事故調查，可以這樣搭配：每個假設派一個 sub-agent 查證，結論立刻寫進筆記；和使用者來回討論方案時，對話變長了再壓縮；程式當掉，就從筆記接續。</p>
+<p>它們可以組合。一個要跑幾小時的事故調查，可以這樣搭配：每個假設派一個 <a href="../../reference/glossary.html#g-sub-agent">sub-agent</a> 查證，結論立刻寫進筆記；和使用者來回討論方案時，對話變長了再<a href="../../reference/glossary.html#g-compaction">壓縮</a>；程式當掉，就從筆記接續。</p>
 <p>但先從最簡單的開始：<b>縮短回傳（M1-02）→ 清除舊結果（M1-05）→ 筆記或壓縮 → sub-agent</b>。前面的夠用，就不要往後走。這個順序是我們的建議，原文則提醒「先做最簡單可行的」。</p>
 
 <h2>對照程式碼</h2>
 <h3>檔案導覽</h3>
 <p>都在 <code>code/01-tool-context-mcp/06-structured-notes-and-subagents/</code>，建議照這個順序讀：</p>
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
-<tr><td><code>main.ts</code></td><td>筆記工具、sub-agent 工具，以及單一視窗與隔離兩種執行方式。先讀這份</td></tr>
+<tr><td><code>main.ts</code></td><td>筆記工具、<a href="../../reference/glossary.html#g-sub-agent">sub-agent</a> 工具，以及單一視窗與隔離兩種執行方式。先讀這份</td></tr>
 <tr><td><code>main.test.ts</code></td><td>6 項測試：雜訊有沒有外流、sub-agent 看到什麼、重置後讀回什麼、長度比較、沒有結論、筆記累加</td></tr>
 <tr><td><code>exercise.ts</code></td><td>你要完成的練習：可以中斷、可以接續的調查</td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 5 項驗收條件</td></tr>
@@ -155,20 +155,20 @@ logs/deploy.log     INFO 12/20 09:58 部署：worker 數量 4 → 16</pre>
 </tbody></table>
 
 <h3>每個 agent 一份劇本</h3>
-<p>M1-03 的規則模型會依工具內容做出反應。這課的示範、測試和練習，全部用照劇本回答的 <code>fakeLlm</code>，而且<b>主 agent 和 sub-agent 各用一個</b>：</p>
+<p>M1-03 的<a href="../../reference/glossary.html#g-rule-model">規則模型</a>會依工具內容做出反應。這課的示範、測試和練習，全部用照劇本回答的 <code>fakeLlm</code>，而且<b><a href="../../reference/glossary.html#g-lead-agent">主 agent</a> 和 sub-agent 各用一個</b>：</p>
 <pre data-lang="ts">const sub  = fakeLlm(...reads, FINDING);                       // 讀三份紀錄，再說出結論
 const lead = fakeLlm({ tool: "research", input: { … } }, …);   // 派工、寫筆記、收尾
 …
 const resumed = fakeLlm(FIX);                                  // 重置後的主 agent</pre>
-<p>這樣做的好處是，每個假模型都會記下自己收到的 <code>requests</code>，可以精確檢查「<b>誰看到了什麼</b>」：主 agent 的請求裡，一個字的原始紀錄都不能有。這正是隔離要證明的事，不需要模型夠聰明。</p>
+<p>這樣做的好處是，每個<a href="../../reference/glossary.html#g-fake-llm">假模型</a>都會記下自己收到的 <code>requests</code>，可以精確檢查「<b>誰看到了什麼</b>」：主 agent 的請求裡，一個字的原始紀錄都不能有。這正是隔離要證明的事，不需要模型夠聰明。</p>
 <p>它省略了真實 LLM 的這些部分，所以<b>不能證明</b>：</p>
 <ul>
 <li><b>Sub-agent 找得到原因。</b><code>FINDING</code> 是寫死的正確結論。真的模型可能找錯、漏掉部署紀錄，每次也不一樣。</li>
 <li><b>摘要沒有失真。</b>這份摘要很完整，是因為寫的人知道答案。</li>
 <li><b>主 agent 會在對的時候派工、寫筆記。</b>順序都在劇本裡。真的模型常常忘記寫筆記。</li>
-<li><b>時間與限流。</b>沒有等待，也不會遇到 429。</li>
+<li><b>時間與限流。</b>沒有等待，也不會遇到 <a href="../../reference/glossary.html#g-rate-limit">429</a>。</li>
 </ul>
-<p>課文中的 token 都來自 <code>approxTokens</code>（中文一字算 1，其他每 4 個字元算 1），是<b>估算值，不是真的 tokenizer 結果，也不是計費依據</b>。</p>
+<p>課文中的 <a href="../../reference/glossary.html#g-token">token</a> 都來自 <code>approxTokens</code>（中文一字算 1，其他每 4 個字元算 1），是<b>估算值，不是真的 tokenizer 結果，也不是計費依據</b>。</p>
 
 <h3>逐段解析 main.ts</h3>
 <p class="soft">為了方便閱讀，以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
@@ -198,7 +198,7 @@ run: (input) =&gt; {
 }</pre>
 <ol>
 <li><code>tools</code> 只給 sub-agent。主 agent 的工具裡沒有 <code>logs_read</code>，想把原始紀錄讀進來也辦不到。</li>
-<li><code>runAgent</code> 每次都從新的 <code>history</code> 開始，<b>這一行就是隔離</b>。沒有特別的框架，只是再呼叫一次同一個函式。</li>
+<li><code>runAgent</code> 每次都從新的 <code>history</code> 開始，<b>這一行就是隔離</b>。沒有特別的<a href="../../reference/glossary.html#g-framework">框架</a>，只是再呼叫一次同一個函式。</li>
 <li>步數用完時 <code>text</code> 是空的。直接回傳，主 agent 會以為「沒有發現異常」。</li>
 <li>只交回最後的文字，<code>result.history</code> 沒有傳出去。正式環境要另外記錄下來，方便除錯。</li>
 </ol>
@@ -216,7 +216,7 @@ const result = await runAgent(resumed, { system: leadSystem(disk), tools, approv
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：做一個可以中斷的調查</h2>
-<p>打開 <code>exercise.ts</code>，完成三個函式。情境是一個目標、三個要調查的問題，每個問題派一個 sub-agent，結果寫進筆記。程式中途停掉，下次能從沒做完的地方繼續。</p>
+<p>打開 <code>exercise.ts</code>，完成三個函式。情境是一個目標、三個要調查的問題，每個問題派一個 <a href="../../reference/glossary.html#g-sub-agent">sub-agent</a>，結果寫進筆記。程式中途停掉，下次能從沒做完的地方繼續。</p>
 <h3>1. <code>openNotes(disk)</code></h3>
 <p>這次用 JSON 陣列存在 <code>notes.json</code>，每筆有 <code>id</code>、<code>status</code> 和 <code>text</code>。</p>
 <ul>
@@ -224,7 +224,7 @@ const result = await runAgent(resumed, { system: leadSystem(disk), tools, approv
 <li><code>all</code>：每次都從 <code>disk</code> 讀。存在變數裡，別的 session 寫的你就看不到。</li>
 </ul>
 <h3>2. <code>runSubagent(llm, tools, question, maxTokens)</code></h3>
-<p>和 <code>researchTool</code> 的核心相同，再加上長度檢查。摘要太長時<b>報錯，不要截斷</b>，因為被切掉的可能正是結論。錯誤訊息要有實際長度和上限。</p>
+<p>和 <code>researchTool</code> 的核心相同，再加上長度檢查。摘要太長時<b>報錯，不要<a href="../../reference/glossary.html#g-truncation">截斷</a></b>，因為被切掉的可能正是結論。錯誤訊息要有實際長度和上限。</p>
 <h3>3. <code>runProject(project)</code></h3>
 <ol>
 <li>找出還不是 <code>done</code> 的問題，最多處理 <code>maxRuns</code> 個。<code>failed</code> 要重做。</li>
@@ -254,16 +254,16 @@ const result = await runAgent(resumed, { system: leadSystem(disk), tools, approv
 <li>測試 5 顯示「劇本只有 0 句，卻呼叫了第 1 次」：把 <code>failed</code> 當成已完成，太早呼叫 lead。</li>
 </ul>
 <p><b>測試抓不到的一種錯</b>：先全部做完，最後才一次存進筆記。5 項都會過，但程式如果在第三個調查時當掉，前兩個的結果就全沒了。請自己確認 <code>save</code> 在迴圈裡面。</p>
-<p>想看兩種做法的 context 大小，可以執行：</p>
+<p>想看兩種做法的 <a href="../../reference/glossary.html#g-context">context</a> 大小，可以執行：</p>
 <pre data-lang="sh">node 01-tool-context-mcp/06-structured-notes-and-subagents/main.ts</pre>
 
 <h2>回想前幾課</h2>
-<p>1. Sub-agent 的摘要太長，為什麼練習要求報錯，而 M1-02 的工具回傳卻可以截斷？<br>2. M1-05 的摘要和這課的筆記，都能讓 agent 接著做。差在哪裡？<br>3. 你有五個互不相關的檔案要翻譯，主 agent 需要完整的譯文。該用 M0-06，還是這課的做法？</p>
-<details><summary>看答案</summary><ol><li>M1-02 的截斷可行，是因為它說明了還有多少、怎麼繼續讀。Sub-agent 結束後就沒有下一頁了，被切掉的可能正是結論，主 agent 也不會知道內容不完整。</li><li>摘要在 context 快滿時一次產生，留在 context 裡。筆記在過程中陸續寫下，存在外面，所以 context 整個消失也還在，其他 agent 也讀得到。</li><li>都不是首選。五個檔案事先就知道，用 M0-05 的平行處理就夠了，不需要 M0-06 動態拆解。譯文是成品，主 agent 又需要全文，濃縮成摘要反而壞事。</li></ol></details>
+<p>1. <a href="../../reference/glossary.html#g-sub-agent">Sub-agent</a> 的摘要太長，為什麼練習要求報錯，而 M1-02 的工具回傳卻可以<a href="../../reference/glossary.html#g-truncation">截斷</a>？<br>2. M1-05 的摘要和這課的筆記，都能讓 agent 接著做。差在哪裡？<br>3. 你有五個互不相關的檔案要翻譯，<a href="../../reference/glossary.html#g-lead-agent">主 agent</a> 需要完整的譯文。該用 M0-06，還是這課的做法？</p>
+<details><summary>看答案</summary><ol><li>M1-02 的截斷可行，是因為它說明了還有多少、怎麼繼續讀。Sub-agent 結束後就沒有下一頁了，被切掉的可能正是結論，主 agent 也不會知道內容不完整。</li><li>摘要在 <a href="../../reference/glossary.html#g-context">context</a> 快滿時一次產生，留在 context 裡。筆記在過程中陸續寫下，存在外面，所以 context 整個消失也還在，其他 agent 也讀得到。</li><li>都不是首選。五個檔案事先就知道，用 M0-05 的平行處理就夠了，不需要 M0-06 動態拆解。譯文是成品，主 agent 又需要全文，濃縮成摘要反而壞事。</li></ol></details>
 
 <h2>接下來</h2>
 <p>單元 1B 到這裡結束。你學到四個位置可以減少雜訊：一開始放什麼、舊的怎麼清、進度寫在哪裡、搜尋交給誰。</p>
-<p>這課把中間結果留在 sub-agent 的 context 裡，仍然要有一個模型把它讀過。如果篩選規則寫得成程式，連模型都不必讀：單元 1C 的第一課 <a href="07-code-execution-with-mcp.html">M1-07</a> 讓模型寫程式來呼叫工具，中間結果留在<b>程式的執行環境</b>裡。之後的 Module 2 會把這課的筆記擴大成整個專案的交接，處理要跨很多個 session 的長任務。</p>
+<p>這課把<a href="../../reference/glossary.html#g-intermediate-output">中間結果</a>留在 <a href="../../reference/glossary.html#g-sub-agent">sub-agent</a> 的 <a href="../../reference/glossary.html#g-context">context</a> 裡，仍然要有一個模型把它讀過。如果篩選規則寫得成程式，連模型都不必讀：單元 1C 的第一課 <a href="07-code-execution-with-mcp.html">M1-07</a> 讓模型寫程式來呼叫工具，中間結果留在<b>程式的<a href="../../reference/glossary.html#g-runtime">執行環境</a></b>裡。之後的 Module 2 會把這課的筆記擴大成整個專案的交接，處理要跨很多個 session 的長任務。</p>
 <p><b>描述一個你想交給 agent、需要跑一小時以上的任務</b>，我們一起決定哪些寫進筆記、哪些派給 sub-agent。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic〈<a href="https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#context-engineering-for-long-horizon-tasks">Effective context engineering for AI agents</a>〉的 Structured note-taking 與 Sub-agent architectures 部分；〈<a href="https://www.anthropic.com/research/multi-agent-research-system">How we built our multi-agent research system</a>〉（4 倍與 15 倍的出處）；官方文件 <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool">Memory tool</a>。</p>
 </main>

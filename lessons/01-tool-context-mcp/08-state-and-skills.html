@@ -7,7 +7,7 @@
 <main>
 <h1>這次寫好的程式，下次直接用</h1>
 <p class="lead">上一課的程式用完就丟：做到一半中斷，要從頭來；下個月做同樣的事，要重寫一次。這課把兩樣東西留在檔案裡，一是<b>做到一半的結果</b>，二是<b>驗證過的程式</b>。學完後，你能做一個中斷後能接續的批次工作，並替 agent 建立可靠的工具箱，也知道這兩者什麼時候會反過來害你。</p>
-<p>先備知識：<a href="07-code-execution-with-mcp.html">M1-07</a> 的執行環境、<a href="06-structured-notes-and-subagents.html">M1-06</a> 的外部筆記，以及 <a href="../00-foundations/08-agent-loop.html">M0-08</a> 的冪等性。</p>
+<p>先備知識：<a href="07-code-execution-with-mcp.html">M1-07</a> 的<a href="../../reference/glossary.html#g-runtime">執行環境</a>、<a href="06-structured-notes-and-subagents.html">M1-06</a> 的<a href="../../reference/glossary.html#g-structured-notes">外部筆記</a>，以及 <a href="../00-foundations/08-agent-loop.html">M0-08</a> 的<a href="../../reference/glossary.html#g-idempotency">冪等性</a>。</p>
 
 <h2>本課新名詞</h2>
 <dl class="terms">
@@ -22,13 +22,13 @@
 <h2>問題：兩種「從頭再來」</h2>
 <p><b>第一種：做到一半斷掉。</b>要把 1,000 筆潛在客戶匯入 CRM。下載名單花了 10 分鐘，送到第 600 筆時 CRM 逾時，程式結束。再執行一次，名單要重新下載，前 600 筆又送了一次，CRM 裡多了 600 筆重複的客戶。</p>
 <p><b>第二種：每個月重寫。</b>12 月，agent 寫了一段程式，替待付款的客戶加標籤，一切正常。1 月，同樣的工作，新的 session 什麼都不記得，又從讀規格開始寫。這次它把「待付款」寫成「未付款」，結果標記了 0 位，還回報完成。</p>
-<p>直覺的做法是把這些都留在 context 裡。但它有三個問題：</p>
+<p>直覺的做法是把這些都留在 <a href="../../reference/glossary.html#g-context">context</a> 裡。但它有三個問題：</p>
 <ul>
 <li><b>貴。</b>1,000 筆名單放進 <code>messages</code>，之後每次請求都要重送（M1-05）。</li>
-<li><b>脆弱。</b>壓縮時可能漏掉幾筆，模型抄寫時也可能抄錯。</li>
+<li><b>脆弱。</b><a href="../../reference/glossary.html#g-compaction">壓縮</a>時可能漏掉幾筆，模型抄寫時也可能抄錯。</li>
 <li><b>會消失。</b>Session 結束或程式當掉，context 就沒了。</li>
 </ul>
-<p>執行環境可以讀寫檔案，所以有更好的地方可以放。</p>
+<p><a href="../../reference/glossary.html#g-runtime">執行環境</a>可以讀寫檔案，所以有更好的地方可以放。</p>
 <figure><img src="../../assets/img/skill-reuse.svg" width="1000" height="330" alt="第一個 session 寫程式並存成 skill；檔案系統保存 SKILL.md、script.js 與中間結果；之後的 session 先看索引，要用時才讀內容">
 <figcaption>兩個 session 之間，只有中間的檔案系統會留下來。</figcaption></figure>
 
@@ -41,7 +41,7 @@ console.log("已存 " + leads.length + " 筆");
 
 // 之後送出的另一段程式：接著做
 const leads = JSON.parse(await files.read("workspace/leads.json"));</pre>
-<p>模型在 <code>tool_result</code> 只看到「已存 1000 筆」。1,000 筆資料從一段程式傳到另一段程式，<b>完全沒有經過 context</b>。（<code>listLeads</code> 是為了說明而虛構的工具。）</p>
+<p>模型在 <a href="../../reference/glossary.html#g-tool-result"><code>tool_result</code></a> 只看到「已存 1000 筆」。1,000 筆資料從一段程式傳到另一段程式，<b>完全沒有經過 <a href="../../reference/glossary.html#g-context">context</a></b>。（<code>listLeads</code> 是為了說明而虛構的工具。）</p>
 <h3>設計時要回答三個問題</h3>
 <p><b>1. 存什麼？</b>兩種東西：重做很貴的結果（下載的名單），以及做到哪裡（已送出的 id）。</p>
 <pre data-lang="json">// workspace/leads.json    下載一次就不再改變
@@ -58,7 +58,7 @@ ws.write("workspace/sent.json", …);  // 還沒記下來</pre>
 <table><thead><tr><th>順序</th><th>在中間當掉的結果</th><th>容易發現嗎？</th></tr></thead><tbody>
 <tr><td>先送，再記錄</td><td>最多重複一筆</td><td>接收端看得到重複</td></tr>
 <tr><td>先記錄，再送</td><td>漏掉一筆</td><td>很難，紀錄看起來是完整的</td></tr></tbody></table>
-<p>你在訊息佇列可能看過同樣的問題：這是「至少一次」與「至多一次」的差別。通常選<b>先送再記錄</b>，再請接收端辨識重複，例如用 lead 的 id 當 idempotency key（M0-08）。兩邊合起來，才接近「剛好一次」的效果。</p>
+<p>你在訊息佇列可能看過同樣的問題：這是「至少一次」與「至多一次」的差別。通常選<b>先送再記錄</b>，再請接收端辨識重複，例如用 lead 的 id 當 <a href="../../reference/glossary.html#g-idempotency">idempotency key</a>（M0-08）。兩邊合起來，才接近「剛好一次」的效果。</p>
 
 <h2>做法二：Skill，把驗證過的程式留下來</h2>
 <p>切換看看 12 月和 1 月的差別：</p>
@@ -66,7 +66,7 @@ ws.write("workspace/sent.json", …);  // 還沒記下來</pre>
 <table><thead><tr><th>近似 token（估算）</th><th>請求次數</th><th>全部請求合計</th></tr></thead><tbody>
 <tr><td>第一次，自己寫程式並存檔</td><td>5</td><td>3,568</td></tr>
 <tr><td>第二次，使用 skill</td><td>3</td><td>1,780</td></tr></tbody></table>
-<p>省下的 token 其實不多。第一次若不存檔，只要約 2,546；存檔多花約 1,022，之後每次省約 766，所以這個 skill <b>要被用到第二次才回本</b>。更重要的理由是：第二次執行的是<b>已經成功過的程式</b>，不會把「待付款」寫成「未付款」。</p>
+<p>省下的 <a href="../../reference/glossary.html#g-token">token</a> 其實不多。第一次若不存檔，只要約 2,546；存檔多花約 1,022，之後每次省約 766，所以這個 skill <b>要被用到第二次才回本</b>。更重要的理由是：第二次執行的是<b>已經成功過的程式</b>，不會把「待付款」寫成「未付款」。</p>
 <h3>Skill 長什麼樣子？</h3>
 <p>一個資料夾，核心是 <code>SKILL.md</code>。開頭兩條 <code>---</code> 之間是固定的欄位，叫做 frontmatter，下面是使用說明：</p>
 <pre data-lang="text">skills/tag_pending_customers/
@@ -79,7 +79,7 @@ description: 把試算表中待付款的客戶，在 CRM 加上標籤。每月�
 console.log(await skills.tag_pending_customers({ sheet_id: "orders-2026-12", tag: "需追蹤" }))</pre>
 <p>和 M1-01 的工作流導向工具很像，都是把固定的步驟包起來。差別是：工具由你寫好、部署，規格每次請求都要附上；skill 可以由 agent 累積，平常只占一行說明，還能附上文件與範例。</p>
 <h3>1 月的 session 怎麼知道有這個 skill？</h3>
-<p>你的程式在組 system prompt 時，把所有 skill 的名稱與說明列進去。這是 1 月第一次請求的 <code>system</code>：</p>
+<p>你的程式在組 <a href="../../reference/glossary.html#g-system-prompt">system prompt</a> 時，把所有 skill 的名稱與說明列進去。這是 1 月第一次請求的 <code>system</code>：</p>
 <pre data-lang="text">你是業務助理。工具檔案在 servers/ 底下。
 
 &lt;skills&gt;
@@ -90,7 +90,7 @@ console.log(await skills.tag_pending_customers({ sheet_id: "orders-2026-12", tag
 <p>你的程式回傳 <code>SKILL.md</code> 的內容，模型照著範例，換上 1 月的代號：</p>
 <pre data-lang="json">{ "type": "tool_use", "id": "call_2", "name": "run_code",
   "input": { "code": "console.log(await skills.tag_pending_customers({ sheet_id: \"orders-2027-01\", tag: \"需追蹤\" }))" } }</pre>
-<p>模型不記得 12 月的事，是<b>檔案留著，而且你的程式把索引放回了 context</b>。這和 M1-07 的<b>漸進揭露</b>相同，官方文件把它分成三層：</p>
+<p>模型不記得 12 月的事，是<b>檔案留著，而且你的程式把索引放回了 <a href="../../reference/glossary.html#g-context">context</a></b>。這和 M1-07 的<b><a href="../../reference/glossary.html#g-progressive-disclosure">漸進揭露</a></b>相同，官方文件把它分成三層：</p>
 <table><thead><tr><th>層</th><th>內容</th><th>什麼時候載入</th></tr></thead><tbody>
 <tr><td>1</td><td>名稱與說明，每個約 100 tokens</td><td>一開始就放進 system</td></tr>
 <tr><td>2</td><td><code>SKILL.md</code> 的內文，建議 5,000 tokens 以內</td><td>判斷要用這個 skill 時</td></tr>
@@ -105,7 +105,7 @@ console.log(await skills.tag_pending_customers({ sheet_id: "orders-2026-12", tag
 <tr><td>寫入前</td><td>用範例測試；會變的值改成參數</td><td>寫死 <code>orders-2026-12</code>，1 月處理到 12 月的資料</td></tr>
 <tr><td>寫入時</td><td>人工審查，或至少留下版本紀錄</td><td>出錯時不知道是誰、什麼時候改的</td></tr>
 <tr><td>使用時</td><td>檢查輸出是否合理；失敗就停下來回報</td><td>「標記 0 位」被當成正常完成</td></tr>
-<tr><td>更新時</td><td>新版要通過<b>舊版所有的範例</b></td><td>修好一個情況，弄壞另一個（M0-10 的 regression）</td></tr>
+<tr><td>更新時</td><td>新版要通過<b>舊版所有的範例</b></td><td>修好一個情況，弄壞另一個（M0-10 的 <a href="../../reference/glossary.html#g-regression">regression</a>）</td></tr>
 <tr><td>過期時</td><td>定期重跑範例；壞掉就從索引移除</td><td>CRM 改了欄位，每個月都安靜地失敗</td></tr>
 </tbody></table>
 <div class="note"><p><b>別人的 skill 是程式碼，不是文件</b></p>
@@ -114,22 +114,22 @@ console.log(await skills.tag_pending_customers({ sheet_id: "orders-2026-12", tag
 
 <h2>什麼時候不要用？</h2>
 <ul>
-<li><b>任務很短，重做很便宜。</b>10 秒跑完、又沒有副作用的查詢，重跑一次就好，不需要存檔點。</li>
-<li><b>中間結果很快就過期。</b>庫存、匯率存了一天再用，等於用錯的資料。要存就附上時間，讀取時檢查。</li>
-<li><b>只會做一次的工作。</b>存成 skill 只會讓索引變長，之後還可能在錯的時機被選中。</li>
-<li><b>說明重疊的 skill。</b>「標記待付款客戶」和「追蹤未付款客戶」並存，會發生 M1-01 的選擇混淆。合併成一個。</li>
+<li><b>任務很短，重做很便宜。</b>10 秒跑完、又沒有<a href="../../reference/glossary.html#g-side-effect">副作用</a>的查詢，重跑一次就好，不需要存檔點。</li>
+<li><b><a href="../../reference/glossary.html#g-intermediate-output">中間結果</a>很快就過期。</b>庫存、匯率存了一天再用，等於用錯的資料。要存就附上時間，讀取時檢查。</li>
+<li><b>只會做一次的工作。</b>存成 <a href="../../reference/glossary.html#g-skill">skill</a> 只會讓索引變長，之後還可能在錯的時機被選中。</li>
+<li><b>說明重疊的 skill。</b>「標記待付款客戶」和「追蹤未付款客戶」並存，會發生 M1-01 的<a href="../../reference/glossary.html#g-selection-confusion">選擇混淆</a>。合併成一個。</li>
 <li><b>每天都在跑的固定流程。</b>別再經過模型，寫成排程工作就好。</li>
 </ul>
 
 <h2>直接呼叫，還是寫程式？完整的決策表</h2>
 <p>把 M1-07 和這課合起來看：</p>
 <div style="overflow-x:auto" tabindex="0" role="region" aria-label="直接呼叫與寫程式呼叫的決策表"><table style="min-width:600px"><thead><tr><th></th><th>直接呼叫工具</th><th>寫程式呼叫（code execution with MCP）</th></tr></thead><tbody>
-<tr><td>工程複雜度</td><td>低，一個迴圈就能跑</td><td>高，要有執行環境、檔案與工具轉接</td></tr>
+<tr><td>工程複雜度</td><td>低，一個迴圈就能跑</td><td>高，要有<a href="../../reference/glossary.html#g-runtime">執行環境</a>、檔案與工具轉接</td></tr>
 <tr><td>延遲</td><td>每個呼叫都要等模型一次</td><td>前置步驟較多，之後一段程式做完很多事</td></tr>
-<tr><td>Token</td><td>隨工具數與資料量增加</td><td>大致固定，但小任務反而較多</td></tr>
-<tr><td>隱私</td><td>工具回傳的內容，模型都看得到</td><td>模型預設只看到輸出，還能加上個資代號</td></tr>
-<tr><td>狀態與重用</td><td>只能靠 context 或另外做的工具</td><td>寫檔案、存 skill</td></tr>
-<tr><td>安全維運</td><td>檢查參數、逐次核准</td><td>再加上沙盒、資源上限、網路限制與監控</td></tr>
+<tr><td><a href="../../reference/glossary.html#g-token">Token</a></td><td>隨工具數與資料量增加</td><td>大致固定，但小任務反而較多</td></tr>
+<tr><td>隱私</td><td>工具回傳的內容，模型都看得到</td><td>模型預設只看到輸出，還能加上<a href="../../reference/glossary.html#g-pii-token">個資代號</a></td></tr>
+<tr><td>狀態與重用</td><td>只能靠 <a href="../../reference/glossary.html#g-context">context</a> 或另外做的工具</td><td>寫檔案、存 <a href="../../reference/glossary.html#g-skill">skill</a></td></tr>
+<tr><td>安全維運</td><td>檢查參數、逐次核准</td><td>再加上<a href="../../reference/glossary.html#g-sandbox">沙盒</a>、資源上限、網路限制與監控</td></tr>
 <tr><td>適合</td><td>工具少、結果短、每一步都要判斷，或高風險動作</td><td>工具多、資料大、篩選搬移、批次、會重複的工作</td></tr>
 <tr><td>不適合</td><td>要搬大量資料</td><td>團隊沒辦法維護隔離環境</td></tr>
 </tbody></table></div>
@@ -139,7 +139,7 @@ console.log(await skills.tag_pending_customers({ sheet_id: "orders-2026-12", tag
 <h3>檔案導覽</h3>
 <p>都在 <code>code/01-tool-context-mcp/08-state-and-skills/</code>，建議照這個順序讀：</p>
 <table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
-<tr><td><code>main.ts</code></td><td>檔案 API、skill 的存取，以及 12 月與 1 月兩個 session。先讀這份</td></tr>
+<tr><td><code>main.ts</code></td><td>檔案 API、<a href="../../reference/glossary.html#g-skill">skill</a> 的存取，以及 12 月與 1 月兩個 session。先讀這份</td></tr>
 <tr><td><code>main.test.ts</code></td><td>4 項測試：檔案跨程式共用、索引只有說明、可以帶不同參數、第二次比較省</td></tr>
 <tr><td><code>exercise.ts</code></td><td>你要完成的練習：可接續的匯入，以及有門檻的 skill 庫</td></tr>
 <tr><td><code>exercise.test.ts</code></td><td>練習的 5 項驗收條件</td></tr>
@@ -150,11 +150,11 @@ console.log(await skills.tag_pending_customers({ sheet_id: "orders-2026-12", tag
 <h3>哪些是真的，哪些是假的？</h3>
 <table><thead><tr><th></th><th>main.ts</th><th>練習</th></tr></thead><tbody>
 <tr><td>模型</td><td>兩個 <code>fakeLlm</code>，每個 session 一個，照劇本執行</td><td>沒有模型</td></tr>
-<tr><td>執行程式</td><td>沿用 M1-07 的 <code>runCode</code>（<code>node:vm</code>）</td><td>一般函式</td></tr>
+<tr><td>執行程式</td><td>沿用 M1-07 的 <code>runCode</code>（<a href="../../reference/glossary.html#g-node-vm"><code>node:vm</code></a>）</td><td>一般函式</td></tr>
 <tr><td>檔案</td><td><code>Workspace</code>，存在記憶體的 <code>Map</code></td><td>同左</td></tr>
 <tr><td>CRM</td><td>M1-07 的假工具</td><td>測試裡的假物件，可以指定在哪一筆失敗</td></tr>
 </tbody></table>
-<p><b>再提醒一次：<code>node:vm</code> 不是安全沙盒</b>，不能執行真的模型寫的程式（原因見 M1-07）。存成 skill 之後風險更高，因為同一段程式會被反覆執行。</p>
+<p><b>再提醒一次：<code>node:vm</code> 不是安全<a href="../../reference/glossary.html#g-sandbox">沙盒</a></b>，不能執行真的模型寫的程式（原因見 M1-07）。存成 skill 之後風險更高，因為同一段程式會被反覆執行。</p>
 <p>另外這些限制，讀程式時要知道：</p>
 <ul>
 <li><b>模型會選對 skill</b>，是劇本寫的。真的模型可能沒注意到，或在不該用的時候用。</li>
@@ -163,7 +163,7 @@ console.log(await skills.tag_pending_customers({ sheet_id: "orders-2026-12", tag
 <li><b>剛存的 skill，要到下一個 session 才能呼叫。</b>可用的清單在 session 開始時就決定了。</li>
 <li><b>記憶體的寫入不會失敗。</b>真的磁碟會滿，寫到一半當掉會留下壞掉的 JSON，兩個程式也可能同時寫。正式環境常見的做法是先寫暫存檔再改名，或直接用資料庫。</li>
 </ul>
-<p>課文的 token 都來自 <code>approxTokens</code>，是<b>估算值，不是真的 tokenizer 結果，也不是計費依據</b>。</p>
+<p>課文的 <a href="../../reference/glossary.html#g-token">token</a> 都來自 <code>approxTokens</code>，是<b>估算值，不是真的 tokenizer 結果，也不是計費依據</b>。</p>
 
 <h3>逐段解析 main.ts</h3>
 <p class="soft">以下片段的換行、註解與部分省略和檔案略有不同，邏輯一樣。</p>
@@ -173,7 +173,7 @@ console.log(await skills.tag_pending_customers({ sheet_id: "orders-2026-12", tag
   write:  async (path: string, text: string) =&gt; ws.write(path, text),
   exists: async (path: string) =&gt; ws.exists(path),
 });</pre>
-<p>這個物件放進 M1-07 <code>runCode</code> 的 <code>globals</code>，模型的程式就能寫 <code>await files.read(…)</code>。注意它是給<b>程式</b>用的，不是給模型的工具：讀到的內容留在執行環境，不會自動進入 context。</p>
+<p>這個物件放進 M1-07 <code>runCode</code> 的 <code>globals</code>，模型的程式就能寫 <code>await files.read(…)</code>。注意它是給<b>程式</b>用的，不是給模型的工具：讀到的內容留在<a href="../../reference/glossary.html#g-runtime">執行環境</a>，不會自動進入 <a href="../../reference/glossary.html#g-context">context</a>。</p>
 <p><b>第二段：存 skill 與列索引。</b></p>
 <pre data-lang="ts">export function saveSkill(ws, { name, description, usage, code }) {
   ws.write(`skills/${name}/SKILL.md`, `---\nname: ${name}\ndescription: ${description}\n---\n${usage}`);
@@ -203,7 +203,7 @@ await runAgent(second, { system: system(ws), … }, "標記 1 月待付款的客
 <p><code>runAgent</code> 每次都從新的歷史開始。<code>system(ws)</code> 每次重新產生索引，第一次是「還沒有 skill」，第二次就有一行。</p>
 
 <h2>確認你真的懂了</h2>
-<p>前六題判斷：該存成哪一種？中間結果只屬於這次任務，skill 給以後的任務用。</p>
+<p>前六題判斷：該存成哪一種？<a href="../../reference/glossary.html#g-intermediate-output">中間結果</a>只屬於這次任務，<a href="../../reference/glossary.html#g-skill">skill</a> 給以後的任務用。</p>
 <div class="quiz" id="quiz"></div>
 
 <h2>動手：可以接續的匯入，和有門檻的 skill 庫</h2>
@@ -246,24 +246,24 @@ await runAgent(second, { system: system(ws), … }, "標記 1 月待付款的客
 <li>測試 5 顯示「更新失敗時，舊版要繼續可用」：先存入才檢查。</li>
 </ul>
 <p><b>測試抓不到的一種錯</b>：更新後只留下新版自己的範例，沒有合併。5 項仍會通過，但到了第三版，第一版的範例就不再檢查了。請自己存三個版本試試。</p>
-<p>想看兩個 session 的 token 與留下的檔案，可以執行：</p>
+<p>想看兩個 session 的 <a href="../../reference/glossary.html#g-token">token</a> 與留下的檔案，可以執行：</p>
 <pre data-lang="sh">node 01-tool-context-mcp/08-state-and-skills/main.ts</pre>
 
 <h2>回想前幾課</h2>
-<p>1. M1-06 的外部筆記，和這課的中間結果檔，都存在 context 外面。各給誰讀？<br>2. 匯入程式在送出後、記錄前當掉。CRM 端要做什麼，才不會多出一筆？<br>3. M0-09 說能用程式限制的，就不要只靠說明。Skill 庫的哪個設計用了這個原則？</p>
-<details><summary>看答案</summary><ol><li>筆記主要給模型讀，寫的是結論和下一步。中間結果給程式讀，可能有上千筆資料，模型只需要知道檔案在哪裡。</li><li>用 lead 的 id 辨識重複：已經有這個 id 就回傳原本的結果，不要新增。這就是 M0-08 的冪等性。</li><li>沒通過範例就存不進去。不是在說明裡請 agent「先測試再存」，而是沒測過的程式根本沒有入口。</li></ol></details>
+<p>1. M1-06 的<a href="../../reference/glossary.html#g-structured-notes">外部筆記</a>，和這課的<a href="../../reference/glossary.html#g-intermediate-output">中間結果</a>檔，都存在 <a href="../../reference/glossary.html#g-context">context</a> 外面。各給誰讀？<br>2. 匯入程式在送出後、記錄前當掉。CRM 端要做什麼，才不會多出一筆？<br>3. M0-09 說能用程式限制的，就不要只靠說明。<a href="../../reference/glossary.html#g-skill">Skill</a> 庫的哪個設計用了這個原則？</p>
+<details><summary>看答案</summary><ol><li>筆記主要給模型讀，寫的是結論和下一步。中間結果給程式讀，可能有上千筆資料，模型只需要知道檔案在哪裡。</li><li>用 lead 的 id 辨識重複：已經有這個 id 就回傳原本的結果，不要新增。這就是 M0-08 的<a href="../../reference/glossary.html#g-idempotency">冪等性</a>。</li><li>沒通過範例就存不進去。不是在說明裡請 agent「先測試再存」，而是沒測過的程式根本沒有入口。</li></ol></details>
 
 <h2>Module 1 總結</h2>
-<p>這八課都在處理同一件事：<b>讓不影響下一步的內容，不要占用 context</b>。差別在雜訊從哪裡來：</p>
+<p>這八課都在處理同一件事：<b>讓不影響下一步的內容，不要占用 <a href="../../reference/glossary.html#g-context">context</a></b>。差別在雜訊從哪裡來：</p>
 <table><thead><tr><th>來源</th><th>你的做法</th><th>課程</th></tr></thead><tbody>
-<tr><td>工具太多、太瑣碎</td><td>合併、命名空間、清楚的契約</td><td>M1-01</td></tr>
-<tr><td>工具回傳太長</td><td>語意化識別符、分頁、可行動的錯誤</td><td>M1-02</td></tr>
-<tr><td>不知道改了有沒有用</td><td>用 eval 量測再修改</td><td>M1-03</td></tr>
+<tr><td>工具太多、太瑣碎</td><td>合併、<a href="../../reference/glossary.html#g-namespacing">命名空間</a>、清楚的契約</td><td>M1-01</td></tr>
+<tr><td>工具回傳太長</td><td><a href="../../reference/glossary.html#g-semantic-id">語意化識別符</a>、<a href="../../reference/glossary.html#g-pagination">分頁</a>、<a href="../../reference/glossary.html#g-actionable-error">可行動的錯誤</a></td><td>M1-02</td></tr>
+<tr><td>不知道改了有沒有用</td><td>用 <a href="../../reference/glossary.html#g-eval">eval</a> 量測再修改</td><td>M1-03</td></tr>
 <tr><td>一開始放太多</td><td>適當高度的 prompt、按需載入</td><td>M1-04</td></tr>
-<tr><td>歷史越來越長</td><td>清除舊結果、壓縮</td><td>M1-05</td></tr>
-<tr><td>搜尋過程與進度</td><td>Sub-agent、外部筆記</td><td>M1-06</td></tr>
-<tr><td>規格與中間資料</td><td>寫程式呼叫、漸進揭露、個資代號</td><td>M1-07</td></tr>
-<tr><td>每次從頭來過</td><td>存檔點、skill</td><td>M1-08</td></tr>
+<tr><td>歷史越來越長</td><td>清除舊結果、<a href="../../reference/glossary.html#g-compaction">壓縮</a></td><td>M1-05</td></tr>
+<tr><td>搜尋過程與進度</td><td><a href="../../reference/glossary.html#g-sub-agent">Sub-agent</a>、<a href="../../reference/glossary.html#g-structured-notes">外部筆記</a></td><td>M1-06</td></tr>
+<tr><td>規格與中間資料</td><td>寫程式呼叫、<a href="../../reference/glossary.html#g-progressive-disclosure">漸進揭露</a>、<a href="../../reference/glossary.html#g-pii-token">個資代號</a></td><td>M1-07</td></tr>
+<tr><td>每次從頭來過</td><td>存檔點、<a href="../../reference/glossary.html#g-skill">skill</a></td><td>M1-08</td></tr>
 </tbody></table>
 <p>現在<b>資料</b>和<b>做法</b>都留得下來了。但假設任務是「做一個完整的網站」，要跑幾十個 session。新的 session 看到一堆檔案和 skill，仍然不知道：整個專案做到哪裡？現在的程式是好的還是壞的？接下來該做哪一件？</p>
 <p>Module 2 從這個問題開始。<a href="../02-harnesses-and-memory/01-cross-session-handoff.html">M2-01</a> 會把這課的存檔點，擴大成整個專案的交接。</p>
