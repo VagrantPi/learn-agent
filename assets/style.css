@@ -96,11 +96,21 @@ nav[aria-label="課程目錄"]{position:sticky;top:0;z-index:10;background:var(-
 .pager a:hover{border-color:var(--ink)}.pager a[rel=next]{text-align:right}
 .pager small,.pager b{display:block}
 @media(max-width:480px){.pager{grid-template-columns:1fr}.pager span{display:none}}
+.toast{position:fixed;z-index:20;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 24px);padding:6px 6px 6px 18px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:15px;line-height:1.4}
+.toast button{flex:none;background:transparent;color:inherit;border-color:currentColor}
+/* zoom.js 圖片全螢幕 */
+.zoom{display:block;position:relative;width:100%;min-height:0;padding:0;border:0;background:none;cursor:zoom-in}
+.zoom::after{content:"⤢";position:absolute;right:6px;bottom:6px;width:28px;height:28px;border-radius:6px;background:#20211dbf;color:#fff;font:18px/28px system-ui,sans-serif;text-align:center}
+.viewer{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#141512;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.viewer::backdrop{background:#141512}
+.viewer img{position:absolute;left:50%;top:50%;max-width:none;border-radius:0;-webkit-touch-callout:none}
+.viewer-close{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:52px;height:52px;padding:0;border-color:#fff6;border-radius:50%;background:#20211dcc;color:#fff;font-size:18px}
 /* home.js 首頁 */
 .stats{display:flex;flex-wrap:wrap;gap:8px 28px;margin:20px 0;padding:0;list-style:none;color:var(--soft)}
 .stats b{margin-right:6px;font-size:26px;color:var(--ink)}
 .resume{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0 0 20px;padding:14px 18px;border:1px solid var(--model);border-radius:8px;background:var(--model-bg);color:var(--ink);text-decoration:none}
 .resume small{color:var(--model);font-weight:700}
+.resume .spot{flex-basis:100%;color:var(--soft);font-size:14px;line-height:1.5}
 .module{margin:24px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .module>summary{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 12px;padding:18px 20px;color:var(--ink);background:light-dark(#f7f7f3,#1c1d19);list-style:none}
 .module>summary::-webkit-details-marker{display:none}
@@ -138,4 +148,4 @@ progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress
   html{scroll-padding-top:16px}
   .toc{border:0}.toc>summary{display:none}.toc[open]>.toc-list{max-height:none;overflow:visible;padding:20px 14px 48px}
 }
-@media print{nav[aria-label="課程目錄"],.crumbs,.lesson-end{display:none}body{padding-left:0}}
+@media print{.zoom{display:block}.zoom::after,.toast{display:none}nav[aria-label="課程目錄"],.crumbs,.lesson-end{display:none}body{padding-left:0}}

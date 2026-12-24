@@ -347,5 +347,5 @@ quiz(document.getElementById("quiz"), ["直接呼叫", "寫程式"], [
   { q: "同事想把這課的 runCode 直接部署上線，理由是「已經設了 1 秒逾時，程式也看不到 process」。你怎麼回答？", options: ["可以，兩道限制已經足夠", "不行，node:vm 不是安全邊界，要換成真正的隔離環境", "可以，但要把逾時縮短成 0.1 秒"], a: 1, why: "官方文件明說它不是安全機制。傳進去的物件可以被用來碰到外層的 process，逾時也管不到第一個 await 之後的程式。" },
   { q: "已經有個資代號了，模型仍然可能讓真的 Email 外洩的是哪一種情況？", options: ["它把 [EMAIL_2] 傳給公開頻道的發訊工具", "它在回覆裡寫出 [EMAIL_2]", "它用 console.log 印出整列資料"], a: 0, why: "呼叫工具前程式會換回真值，所以送出的是真的 Email。要限制哪些工具可以收到真值。另外兩種，看到的都只是代號。" }
 ]);
-</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/zoom.js"></script><script src="../../assets/install.js"></script>
 </body></html>

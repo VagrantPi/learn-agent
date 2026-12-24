@@ -1,4 +1,4 @@
-// 導覽：側欄目錄、麵包屑、上一課／下一課與完成按鈕。課程清單在 curriculum.js。
+// 導覽：側欄目錄、麵包屑、上一課／下一課、完成按鈕與閱讀位置。課程清單在 curriculum.js。
 {
   const { el, url, isHere } = COURSE;
   const here = COURSE.lessons.findIndex((lesson) => isHere(lesson.path));
@@ -94,9 +94,13 @@
   // ---- 頁尾：標記完成、上一課與下一課 ----
 
   if (lesson) {
+    const blocks = [...main.children]; // 課文的每一段，不含下面加上的頁尾
     PROGRESS.visit(lesson.code);
 
-    const button = el("button", { type: "button", onclick: () => PROGRESS.toggle(lesson.code) });
+    const button = el("button", { type: "button", onclick: () => {
+      PROGRESS.toggle(lesson.code);
+      if (PROGRESS.isDone(lesson.code)) PROGRESS.setPosition(lesson.code);
+    } });
     const note = el("p", { className: "soft" });
     refreshers.push(() => {
       const done = PROGRESS.isDone(lesson.code);
@@ -113,7 +117,78 @@
     };
     const pager = el("nav", { className: "pager" }, step(COURSE.lessons[here - 1], "上一"), step(COURSE.lessons[here + 1], "下一"));
     pager.setAttribute("aria-label", "上一課與下一課");
-    main.append(el("div", { className: "lesson-end" }, button, note, pager));
+    const end = el("div", { className: "lesson-end" }, button, note, pager);
+    main.append(end);
+
+    // ---- 閱讀位置：記「第幾節、第幾段、段落內的比例」，轉向或改版後仍然對得上 ----
+
+    const groups = [[]]; // 每一節的段落。第 0 組是第一個 h2 之前的內容
+    for (const block of blocks) {
+      if (block.tagName === "H2") groups.push([]);
+      groups.at(-1).push(block);
+    }
+    const line = () => parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0; // 目錄列的下緣，視為正在讀的那一行
+
+    let spot; // 目前的位置。在開頭或結尾時沒有
+    const remember = (value) => { spot = value; PROGRESS.setPosition(lesson.code, value); };
+    /** 捲到指定的位置。課文改版後找不到那一節時，回傳 false。 */
+    const goTo = (target) => {
+      const group = groups[target?.section];
+      const block = group?.[target.block] ?? group?.[0]; // 段落變少時，回到那一節的開頭
+      if (!block) return false;
+      const rect = block.getBoundingClientRect();
+      scrollTo({ top: scrollY + rect.top + rect.height * (Number(target.ratio) || 0) - line(), behavior: "instant" });
+      return true;
+    };
+
+    const record = () => {
+      const y = line();
+      const atEnd = end.getBoundingClientRect().top < innerHeight;
+      if (atEnd || scrollY < innerHeight / 2) return remember(undefined);
+      const index = Math.max(0, blocks.findLastIndex((block) => block.getBoundingClientRect().top <= y + 1));
+      const block = blocks[index], rect = block.getBoundingClientRect();
+      const section = groups.findIndex((group) => group.includes(block));
+      const top = main.getBoundingClientRect().top;
+      remember({
+        section,
+        block: groups[section].indexOf(block),
+        ratio: rect.height ? Math.min(1, Math.max(0, (y - rect.top) / rect.height)) : 0,
+        percent: Math.round(100 * (y - top) / (end.getBoundingClientRect().top - top)),
+        title: section > 0 ? groups[section][0].textContent : "",
+      });
+    };
+
+    const saved = PROGRESS.position(lesson.code);
+    if (!location.hash && goTo(saved)) {
+      spot = saved;
+      history.scrollRestoration = "manual"; // 重新整理時，不讓瀏覽器再捲一次
+      addEventListener("load", () => setTimeout(() => { history.scrollRestoration = "auto"; }), { once: true });
+
+      const toast = el("div", { className: "toast" }, el("span", {}, "已回到上次讀到的地方"),
+        el("button", { type: "button", onclick: () => {
+          toast.remove();
+          remember(undefined);
+          scrollTo({ top: 0, behavior: "instant" });
+        } }, "從頭開始"));
+      toast.setAttribute("role", "status");
+      document.body.append(toast);
+      setTimeout(() => toast.remove(), 8000);
+    }
+
+    // 手機轉向後文字重排，同樣的捲動距離會變成別段，所以捲回原來那段
+    let width = innerWidth;
+    addEventListener("resize", () => {
+      if (innerWidth === width) return; // 只有網址列收合時，寬度不變
+      width = innerWidth;
+      goTo(spot);
+    });
+
+    let timer;
+    addEventListener("scroll", () => { clearTimeout(timer); timer = setTimeout(record, 300); }, { passive: true });
+    // 手機常直接關掉背景分頁，所以切走時先存；沒捲動過就不用存
+    const flush = () => { if (timer) { clearTimeout(timer); record(); } };
+    document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
+    addEventListener("pagehide", flush);
   }
 
   const refresh = () => refreshers.forEach((update) => update());

@@ -286,5 +286,5 @@ quiz(document.getElementById("quiz"), ["concise", "detailed"], [
   { q: "工具找到 80 筆，只回傳前 20 筆，沒有說明。最可能的後果是？", options: ["模型會自動再查一次", "模型把 20 筆當成全部，回答出錯而且沒有紀錄", "API 會回傳錯誤"], a: 1, why: "模型看不到你截斷了。說明還有 60 筆，以及怎麼縮小範圍或繼續讀，它才有機會處理。" },
   { q: "資料庫連線失敗。給模型的訊息哪個最好？", options: ["完整的 stack trace，資訊最多", "500 Internal Error", "訂單系統暫時無法連線，請告訴客人稍後再查"], a: 2, why: "Stack trace 會洩漏內部資訊，500 沒說能做什麼。第三個說了狀況和下一步，完整的錯誤另外寫進 log。" }
 ]);
-</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/zoom.js"></script><script src="../../assets/install.js"></script>
 </body></html>

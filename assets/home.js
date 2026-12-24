@@ -16,8 +16,10 @@
     );
     const resumed = PROGRESS.resume(COURSE.lessons);
     const next = resumed ?? COURSE.lessons.find((lesson) => !PROGRESS.isDone(lesson.code)); // 沒有紀錄時，從第一課開始
+    const spot = next && PROGRESS.position(next.code);
+    const reading = Number.isFinite(spot?.percent) ? el("span", { className: "spot" }, `讀到 ${spot.percent}%${spot.title ? `・${spot.title}` : ""}`) : "";
     slot("resume").replaceChildren(...(next
-      ? [el("a", { className: "resume", href: url(next.path) }, el("small", {}, resumed ? "繼續學習" : "開始學習"), el("span", { className: "code-badge" }, next.code), el("b", {}, next.title))]
+      ? [el("a", { className: "resume", href: url(next.path) }, el("small", {}, resumed ? "繼續學習" : "開始學習"), el("span", { className: "code-badge" }, next.code), el("b", {}, next.title), reading)]
       : []));
   });
 

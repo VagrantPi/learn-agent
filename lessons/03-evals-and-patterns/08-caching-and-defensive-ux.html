@@ -286,5 +286,5 @@ quiz(document.getElementById("quiz"), ["可以快取", "不要快取"], [
   { q: "開啟 prompt caching 後，cache_read_input_tokens 一直是 0。最可能的原因是？", options: ["使用者的問題每次都不同", "system 的第一行放了現在的時間", "忘了設定 Redis"], a: 1, why: "開頭只要有一點不同，後面就全部不能用。問題放在後面，不影響前面的命中。" },
   { q: "模型說根據文件 a-vip，但系統裡沒有這份文件。畫面該怎麼做？", options: ["照樣顯示來源，讓使用者自己查", "顯示回答，但標明沒有找到依據，並提供真人確認", "顯示「發生錯誤」"], a: 1, why: "不存在的來源比沒有來源更糟，因為它看起來很可信。" }
 ]);
-</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/zoom.js"></script><script src="../../assets/install.js"></script>
 </body></html>
