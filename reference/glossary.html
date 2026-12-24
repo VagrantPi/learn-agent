@@ -20,6 +20,7 @@
 <li><a href="#s-10">長任務 harness</a></li>
 <li><a href="#s-11">跨 session 的記憶</a></li>
 <li><a href="#s-12">Agent 的評估</a></li>
+<li><a href="#s-13">錯誤分析與評估營運</a></li>
 <li><a href="#s-quick">快速判斷</a></li></ul>
 <h2 id="s-1">LLM API 基礎</h2>
 <p>一次請求與回應裡會看到的詞。</p>
@@ -1023,6 +1024,137 @@
 <dd><b>定義</b><span>做得出來的題目都通過了，分數不再能指出改進方向。</span></dd>
 <dd><b>後端類比</b><span>全綠的測試，說不出下一步要做什麼。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03 各類 agent 的評估與路線</a></span></dd>
+</dl>
+<h2 id="s-13">錯誤分析與評估營運</h2>
+<dl class="glossary">
+<dt id="g-assertion">Assertion（斷言）</dt>
+<dd><b>定義</b><span>用程式寫的檢查，只有過或不過。</span></dd>
+<dd><b>後端類比</b><span>單元測試裡的 <code>assert</code>。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/04-eval-flywheel-and-three-levels.html">M3-04 三層評估與改善飛輪</a></span></dd>
+<dt id="g-vibe-check">Vibe check（憑感覺檢查）</dt>
+<dd><b>定義</b><span>自己試幾句，覺得不錯就上線。</span></dd>
+<dd><b>後端類比</b><span>只在自己電腦上點一點，就說測試過了。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/04-eval-flywheel-and-three-levels.html">M3-04 三層評估與改善飛輪</a></span></dd>
+<dt id="g-baseline">Baseline（基準版本）</dt>
+<dd><b>定義</b><span>拿來比較的版本，通常是目前線上的那一個。</span></dd>
+<dd><b>後端類比</b><span>效能測試前先量一次的數字。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/04-eval-flywheel-and-three-levels.html">M3-04 三層評估與改善飛輪</a></span></dd>
+<dt id="g-ab-testing">A/B testing（A/B 測試）</dt>
+<dd><b>定義</b><span>把真實使用者隨機分成兩組，各用一個版本，比較結果。</span></dd>
+<dd><b>後端類比</b><span>Canary 部署，不過看的是使用者行為。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/04-eval-flywheel-and-three-levels.html">M3-04 三層評估與改善飛輪</a></span></dd>
+<dt id="g-guardrail-metric">Guardrail metric（護欄指標）</dt>
+<dd><b>定義</b><span>不是要提升的目標，但不能變差的數字。</span></dd>
+<dd><b>後端類比</b><span>優化延遲時，錯誤率不能上升。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/04-eval-flywheel-and-three-levels.html">M3-04 三層評估與改善飛輪</a></span></dd>
+<dt id="g-data-flywheel">Data flywheel（資料飛輪）</dt>
+<dd><b>定義</b><span>使用產生資料，資料找出問題，修好後產品更好用，又帶來更多資料。</span></dd>
+<dd><b>後端類比</b><span>每次事故都補一個回歸測試，系統越來越穩。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/04-eval-flywheel-and-three-levels.html">M3-04 三層評估與改善飛輪</a></span></dd>
+<dt id="g-generic-metric">Generic metric（通用指標）</dt>
+<dd><b>定義</b><span>不針對你的產品的現成分數，例如「有用程度」。只適合當找資料的線索。</span></dd>
+<dd><b>後端類比</b><span>只看 CPU 使用率，就想知道結帳有沒有壞。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/04-eval-flywheel-and-three-levels.html">M3-04 三層評估與改善飛輪</a></span></dd>
+<dt id="g-error-analysis">Error analysis（錯誤分析）</dt>
+<dd><b>定義</b><span>有系統地讀 trace，找出有哪幾種失敗、各有多少。</span></dd>
+<dd><b>後端類比</b><span>讀完一季的事故報告，再決定先還哪一筆技術債。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05 錯誤分析</a></span></dd>
+<dt id="g-open-coding">Open coding（開放式編碼）</dt>
+<dd><b>定義</b><span>逐筆讀，用自己的話寫下哪裡不對，不套用事先準備的分類。</span></dd>
+<dd><b>後端類比</b><span>值班時隨手寫的觀察紀錄。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05 錯誤分析</a></span></dd>
+<dt id="g-axial-coding">Axial coding（主軸編碼）</dt>
+<dd><b>定義</b><span>把零散的筆記歸成幾種清楚的失敗。</span></dd>
+<dd><b>後端類比</b><span>把 80 張重複的 bug ticket 合併成 5 個不同的問題。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05 錯誤分析</a></span></dd>
+<dt id="g-failure-mode">Failure mode（失敗模式）</dt>
+<dd><b>定義</b><span>一種具體、會重複出現的壞法。</span></dd>
+<dd><b>後端類比</b><span>一個錯誤代碼，看到就知道是哪一類。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05 錯誤分析</a></span></dd>
+<dt id="g-failure-taxonomy">Failure taxonomy（失敗分類表）</dt>
+<dd><b>定義</b><span>產品所有失敗模式的清單，附定義。</span></dd>
+<dd><b>後端類比</b><span>一份 error code 文件。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05 錯誤分析</a></span></dd>
+<dt id="g-theoretical-saturation">Theoretical saturation（理論飽和）</dt>
+<dd><b>定義</b><span>再讀下去也沒有新的失敗種類，現有的分類也不用再改。</span></dd>
+<dd><b>後端類比</b><span>測試再加下去，也沒有走到新的分支。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05 錯誤分析</a></span></dd>
+<dt id="g-benevolent-dictator">Benevolent dictator（最後決定的那個人）</dt>
+<dd><b>定義</b><span>由一位領域專家決定好壞的標準，不用投票。</span></dd>
+<dd><b>後端類比</b><span>程式碼風格由一個人拍板。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05 錯誤分析</a></span></dd>
+<dt id="g-cohens-kappa">Cohen's Kappa</dt>
+<dd><b>定義</b><span>兩個人標註的一致程度，扣掉純粹猜中的部分。知道用途就好，不必手算。</span></dd>
+<dd><b>後端類比</b><span>考試成績扣掉亂猜也能得到的分數。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05 錯誤分析</a></span></dd>
+<dt id="g-critique">Critique（評語）</dt>
+<dd><b>定義</b><span>說明為什麼通過或不通過的一兩句話，具體到新同事也看得懂。</span></dd>
+<dd><b>後端類比</b><span>Code review 的留言。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/06-llm-as-a-judge-calibration.html">M3-06 Judge 的打造與校準</a></span></dd>
+<dt id="g-critique-shadowing">Critique shadowing</dt>
+<dd><b>定義</b><span>讓評分模型學著模仿專家的評語與判斷，反覆對照到一致為止。</span></dd>
+<dd><b>後端類比</b><span>新人跟著資深同事審查，再對答案。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/06-llm-as-a-judge-calibration.html">M3-06 Judge 的打造與校準</a></span></dd>
+<dt id="g-train-dev-test">Train／dev／test set（三份資料）</dt>
+<dd><b>定義</b><span>放進 prompt 的範例、用來修改 prompt 的練習題，以及最後只用一次的期末考。</span></dd>
+<dd><b>後端類比</b><span>開發、staging 與 production 的資料不能混用。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/06-llm-as-a-judge-calibration.html">M3-06 Judge 的打造與校準</a></span></dd>
+<dt id="g-confusion-matrix">Confusion matrix（四格表）</dt>
+<dd><b>定義</b><span>把真人和 judge 的判斷交叉，數出四種情況各幾筆。</span></dd>
+<dd><b>後端類比</b><span>警報的四種結果：該響有響、該響沒響、不該響卻響、不該響沒響。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/06-llm-as-a-judge-calibration.html">M3-06 Judge 的打造與校準</a></span></dd>
+<dt id="g-agreement-rate">Agreement rate（一致率）</dt>
+<dd><b>定義</b><span>Judge 和真人判斷相同的比例。好壞數量懸殊時會騙人。</span></dd>
+<dd><b>後端類比</b><span>幾乎不當機的服務，「永遠回報正常」的監控也很準。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/06-llm-as-a-judge-calibration.html">M3-06 Judge 的打造與校準</a></span></dd>
+<dt id="g-class-imbalance">Class imbalance（類別不平衡）</dt>
+<dd><b>定義</b><span>一種結果遠多於另一種，例如 95 筆好、5 筆壞。</span></dd>
+<dd><b>後端類比</b><span>Log 裡絕大多數都是 200，少數的 500 才是重點。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/06-llm-as-a-judge-calibration.html">M3-06 Judge 的打造與校準</a></span></dd>
+<dt id="g-criteria-drift">Criteria drift（標準漂移）</dt>
+<dd><b>定義</b><span>看了越多例子，人對「好」的定義也跟著改變。</span></dd>
+<dd><b>後端類比</b><span>看了真實流量，才發現 API 規格漏了一種情況。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/06-llm-as-a-judge-calibration.html">M3-06 Judge 的打造與校準</a></span></dd>
+<dt id="g-synthetic-data">Synthetic data（合成資料）</dt>
+<dd><b>定義</b><span>由人或模型編出來的測試輸入，不是真實使用者產生的。</span></dd>
+<dd><b>後端類比</b><span>用 factory 產生的測試資料。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07 合成資料與線上評估</a></span></dd>
+<dt id="g-dimension">Dimension（維度）</dt>
+<dd><b>定義</b><span>輸入會變化的一個方向，例如功能、情境、語氣。</span></dd>
+<dd><b>後端類比</b><span>參數化測試裡的一個參數。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07 合成資料與線上評估</a></span></dd>
+<dt id="g-tuple">Tuple（組合）</dt>
+<dd><b>定義</b><span>每個維度各選一個值。</span></dd>
+<dd><b>後端類比</b><span>參數化測試的一列。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07 合成資料與線上評估</a></span></dd>
+<dt id="g-online-monitoring">Online monitoring（線上監控）</dt>
+<dd><b>定義</b><span>從真實流量抽樣評估，找出新的失敗並估計多常發生。</span></dd>
+<dd><b>後端類比</b><span>錯誤率的 dashboard，不過看的是品質。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07 合成資料與線上評估</a></span></dd>
+<dt id="g-async-evaluation">Asynchronous evaluation（非同步評估）</dt>
+<dd><b>定義</b><span>回覆送給使用者之後才評估，不影響延遲。</span></dd>
+<dd><b>後端類比</b><span>把工作放進 queue。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07 合成資料與線上評估</a></span></dd>
+<dt id="g-random-sampling">Random sampling（隨機抽樣）</dt>
+<dd><b>定義</b><span>每一筆被選到的機會相同，才看得到沒有線索的問題。</span></dd>
+<dd><b>後端類比</b><span>Log 只保留 1%，不挑內容。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07 合成資料與線上評估</a></span></dd>
+<dt id="g-outlier">Outlier（離群值）</dt>
+<dd><b>定義</b><span>特別極端的資料，例如 40 輪的對話。</span></dd>
+<dd><b>後端類比</b><span>p99 的那些請求。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07 合成資料與線上評估</a></span></dd>
+<dt id="g-n-minus-1">N-1 testing</dt>
+<dd><b>定義</b><span>給它真實對話的前 N-1 輪，檢查第 N 輪怎麼回。</span></dd>
+<dd><b>後端類比</b><span>用正式環境錄下的請求重播，只檢查最後一個回應。</span></dd>
+<dd><b>首次出現</b><span><a href="evals-faq.html#c-agents">Evals 常見問題速查</a></span></dd>
+<dt id="g-transition-matrix">Transition failure matrix（轉移失敗表）</dt>
+<dd><b>定義</b><span>列是最後成功的步驟，欄是第一個失敗的步驟，數每一格的件數。</span></dd>
+<dd><b>後端類比</b><span>統計 pipeline 最常斷在哪兩個 stage 之間。</span></dd>
+<dd><b>首次出現</b><span><a href="evals-faq.html#c-agents">Evals 常見問題速查</a></span></dd>
+<dt id="g-capability-funnel">Capability funnel（能力漏斗）</dt>
+<dd><b>定義</b><span>把目標拆成一層比一層難的能力，看目前卡在哪一層。</span></dd>
+<dd><b>後端類比</b><span>轉換漏斗：進站、加入購物車、結帳。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07 合成資料與線上評估</a></span></dd>
 </dl>
 <h2 id="s-quick">快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>

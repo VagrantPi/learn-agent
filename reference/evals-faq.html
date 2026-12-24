@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root=".."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Evals 常見問題速查</title><link rel="stylesheet" href="../assets/style.css">
+<link rel="manifest" href="../manifest.webmanifest"><link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="patterns.html">Pattern 速查表</a><a href="glossary.html">術語表</a><a href="https://hamel.dev/blog/posts/evals-faq/">原文（選讀）</a></nav>
+<main><h1>Evals 常見問題速查</h1>
+<p>做評估時臨時卡住，來這裡找答案。每題先給結論，再說原因，完整的做法在連結的課程裡。</p>
+<p>內容改寫自 Hamel Husain 與 Shreya Shankar 的〈AI Evals: Everything You Need to Know〉（2026-09-18，2026-11-28 更新）。作者提醒，這些是多數情況下有效的主張，<b>不是普遍的真理</b>。這裡只收和評估方法有關的題目，略過檢索、文件切割與廠商選擇。</p>
+<h2 id="stuck">你卡在哪裡？</h2>
+<table><thead><tr><th>狀況</th><th>先做這件事</th><th>看這題</th></tr></thead><tbody>
+<tr><td>不知道該測什麼</td><td>不要先想指標，先讀 30 筆</td><td><a href="#q-how-many">要讀多少筆 trace？</a></td></tr>
+<tr><td>改 prompt 像打地鼠</td><td>先有基準版本，再逐題比較</td><td><a href="#q-every-failure">每種失敗都要寫自動檢查嗎？</a></td></tr>
+<tr><td>有分數，但沒有人相信</td><td>換成你自己的失敗種類</td><td><a href="#q-generic-metrics">現成的「有用程度」「幻覺」分數能用嗎？</a></td></tr>
+<tr><td>Judge 和我的看法不一樣</td><td>讀不一致的案例</td><td><a href="#q-disagree">Judge 一直和真人不合，怎麼辦？</a></td></tr>
+<tr><td>還沒有使用者</td><td>用維度產生輸入</td><td><a href="#q-synthetic-how">怎麼產生合成資料？</a></td></tr>
+<tr><td>資料太多，讀不完</td><td>混合抽樣，並保留隨機的</td><td><a href="#q-sampling">線上這麼多紀錄，要讀哪些？</a></td></tr>
+<tr><td>評估太慢、太貴</td><td>依成本、飽和與代價調整頻率</td><td><a href="#q-how-often">Eval 多久跑一次？</a></td></tr>
+<tr><td>離線都過，線上還是壞</td><td>把線上的失敗放回 CI</td><td><a href="#q-ci-vs-monitoring">CI 和線上監控有什麼不同？</a></td></tr></tbody></table>
+<h2 id="toc">目錄</h2>
+<ul>
+<li><a href="#c-start">起步與投入</a>（5 題）</li>
+<li><a href="#c-error-analysis">錯誤分析</a>（9 題）</li>
+<li><a href="#c-design">設計評估</a>（6 題）</li>
+<li><a href="#c-judge">評分模型（judge）</a>（4 題）</li>
+<li><a href="#c-synthetic">資料來源</a>（4 題）</li>
+<li><a href="#c-production">上線之後</a>（5 題）</li>
+<li><a href="#c-agents">多輪對話與 agent</a>（5 題）</li>
+</ul>
+<h2 id="c-start">起步與投入</h2>
+<dl class="glossary">
+<dt id="q-minimum">最小的做法是什麼？</dt>
+<dd><b>答案</b><span>每次有重大修改，花 30 分鐘讀 20 到 50 筆輸出，由一位懂使用者的人判斷好壞。</span></dd>
+<dd><b>原因</b><span>先知道哪裡會壞，才知道要建什麼工具。用試算表或 notebook 就能開始。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/04-eval-flywheel-and-three-levels.html">M3-04</a>、<a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a></span></dd>
+<dt id="q-how-much-time">要花多少時間在評估上？</dt>
+<dd><b>答案</b><span>把它當成開發的一部分，像除錯一樣，不是另外的項目。FAQ 作者參與的專案花了 60% 到 80% 的開發時間。</span></dd>
+<dd><b>原因</b><span>大部分的時間用在讀資料、弄懂失敗，不是寫自動檢查。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a></span></dd>
+<dt id="q-eval-driven">該先寫 eval 再開發功能嗎？</dt>
+<dd><b>答案</b><span>通常不要。先做出來、讀 trace，再替真的發生的失敗寫 eval。</span></dd>
+<dd><b>原因</b><span>LLM 會怎麼壞很難事先想到。例外是規則很明確，例如「不可以提到競爭對手」。Anthropic 的文章比較鼓勵先寫，兩種說法的比較在課文裡。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/04-eval-flywheel-and-three-levels.html">M3-04</a></span></dd>
+<dt id="q-persuade">怎麼說服團隊投入？</dt>
+<dd><b>答案</b><span>記下抓到的錯、修法，以及避免了什麼影響，定期分享。</span></dd>
+<dd><b>原因</b><span>「我們在使用者看到之前攔下 47 個問題」（原文的示範句）比抽象的道理有用。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/04-eval-flywheel-and-three-levels.html">M3-04</a></span></dd>
+<dt id="q-every-failure">每種失敗都要寫自動檢查嗎？</dt>
+<dd><b>答案</b><span>不用。先修 prompt 或程式，修了還會再犯、又重要的才寫。</span></dd>
+<dd><b>原因</b><span>評分模型要一百筆以上的標註，還要持續維護。能用程式判斷的，就用程式。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a></span></dd>
+</dl>
+<h2 id="c-error-analysis">錯誤分析</h2>
+<dl class="glossary">
+<dt id="q-how-many">要讀多少筆 trace？</dt>
+<dd><b>答案</b><span>準備約 100 筆不同的，前 30 筆自己讀。讀到沒有新的失敗種類，也不用再改分類為止。</span></dd>
+<dd><b>原因</b><span>太早請 AI 建議，你會照它的方向看，錯過它沒想到的。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a></span></dd>
+<dt id="q-rubric-first">要先寫好評分標準再讀嗎？</dt>
+<dd><b>答案</b><span>不用。先讀、寫筆記，再從筆記整理出標準。</span></dd>
+<dd><b>原因</b><span>忙著打勾，就會漏掉清單上沒有的問題。看過資料之後，標準也一定會改變。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a>、<a href="../lessons/03-evals-and-patterns/06-llm-as-a-judge-calibration.html">M3-06</a></span></dd>
+<dt id="q-not-model-fault">不是模型造成的問題也要記嗎？</dt>
+<dd><b>答案</b><span>要。凡是讓產品變差的都記，先不要找原因。</span></dd>
+<dd><b>原因</b><span>有些其實是缺功能或設計問題，不需要 eval，但一樣要修。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a></span></dd>
+<dt id="q-first-failure">一筆 trace 錯了好幾個地方，怎麼記？</dt>
+<dd><b>答案</b><span>先記最早出錯的那一個。熟練之後，再分別記下互不相關的失敗。</span></dd>
+<dd><b>原因</b><span>前面錯了，後面常常跟著錯。修好源頭，其他可能一起消失。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a></span></dd>
+<dt id="q-who-labels">該由幾個人標註？</dt>
+<dd><b>答案</b><span>中小型公司由一位領域專家決定就好。</span></dd>
+<dd><b>原因</b><span>不用為了每一筆爭論。需要多人時，先各自標註，再討論不一致的地方，並把結論寫進標準。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a></span></dd>
+<dt id="q-not-expert">我不是領域專家，能幫什麼忙？</dt>
+<dd><b>答案</b><span>很多。答非所問、該追問卻沒追問、沒有記錄 trace，外行人也看得出來。</span></dd>
+<dd><b>原因</b><span>需要專業的判斷留給專家。看專家怎麼檢查，再把他需要的資訊放進標註的畫面。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a></span></dd>
+<dt id="q-outsource">可以外包標註嗎？</dt>
+<dd><b>答案</b><span>核心的錯誤分析不要。不需要了解產品的工作可以，例如翻譯。</span></dd>
+<dd><b>原因</b><span>外包會切斷「看到失敗」和「知道怎麼改」之間的連結。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a></span></dd>
+<dt id="q-llm-help">哪些部分可以交給 LLM？</dt>
+<dd><b>答案</b><span>讀完 30 到 50 筆之後，請它提出第一版分類、替新筆記建議類別、從標註找規律。</span></dd>
+<dd><b>原因</b><span>一開始的閱讀、確認分類、標準答案與根本原因，都要由人負責。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a></span></dd>
+<dt id="q-rerun">多久重做一次？</dt>
+<dd><b>答案</b><span>每 2 到 4 週，或有重大改動時，讀 100 筆以上新的。中間每週看 10 到 20 筆特別的。</span></dd>
+<dd><b>原因</b><span>新系統要更頻繁；穩定的系統可以一個月一次。出事之後一定要看。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a>、<a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07</a></span></dd>
+</dl>
+<h2 id="c-design">設計評估</h2>
+<dl class="glossary">
+<dt id="q-binary">為什麼用通過／不通過，不用 1 到 5 分？</dt>
+<dd><b>答案</b><span>二選一比較快，也比較一致。想看進步的程度，就拆成幾個二選一。</span></dd>
+<dd><b>原因</b><span>3 分和 4 分的差別因人而異，而且大家會用中間的分數逃避決定。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/06-llm-as-a-judge-calibration.html">M3-06</a></span></dd>
+<dt id="q-single-metric">老闆只想看一個數字，怎麼辦？</dt>
+<dd><b>答案</b><span>用「全部通過率」：一筆要通過所有檢查才算過，100 筆有 80 筆就是 80%。並讓人能往下看每一項。</span></dd>
+<dd><b>原因</b><span>複雜的加權分數從 3.2 變成 3.7，沒有人知道使用者得到了什麼。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/04-eval-flywheel-and-three-levels.html">M3-04</a></span></dd>
+<dt id="q-dashboard">要做一個評估的 dashboard 嗎？</dt>
+<dd><b>答案</b><span>先寫一段說明：改變了什麼、可能的原因、下一步，再配上針對這件事的圖。</span></dd>
+<dd><b>原因</b><span>Dashboard 把「哪裡重要」丟給讀的人自己找。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/04-eval-flywheel-and-three-levels.html">M3-04</a></span></dd>
+<dt id="q-generic-metrics">現成的「有用程度」「幻覺」分數能用嗎？</dt>
+<dd><b>答案</b><span>不要當成品質指標。可以當線索，挑出分數奇怪的 trace 來讀。</span></dd>
+<dd><b>原因</b><span>它們不知道你的產品怎樣算失敗，會給人已經在量測的錯覺。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/04-eval-flywheel-and-three-levels.html">M3-04</a></span></dd>
+<dt id="q-sample-size">一個 eval 要幾筆案例？</dt>
+<dd><b>答案</b><span>程式檢查：每個條件至少有會過與不會過的例子。評分模型：每種失敗標註 100 到 200 筆。</span></dd>
+<dd><b>原因</b><span>程式檢查只要涵蓋條件，評分模型還要證明它和真人一致。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/06-llm-as-a-judge-calibration.html">M3-06</a></span></dd>
+<dt id="q-know-unknown">怎麼測它會不會承認「不知道」？</dt>
+<dd><b>答案</b><span>準備數量差不多的兩種題目：答得出來的，和故意缺資料或前提錯誤的。兩邊都要做對才算過。</span></dd>
+<dd><b>原因</b><span>只測後者，會得到一個什麼都拒答的模型。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03</a></span></dd>
+</dl>
+<h2 id="c-judge">評分模型（judge）</h2>
+<dl class="glossary">
+<dt id="q-trust">怎麼知道 judge 可不可信？</dt>
+<dd><b>答案</b><span>和真人的標註對照，分開看漏抓幾筆、冤枉幾筆，最後用沒看過的資料驗證一次。</span></dd>
+<dd><b>原因</b><span>失敗很少時，永遠說通過的 judge 也有很高的一致率。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/06-llm-as-a-judge-calibration.html">M3-06</a></span></dd>
+<dt id="q-disagree">Judge 一直和真人不合，怎麼辦？</dt>
+<dd><b>答案</b><span>先讀不一致的案例。常見原因是資料不夠、指示模糊，或一次要它抓太多種錯。</span></dd>
+<dd><b>原因</b><span>連你都猶豫的案例，代表標準還沒說清楚。不要太早用工具自動調 prompt。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/06-llm-as-a-judge-calibration.html">M3-06</a></span></dd>
+<dt id="q-same-model">可以和產品用同一個模型嗎？</dt>
+<dd><b>答案</b><span>通常可以。重點是它和真人一不一致。</span></dd>
+<dd><b>原因</b><span>做的是不同的工作，而且只是二選一。先用最強的模型做到可靠，再換便宜的。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/06-llm-as-a-judge-calibration.html">M3-06</a></span></dd>
+<dt id="q-context-amount">要給 judge 多少資料？</dt>
+<dd><b>答案</b><span>只給判斷這種失敗需要的部分。</span></dd>
+<dd><b>原因</b><span>太多會分心。不確定時，拿掉一段再跑，看和真人的一致程度有沒有變差。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/06-llm-as-a-judge-calibration.html">M3-06</a></span></dd>
+</dl>
+<h2 id="c-synthetic">資料來源</h2>
+<dl class="glossary">
+<dt id="q-synthetic-how">怎麼產生合成資料？</dt>
+<dd><b>答案</b><span>先定維度，手寫 20 個組合，再分兩步：產生組合，把組合變成句子。只產生輸入。</span></dd>
+<dd><b>原因</b><span>直接要 50 題，會得到 50 句差不多的話。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07</a></span></dd>
+<dt id="q-synthetic-when-not">什麼時候不能靠合成資料？</dt>
+<dd><b>答案</b><span>專業文件、資料少的語言、高風險的領域，以及你無法判斷像不像真的時候。</span></dd>
+<dd><b>原因</b><span>它也不能告訴你一種失敗在線上多常發生。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07</a></span></dd>
+<dt id="q-sensitive">Trace 有個資，怎麼做評估？</dt>
+<dd><b>答案</b><span>依序考慮：找允許你看的真實資料、請有權限的專家看、去識別化，最後才是合成資料。</span></dd>
+<dd><b>原因</b><span>沒有東西能完全代替真實的對話。去識別化的工具也會漏，要檢查結果。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07</a></span></dd>
+<dt id="q-sampling">線上這麼多紀錄，要讀哪些？</dt>
+<dd><b>答案</b><span>混合使用隨機、分群、極端值、分類器與使用者回饋，但每一批都要有隨機的。</span></dd>
+<dd><b>原因</b><span>其他方法只找得到你已經有線索的問題。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07</a></span></dd>
+</dl>
+<h2 id="c-production">上線之後</h2>
+<dl class="glossary">
+<dt id="q-ci-vs-monitoring">CI 和線上監控有什麼不同？</dt>
+<dd><b>答案</b><span>CI 用小而精的題組，擋下已知的退步。監控從真實流量抽樣，找出新的失敗。</span></dd>
+<dd><b>原因</b><span>線上發現的新失敗，要挑有代表性的放回 CI。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07</a></span></dd>
+<dt id="q-how-often">Eval 多久跑一次？</dt>
+<dd><b>答案</b><span>看三件事：跑一次多貴、是不是已經全過、沒抓到多嚴重。便宜的每次都跑。</span></dd>
+<dd><b>原因</b><span>沒有固定的公式。全部通過時，先出更難的題目，再考慮少跑或淘汰。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07</a></span></dd>
+<dt id="q-guardrail">Guardrail 和 evaluator 差在哪？</dt>
+<dd><b>答案</b><span>Guardrail 在送出前執行，要快又固定，用來擋明確而嚴重的錯。Evaluator 在送出後執行，可以慢慢判斷。</span></dd>
+<dd><b>原因</b><span>Guardrail 誤判等於線上 bug，所以很少直接用 judge。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07</a></span></dd>
+<dt id="q-stale">題組過期了怎麼辦？</dt>
+<dd><b>答案</b><span>用錯誤分析找新問題，更新案例。分數不能和以前直接比較也沒關係。</span></dd>
+<dd><b>原因</b><span>長期趨勢要看產品指標，例如留存與營收。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07</a></span></dd>
+<dt id="q-prompt-versioning">Prompt 要怎麼做版本管理？</dt>
+<dd><b>答案</b><span>FAQ 作者偏好放在 Git，和程式一起審查、一起部署。</span></dd>
+<dd><b>原因</b><span>專用的管理工具通常不能執行你的程式，很難連同工具與檢索一起測試。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/04-eval-flywheel-and-three-levels.html">M3-04</a></span></dd>
+</dl>
+<h2 id="c-agents">多輪對話與 agent</h2>
+<dl class="glossary">
+<dt id="q-agentic">Agent 要怎麼評估？</dt>
+<dd><b>答案</b><span>分兩階段。先把它當黑盒子，看有沒有完成目標；再針對最常失敗的流程，檢查選工具、填參數、處理錯誤等步驟。</span></dd>
+<dd><b>原因</b><span>一開始就檢查每一步，會花很多力氣在不影響結果的地方。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03</a>、<a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a></span></dd>
+<dt id="q-multi-turn">多輪對話怎麼除錯？</dt>
+<dd><b>答案</b><span>先判斷整段對話有沒有達成目標，再找最早出錯的那一輪，並試著用一句話重現。</span></dd>
+<dd><b>原因</b><span>一句話就能重現，代表和對話歷史無關，會好修很多。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a></span></dd>
+<dt id="q-n-minus-1">多輪對話的測試題怎麼來？</dt>
+<dd><b>答案</b><span>拿真實對話的前 N-1 輪，看它第 N 輪怎麼回（N-1 testing）；或用另一個模型扮演使用者。</span></dd>
+<dd><b>原因</b><span>前者比較真實，後者比較有彈性。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03</a></span></dd>
+<dt id="q-transition-matrix">步驟很多，怎麼知道最常壞在哪裡？</dt>
+<dd><b>答案</b><span>做一張表：列是最後成功的步驟，欄是第一個失敗的步驟，數每一格有幾筆。</span></dd>
+<dd><b>原因</b><span>數字最大的那一格，就是最值得先查的地方。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a></span></dd>
+<dt id="q-handoff">轉給真人之後，還要追蹤嗎？</dt>
+<dd><b>答案</b><span>要，追到問題解決為止。記下為什麼轉、交接了什麼、等了多久、結果如何。</span></dd>
+<dd><b>原因</b><span>很多失敗發生在交接的時候：太早、太晚，或沒交代清楚。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a></span></dd>
+</dl>
+</main><script src="../assets/curriculum.js"></script><script src="../assets/progress.js"></script><script src="../assets/nav.js"></script><script src="../assets/install.js"></script>
+</body></html>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 420" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="420" fill="#fff"/>
+<text x="230" y="34" font-size="18" fill="#33342f" text-anchor="middle">上線前：CI</text>
+<text x="770" y="34" font-size="18" fill="#33342f" text-anchor="middle">上線後：線上監控</text>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M400 105H592"/><path d="M770 162V237"/><path d="M592 300H412"/><path d="M230 238V167"/></g>
+<text x="496" y="90" font-size="18" fill="#33342f" text-anchor="middle">通過才上線</text>
+<rect x="60" y="50" width="340" height="110" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="230" y="88" font-weight="700" fill="#5a4fae">精選的題組</text><text x="230" y="115" font-size="17" fill="#5b5d54">有答案，每次修改都跑</text><text x="230" y="140" font-size="17" fill="#5b5d54">擋下已知的退步</text>
+<rect x="600" y="50" width="340" height="110" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="770" y="88" font-weight="700" fill="#33342f">真實流量</text><text x="770" y="115" font-size="17" fill="#5b5d54">抽樣，一定包含隨機的</text><text x="770" y="140" font-size="17" fill="#5b5d54">背景評估，不影響回覆</text>
+<rect x="600" y="245" width="340" height="110" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="770" y="283" font-weight="700" fill="#b8431f">新的失敗</text><text x="770" y="310" font-size="17" fill="#5b5d54">讀 trace、分類</text><text x="770" y="335" font-size="17" fill="#5b5d54">估計多常發生</text>
+<rect x="60" y="245" width="340" height="110" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="230" y="283" font-weight="700" fill="#3f7a1d">變成新題目</text><text x="230" y="310" font-size="17" fill="#5b5d54">挑有代表性的</text><text x="230" y="335" font-size="17" fill="#5b5d54">能用程式就用程式</text>
+<text x="500" y="395" font-size="18" fill="#33342f" text-anchor="middle">太簡單的題目加難，還是全過就少跑或淘汰</text>
+</svg>

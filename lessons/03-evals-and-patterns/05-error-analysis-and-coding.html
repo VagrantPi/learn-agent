@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M3-05：錯誤分析：從讀 trace 到失敗分類表</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://hamel.dev/blog/posts/evals-faq/">原文（選讀）</a></nav>
+<main>
+<h1>先讀完再分類，分完再決定要量什麼</h1>
+<p class="lead">「我們的 AI 有 82 分」說不出該修哪裡。「七筆失敗裡有三筆是該轉真人卻沒有轉」就說得出來。這課教你怎麼從一堆 trace 得到第二種句子：先自己讀、寫筆記，再歸類、計數、排序。這叫錯誤分析（error analysis），FAQ 稱它是做 eval 最重要的一件事。學完後，你能帶著一份試算表，在一個下午找出產品最該修的三件事。</p>
+<p>先備知識：<a href="../00-foundations/10-support-agent.html">M0-10</a> 的 trace、<a href="03-agent-type-evals-and-roadmap.html">M3-03</a> 的「親自讀 transcript」，以及 <a href="04-eval-flywheel-and-three-levels.html">M3-04</a> 的改善飛輪。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Error analysis（錯誤分析）</dt><dd>有系統地讀 trace，找出產品有哪幾種失敗、各有多少。像把一季的事故報告全部讀完，再決定要還哪一筆技術債。</dd>
+<dt>Open coding（開放式編碼）</dt><dd>讀一筆，就用自己的話寫下哪裡不對，不套用事先準備的分類。這裡的 coding 是「加註記」，和寫程式無關。像值班時隨手寫的觀察紀錄。</dd>
+<dt>Axial coding（主軸編碼）</dt><dd>把零散的筆記歸成幾種清楚的失敗。像把 80 張重複的 bug ticket 合併成 5 個根本不同的問題。</dd>
+<dt>Failure mode（失敗模式）</dt><dd>一種具體、會重複出現的壞法，例如「把相對日期算錯」。像錯誤代碼，看到就知道是哪一類。</dd>
+<dt>Failure taxonomy（失敗分類表）</dt><dd>你的產品所有失敗模式的清單，附定義。像一份 error code 文件。</dd>
+<dt>Theoretical saturation（理論飽和）</dt><dd>再讀下去也沒有新的失敗種類，現有的分類也不用改了。這時可以停。和 M3-01 的題庫飽和不同，那是題目太簡單。</dd>
+<dt>Benevolent dictator（最後決定的那個人）</dt><dd>由一位領域專家決定好壞的標準，不用投票。像程式碼風格由一個人拍板，大家就不用每次爭論。</dd>
+</dl>
+
+<h2>問題：儀表板全綠，客人卻一直抱怨</h2>
+<p>同一批客服紀錄，兩種看法：</p>
+<div class="trace" id="trace"></div>
+<p class="soft">第二、三種來自 <code>main.ts</code>。第一種的分數是示範值。</p>
+<p>通用分數是<b>由上往下</b>：先決定要量「有用、正確、簡潔」，再把資料套進去。錯誤分析是<b>由下往上</b>：先看資料，讓該量的東西自己浮現。由上往下的問題是，它只能找到你事先想到的失敗。</p>
+<h3>真實案例：日期問題占了多少？</h3>
+<p>Nurture Boss 是替公寓出租業做 AI 助理的公司。創辦人做了一個簡單的頁面，左邊是對話，右邊寫筆記。讀了幾十筆之後，規律就出現了：</p>
+<ul>
+<li>客人說「兩週後看房」這類話時，AI 有 <b>66%</b> 的機率處理失敗。</li>
+<li>針對日期修正並補上測試之後，成功率從 33% 提高到 <b>95%</b>。</li>
+<li>把所有失敗計數之後，<b>三種問題就占了六成以上</b>：對話流程（漏掉前後文）、該轉真人時沒處理好，以及改期。</li>
+</ul>
+<p>沒有任何現成的指標叫做「兩週後」。只有讀了才會知道。</p>
+
+<h2>做法：五個步驟</h2>
+<figure><img src="../../assets/img/error-analysis-flow.svg" width="1000" height="360" alt="由左到右：抽樣約 100 筆、open coding 寫筆記、axial coding 歸類、計數與排序，最後分成直接修正與建立 eval 兩條路；還有新種類時回到抽樣">
+<figcaption>前兩步一定要由人做，第三步可以請模型幫忙。</figcaption></figure>
+
+<h3>一、取樣：準備約 100 筆不同的 trace</h3>
+<p>「不同」比「很多」重要。100 筆都是「我的訂單到哪了」，只會讓你學到同一件事 100 次。盡量涵蓋不同的功能、使用者和對話長度。還沒有使用者的話，可以用合成資料，M3-07 會教。</p>
+<h3>二、Open coding：一筆一筆讀，用自己的話寫</h3>
+<p>每筆 trace 都有一個結論：沒問題，或哪裡不對。以 t08 為例：</p>
+<pre data-lang="json">{
+  "id": "t08",
+  "steps": ["客人：這週末送", "reschedule(2026-01-05)", "agent：已改到這週末。"],
+  "note": "「這週末」排到了 1/5 星期一"
+}</pre>
+<p>幾個原則，每一條都是為了讓你讀得更多、看得更準：</p>
+<ul>
+<li><b>先寫最早出錯的地方。</b>前面查錯訂單，後面的回答當然也錯。修好第一個，後面的常常一起消失。熟練之後，如果一筆裡有兩個<b>互不相關</b>的問題，再分別記下。</li>
+<li><b>寫現象，先不要找原因。</b>「排到了星期一」就好，不要停下來查是 prompt 還是時區的問題。等決定要修它，再去查。</li>
+<li><b>不是模型的錯也要記。</b>例如「說了已出貨，卻沒有附追蹤連結」，原因可能是系統根本沒有這個功能。客人不在乎是誰的錯。</li>
+<li><b>寫具體。</b>「回覆不好」三天後你自己也看不懂。</li>
+<li><b>不要先寫好評分標準再讀。</b>忙著逐項打勾，就會漏掉清單上沒有的問題。</li>
+</ul>
+<p><b>前 30 筆一定要自己讀完</b>，再讓 agent 從剩下的裡面找相似的例子，由你決定接受或拒絕。順序不能反過來：太早看到 AI 的建議，你就會照它的方向看，錯過只有懂產品的人才看得出來的問題。</p>
+<h3>三、Axial coding：把筆記變成分類</h3>
+<p>把筆記攤開，找出「修法會一樣」的放在一起。好的分類有三個條件：</p>
+<table><thead><tr><th>條件</th><th>不好</th><th>好</th></tr></thead><tbody>
+<tr><td>具體，看了知道怎麼修</td><td>品質問題</td><td>把相對日期算錯</td></tr>
+<tr><td>有定義，別人也會分到同一類</td><td>轉接怪怪的</td><td>客人要求真人或提到法律行動，沒有轉接也沒有提供</td></tr>
+<tr><td>不同的問題不混在一起</td><td>登入問題</td><td>登入後閃退；登入太慢</td></tr></tbody></table>
+<p>最後一列是 FAQ 的例子：LLM 很容易把「閃退」和「太慢」都歸到「登入問題」，但一個是穩定性，一個是效能，修的人都不同。所以<b>模型可以提案，由你決定</b>。</p>
+<h3>四、計數，再排序</h3>
+<p>每一種失敗有幾筆？這一步簡單到用試算表的樞紐分析就能做，卻最能說服人。<code>main.ts</code> 的 12 筆得到這張表：</p>
+<table><thead><tr><th>失敗模式</th><th>件數</th><th>占失敗的（7 筆）</th><th>占全部的（12 筆）</th></tr></thead><tbody>
+<tr><td>該轉真人沒有轉</td><td>3</td><td>3/7</td><td>3/12</td></tr>
+<tr><td>日期算錯</td><td>2</td><td>2/7</td><td>2/12</td></tr>
+<tr><td>說了沒做的事</td><td>2</td><td>2/7</td><td>2/12</td></tr>
+<tr><td>沒確認能不能送</td><td>1</td><td>1/7</td><td>1/12</td></tr></tbody></table>
+<div class="note"><p><b>兩個比例回答不同的問題</b></p>
+<p>「占失敗的」告訴你先修哪個最划算。「占全部的」告訴你客人多常遇到。報告時一定要寫清楚分母，否則「43% 有轉接問題」會被聽成將近一半的客人都遇到，其實是 12 筆裡的 3 筆。</p>
+<p>另外，件數加起來是 8，但失敗的只有 7 筆，因為 t11 同時踩到兩種。</p></div>
+<p>次數多不一定最先修。10 次語氣生硬，可能沒有 1 次退錯款嚴重。（補充）練習裡用「件數 × 嚴重度」來排序。這是方便討論的簡單規則，原文沒有給公式，最後還是要靠判斷。</p>
+<h3>五、什麼時候停？</h3>
+<p>讀到沒有新的失敗種類，現有的分類也不用再改，就可以停。FAQ 建議至少讀 100 筆，還學得到東西就繼續。</p>
+<p>停不代表結束。之後每 2 到 4 週，或有重大改動時，再讀 100 筆新的；中間每週花點時間看 10 到 20 筆比較特別的，例如特別長的對話。</p>
+
+<h2>分類之後：不是每一種都要寫 eval</h2>
+<p>分類表最大的用處，是告訴你<b>哪些不需要 eval</b>：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="每種失敗該怎麼處理"><table style="min-width:640px"><thead><tr><th>這種失敗</th><th>先做什麼</th><th>要不要 eval</th></tr></thead><tbody>
+<tr><td>Prompt 根本沒寫這條規則</td><td>補上，重跑</td><td>通常不用。修好就不見了</td></tr>
+<tr><td>少一個功能或工具</td><td>開一張工程 ticket</td><td>不用，寫一般的測試</td></tr>
+<tr><td>程式能判斷，例如日期算錯</td><td>改由程式計算日期</td><td>寫 assertion，便宜又準</td></tr>
+<tr><td>需要解讀，而且修了還會再犯</td><td>改 prompt、加範例</td><td>值得做一個評分模型（M3-06）</td></tr></tbody></table></div>
+<p>評分模型要一兩百筆標註，還要持續維護，所以只留給重要、會重複發生，而且程式判斷不了的失敗。</p>
+
+<h2>誰來讀？用什麼讀？</h2>
+<h3>由一位領域專家決定</h3>
+<p>什麼叫「該轉真人」，客服主管知道，工程師多半是猜的。中小型公司由一個人決定就好，可以聽取意見，但不用投票。多人標註只在規模大、或跨不同文化與領域時才需要。這時要量兩個人的標註有多一致，常見的數字叫 Cohen's Kappa。你不必手算，只要知道它會<b>扣掉純粹猜中的部分</b>，所以比直接算「有幾成相同」更可信。</p>
+<p>你不是專家，也能幫上忙。對話是不是答非所問、有沒有漏記 log，外行人也看得出來。問專家時，問<b>結果</b>：「預約成功了嗎？」不要問「工具呼叫成功了嗎？」</p>
+<h3>從試算表開始</h3>
+<pre data-lang="text">id  | 情境   | 對話（或連結）      | 有問題嗎 | 筆記                       | 分類
+t08 | 改期   | 這週末送 → 1/5…     | 是       | 「這週末」排到了星期一     | 日期算錯
+t06 | 查物流 | 1043 呢？→ 已送達   | 否       |                            |</pre>
+<p>這樣就能開始。等讀的量變大，再花幾個小時做一個自己的頁面：對話用原本的樣子呈現、需要的資訊放在同一頁、能用快捷鍵標註並顯示進度。原文說，有好用的檢視工具的團隊，改進的速度約是其他團隊的 10 倍。</p>
+<h3>模型可以做哪些部分？</h3>
+<table><thead><tr><th>可以請模型做，由你檢查</th><th>不要交給模型</th></tr></thead><tbody>
+<tr><td>讀完 30 到 50 筆之後，提出第一版分類</td><td>一開始的 open coding</td></tr>
+<tr><td>替新的筆記建議該放哪一類</td><td>確認分類合不合理</td></tr>
+<tr><td>從標註資料裡找規律</td><td>拿來驗證評分模型的標準答案</td></tr>
+<tr><td>建議怎麼改 prompt</td><td>找出根本原因</td></tr></tbody></table>
+
+<h2>和前面的課有什麼不同？</h2>
+<table><thead><tr><th>課</th><th>讀 trace 是為了</th></tr></thead><tbody>
+<tr><td>M0-10</td><td>找出<b>這一次</b>哪裡出錯</td></tr>
+<tr><td>M1-03</td><td>找出<b>這個工具</b>的描述哪裡讓模型誤會</td></tr>
+<tr><td>M3-03</td><td>確認<b>分數可不可信</b>：是 agent 錯，還是題目錯</td></tr>
+<tr><td><b>M3-05</b></td><td><b>找出整個產品有哪幾種失敗，各占多少</b></td></tr></tbody></table>
+
+<h2>代價，以及什麼時候不要做</h2>
+<ul>
+<li><b>要花時間，而且很難外包。</b>FAQ 的作者說，在他們參與的專案裡，60% 到 80% 的開發時間花在錯誤分析與評估，而且大部分是在弄清楚失敗，不是寫自動檢查。交給外包標註，你就失去了最重要的學習。</li>
+<li><b>一眼就看得到的問題，直接修。</b>讀了 5 筆，5 筆都是同一個 bug，先修好再繼續讀。</li>
+<li><b>傳統程式的 bug 不需要這一套。</b>有 stack trace 就照平常的方式除錯。</li>
+<li><b>不要追求完美的分類。</b>分類是為了決定要修什麼。兩類的修法一樣，就合併。</li>
+</ul>
+
+<h2>失敗模式</h2>
+<table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td>分類叫做「幻覺」「不夠有用」</td><td>從網路上抄來的分類，不是從筆記長出來的</td><td>回去看筆記，用具體的壞法命名</td></tr>
+<tr><td>「其他」是最大的一類</td><td>分類太粗，或還沒做完</td><td>把「其他」拿出來再分一次</td></tr>
+<tr><td>讀了 100 筆，都沒問題</td><td>抽到的都是簡單的題目</td><td>刻意設計難題，或改看負評與特別長的對話</td></tr>
+<tr><td>讀到後面，標準和前面不一樣</td><td>正常。看了資料，才知道自己在意什麼</td><td>更新定義，回頭重標受影響的幾筆（M3-06 的 criteria drift）</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/03-evals-and-patterns/05-error-analysis-and-coding/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>12 筆 trace、筆記、分類提案與計數。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試，包含模型漏掉一則筆記</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：覆蓋檢查、分類表、飽和判斷</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡怎麼做</th><th>真實環境</th></tr></thead><tbody>
+<tr><td>Trace</td><td><b>12 筆人工設計的例子</b>，失敗是故意放進去的</td><td>約 100 筆真實的對話，你不知道裡面有什麼</td></tr>
+<tr><td>筆記</td><td>事先寫好</td><td>領域專家邊讀邊寫</td></tr>
+<tr><td>分類提案</td><td><code>fakeLlm</code> 照劇本回覆，故意漏掉一則</td><td>真的模型，漏掉或亂分的方式不一定</td></tr>
+<tr><td>檢查與計數</td><td>真的程式</td><td>一樣，或用試算表</td></tr>
+<tr><td>練習</td><td>純函式，沒有模型</td><td></td></tr></tbody></table>
+<p>這個範例只能練習<b>整理的流程</b>。它代替不了真正有價值的那一步：讀你自己產品的 trace。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">以下片段的換行、註解、型別與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：沒問題也要寫下來。</b></p>
+<pre data-lang="ts">export const NOTES: Record&lt;string, string[] | null&gt; = {
+  t01: null,
+  t02: null,
+  t03: ["說已退款，但沒有呼叫退款工具"],</pre>
+<p><code>null</code> 的意思是「讀過了，沒問題」。如果省略不寫，就分不出是沒問題，還是忘了讀。一筆可以有好幾則筆記，所以值是陣列。</p>
+<p><b>第二段：每則筆記一個編號。</b></p>
+<pre data-lang="ts">export const listNotes = (): Note[] =&gt; Object.entries(NOTES).flatMap(([id, texts]) =&gt; (texts ?? []).map((text, i) =&gt; ({ id: `${id}-${i + 1}`, text })));</pre>
+<p>t11 的兩則變成 <code>t11-1</code> 和 <code>t11-2</code>，可以放進不同的分類。有了編號，才能檢查有沒有遺漏。</p>
+<p><b>第三段：檢查模型的提案。</b></p>
+<pre data-lang="ts">...notes.filter((n) =&gt; !placed.includes(n.id)).map((n) =&gt; `沒有歸類：${n.id}`),
+...placed.filter((id, i) =&gt; placed.indexOf(id) !== i).map((id) =&gt; `重複歸類：${id}`),
+...placed.filter((id) =&gt; !notes.some((n) =&gt; n.id === id)).map((id) =&gt; `沒有這則筆記：${id}`),</pre>
+<p>漏掉、重複、捏造，三種錯都是程式就能抓的。模型漏了 <code>t05-1</code>，因為放不進任何一類。真人看過才發現：日期沒有算錯，是<b>沒確認那天能不能送</b>。這是第四種失敗，修法也不同。</p>
+<p>程式抓不到的是<b>分得合不合理</b>，那要靠你讀定義。</p>
+<p><b>第四段：算 trace，不是算筆記。</b></p>
+<pre data-lang="ts">const rows = modes.map(({ name, noteIds }) =&gt; ({ name, count: new Set(noteIds.map((id) =&gt; id.split("-")[0])).size }));</pre>
+<p>先把 <code>t11-2</code> 變回 <code>t11</code>，再用 <code>Set</code> 去掉重複。同一筆對話裡犯三次同樣的錯，只算一筆，否則一段很長的對話就會左右整張表。</p>
+
+<h2>確認你真的懂了</h2>
+<p>前四題判斷：這則筆記寫得好不好？</p>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：做一張不會騙人的分類表</h2>
+<p>打開 <code>exercise.ts</code>，完成三個函式：<code>checkCoverage</code> 檢查有沒有做完，<code>summarize</code> 算出表格，<code>isSaturated</code> 判斷能不能停。</p>
+<h3>建議的拆法</h3>
+<ol>
+<li>先寫 <code>checkCoverage</code>。它要<b>回報</b>四種問題；只有清單本身壞掉（例如審查了兩次）才拋出錯誤。</li>
+<li><code>summarize</code> 一開始就呼叫 <code>checkCoverage</code>，任何一種問題不是空的就拋出。之後的計算就能放心假設資料完整。</li>
+<li>計數用「有幾筆 review 的 <code>modes</code> 包含這個名稱」，自然不會重複算。</li>
+<li><code>isSaturated</code> 把審查切成兩段：之前的，和最近 <code>window</code> 筆。</li>
+</ol>
+<h3>容易想錯的地方</h3>
+<table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
+<tr><td>有一筆沒審查</td><td>不能當成通過。那會讓失敗率變好看</td></tr>
+<tr><td>出現分類表裡沒有的標籤</td><td>回報。默默忽略，新的失敗就消失了</td></tr>
+<tr><td>判定通過，卻貼了未知的標籤</td><td>兩種問題都要回報</td></tr>
+<tr><td>一筆有兩種失敗</td><td><code>failed</code> 加 1，兩種的 <code>count</code> 各加 1</td></tr>
+<tr><td>全部通過</td><td><code>shareOfFailed</code> 是 0。直接除會得到 <code>NaN</code></td></tr>
+<tr><td>最近兩筆都是同一種新的失敗</td><td>還沒飽和。要和「更早的」比，不是互相比</td></tr></tbody></table>
+<p>同分時要維持 <code>modes</code> 的順序。JavaScript 的 <code>sort</code> 是穩定的：比較函式回傳 0，就保持原本的先後。不要多加比較條件。</p>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>四種問題都找得到，順序固定</td></tr>
+<tr><td>2</td><td>清單重複、審查兩次、來源不明，都要報錯</td></tr>
+<tr><td>3</td><td>一筆多種失敗的計數，以及兩種比例的分母</td></tr>
+<tr><td>4</td><td>依嚴重度排序、同分的順序、沒發生的也列出</td></tr>
+<tr><td>5</td><td>沒審查完，就不給數字</td></tr>
+<tr><td>6</td><td>什麼時候算讀夠了</td></tr></tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 6 項全過：</p>
+<pre data-lang="sh">node --test 03-evals-and-patterns/05-error-analysis-and-coding/exercise.test.ts</pre>
+<p>還沒動手時，6 項都顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 3 顯示「失敗是算 trace，不是算標籤」：把每種的件數加起來當成失敗數。</li>
+<li>測試 4 顯示「一筆嚴重的，排在兩筆輕微的前面」：只依件數排序。</li>
+<li>測試 4 顯示「priority 相同就算同分，不要再比件數」：在比較函式裡多加了條件。</li>
+<li>測試 4 顯示「沒有失敗時，不可以出現 NaN」：沒有處理除以 0。</li>
+<li>測試 5 顯示「沒有擋下：有一筆沒審查，不可以當成通過」：沒有先呼叫 <code>checkCoverage</code>。</li>
+<li>測試 5 顯示「沒有擋下：未知的標籤，不可以默默丟掉」：漏看了 <code>unknown</code>。</li>
+<li>測試 6 顯示「沒有更早的資料可以比較」：把 <code>&lt;=</code> 寫成 <code>&lt;</code>。</li>
+</ul>
+<p>想看從筆記到表格的完整過程，可以執行：</p>
+<pre data-lang="sh">node 03-evals-and-patterns/05-error-analysis-and-coding/main.ts</pre>
+
+<h2>回想前幾課</h2>
+<p>1. M0-04 的 routing 也是分類。和 axial coding 的分類，建立的順序有什麼不同？<br>2. M2-07 整理記憶時，會核對模型提案裡的引文。這課的 <code>checkModes</code> 和它有什麼共同點？<br>3. M3-01 的「飽和」和這課的「飽和」，看到時各該做什麼？</p>
+<details><summary>看答案</summary><ol><li>Routing 先決定類別，再把輸入分進去。Axial coding 相反，先有筆記，再從裡面長出類別。</li><li>都是模型提案、程式核對。程式只能確認來源存在、沒有遺漏，不能確認歸類合不合理。</li><li>題庫飽和，要加更難的題目。錯誤分析飽和，代表這一批讀夠了，可以去修問題，過幾週再讀新的。</li></ol></details>
+
+<h2>接下來</h2>
+<p>你有了分類表。「日期算錯」用程式就能檢查，「該轉真人沒有轉」卻要看懂客人的意思。客人說「我已經錄音存證了」，算不算？程式不知道，得請模型判斷。可是，模型判斷得準不準，又該由誰檢查？</p>
+<p>下一課 <a href="06-llm-as-a-judge-calibration.html">M3-06</a> 就拿這一種失敗，從頭做一個評分模型，再用真人的標註考它。</p>
+<p><b>找出你產品的 5 筆對話，每筆寫一句筆記</b>，貼給我（先拿掉個資），我來和你一起看哪些句子還可以更具體。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Hamel Husain 與 Shreya Shankar〈<a href="https://hamel.dev/blog/posts/evals-faq/">AI Evals: Everything You Need to Know</a>〉的 Error Analysis &amp; Data Collection；Hamel Husain〈<a href="https://hamel.dev/blog/posts/field-guide/">A Field Guide to Rapidly Improving AI Products</a>〉（2025-03-24）的 Nurture Boss 案例。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "看通用分數": { steps: [
+    ["code", "有用 8.4、正確 8.1、簡潔 7.9"],
+    ["code", "本週比上週高 0.1"]],
+    sum: "看起來很好，但說不出下一步要修什麼，也不知道客人為什麼生氣。" },
+  "Open coding": { steps: [
+    ["code", "讀 t08：這週末送 → reschedule(2026-01-05)"],
+    ["code", "真人寫：「這週末」排到了 1/5 星期一"],
+    ["code", "讀 t04：客人說了兩次要真人，它還在問問題"],
+    ["code", "讀 t06：沒問題，記下 null"],
+    ["code", "12 筆讀完，7 筆有問題，共 8 則筆記"]],
+    sum: "全部由真人讀。每一筆都有結論，沒問題的也要記。" },
+  "Axial coding 與計數": { steps: [
+    ["model", "提案三類：日期算錯、該轉真人沒有轉、說了沒做的事"],
+    ["code", "核對編號：t05-1 沒有歸類"],
+    ["code", "真人補上第四類：沒確認能不能送"],
+    ["code", "計數：3、2、2、1"]],
+    sum: "先修「該轉真人沒有轉」，占失敗的 3/7。這句話，每個人都聽得懂。" }
+});
+quiz(document.getElementById("quiz"), ["好，可以直接用", "要改寫"], [
+  { q: "「回覆品質不佳。」", a: 1, why: "三天後沒有人知道是什麼意思。寫出看到的現象：答錯、漏掉，還是語氣不對？" },
+  { q: "「客人問 1042，它查了 1024，後面的回答都是別人的訂單。」", a: 0, why: "具體，而且抓到最早出錯的地方。後面的錯都是從這裡來的。" },
+  { q: "「應該是 temperature 太高，要調低。」", a: 1, why: "這是猜測的原因，沒有說發生了什麼。先記現象，決定要修時再找原因。" },
+  { q: "「說已出貨，但沒有給追蹤連結（我們好像沒有這個功能）。」", a: 0, why: "不是模型的錯也要記。這可能是一張工程 ticket，不需要 eval。" },
+  { q: "你剛拿到 100 筆 trace，想快一點。哪個順序最好？", options: ["請模型讀完並分類，你檢查結果", "自己讀前 30 筆，再請 agent 找相似的，由你確認", "先訂好 10 種分類，再逐筆打勾"], a: 1, why: "先看到模型或清單的答案，你就會照它的方向看，漏掉它沒想到的。" },
+  { q: "讀了 80 筆，20 筆失敗，其中 10 筆是日期算錯。哪句話是對的？", options: ["一半的使用者會遇到日期算錯", "失敗之中有一半是日期算錯，全部的八分之一", "日期算錯占了 80 筆的一半"], a: 1, why: "10/20 是占失敗的，10/80 是占全部的。分母不同，意思差很多。" },
+  { q: "模型把「登入後閃退」和「登入要等 20 秒」歸成「登入問題」。你應該？", options: ["接受，都和登入有關", "拆開，因為修法不同", "刪掉比較少的那一種"], a: 1, why: "分類是為了決定怎麼修。一個是穩定性，一個是效能，放在一起就看不出來。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</body></html>

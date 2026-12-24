@@ -372,6 +372,38 @@
 <dd><b>失敗時</b><span>分數突然全過或全錯，先檢查有沒有殘留的狀態或資源不足，再看 agent。</span></dd>
 <dd><b>成本</b><span>每次重建都要時間。唯讀的資料可以共用。</span></dd>
 <dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03</a></span></dd>
+<dt id="p-three-levels">三層評估</dt>
+<dd><b>定義</b><span>便宜的程式檢查先跑，再由真人與模型評估，最後用 A/B 測試確認使用者真的受益。</span></dd>
+<dd><b>後端類比</b><span>Unit test、staging QA、canary。</span></dd>
+<dd><b>適合</b><span>產品會持續改版，而且已經有真實使用者。</span></dd>
+<dd><b>不要用</b><span>還在試做。先定期讀 20 到 50 筆輸出就好。</span></dd>
+<dd><b>失敗時</b><span>某一題退步就停下來看，不要只看總分。上線後護欄指標變差就回滾，並把失敗加進題組。</span></dd>
+<dd><b>成本</b><span>第一層幾乎不用錢，第二層要人力與模型費用，第三層要流量與時間。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/04-eval-flywheel-and-three-levels.html">M3-04</a></span></dd>
+<dt id="p-error-analysis">錯誤分析</dt>
+<dd><b>定義</b><span>先逐筆讀 trace 寫筆記，再歸類、計數，決定先修什麼。</span></dd>
+<dd><b>後端類比</b><span>讀完一季的事故報告，再決定先還哪一筆技術債。</span></dd>
+<dd><b>適合</b><span>不知道該量什麼，或分數很好看、使用者卻抱怨。</span></dd>
+<dd><b>不要用</b><span>問題一眼就看得到。直接修，再繼續讀。</span></dd>
+<dd><b>失敗時</b><span>「其他」太多，就再分一次。都沒看到問題，就換更難或更長的對話。</span></dd>
+<dd><b>成本</b><span>主要是領域專家的時間，工具用試算表就夠。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a></span></dd>
+<dt id="p-judge-calibration">Judge 校準</dt>
+<dd><b>定義</b><span>用真人的標註考評分模型，分開數漏抓與冤枉的件數。</span></dd>
+<dd><b>後端類比</b><span>上線新警報前，先用過去的事故測試它會不會響。</span></dd>
+<dd><b>適合</b><span>失敗需要解讀、會重複發生，而且重要到值得標註一兩百筆。</span></dd>
+<dd><b>不要用</b><span>程式能判斷，或改一次 prompt 就會消失的失敗。</span></dd>
+<dd><b>失敗時</b><span>讀不一致的案例：補定義、補資料，或修正標註。最後用沒看過的資料再驗證一次。</span></dd>
+<dd><b>成本</b><span>標註最貴，之後換模型或改產品時還要重考。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/06-llm-as-a-judge-calibration.html">M3-06</a></span></dd>
+<dt id="p-ci-and-monitoring">CI 與線上監控分工</dt>
+<dd><b>定義</b><span>CI 用精選題組擋下已知的退步，線上監控從真實流量找出新的失敗，再放回 CI。</span></dd>
+<dd><b>後端類比</b><span>回歸測試加上 production 的錯誤追蹤。</span></dd>
+<dd><b>適合</b><span>已經上線，流量大到讀不完。</span></dd>
+<dd><b>不要用</b><span>使用者很少。每一筆都讀就好。</span></dd>
+<dd><b>失敗時</b><span>一直看到同樣的問題，檢查是不是沒有隨機抽樣。CI 太慢，就把 judge 換成程式，或移到每晚。</span></dd>
+<dd><b>成本</b><span>CI 看題目數與 judge 的數量，監控看抽樣的比例。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07</a></span></dd>
 </dl>
 <h2>上線前檢查</h2>
 <ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>

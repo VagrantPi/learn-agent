@@ -9,7 +9,7 @@
 - 沒串過 LLM API，從 [M0-00 LLM API 與 tool_use](lessons/00-foundations/00-llm-api-basics.html) 開始，後面每一課都建立在它上面
 - 遇到不認識的詞，查[術語表](reference/glossary.html)，每個詞都有白話定義、後端類比與出處
 
-目前所有已上線的課程（共 29 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-03），以及 [Pattern 速查表](reference/patterns.html)與[術語表](reference/glossary.html)，都已符合這個標準。
+目前所有已上線的課程（共 33 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-07），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)與 [Evals 常見問題速查](reference/evals-faq.html)，都已符合這個標準。
 
 ## 怎麼上課
 
@@ -100,14 +100,24 @@ Module 2 的三個單元（2A、2B、2C）都已完成。
 | M3-02 [Grader 的選擇與設計](lessons/03-evals-and-patterns/02-grader-selection-and-design.html) | `code/03-evals-and-patterns/02-grader-selection-and-design/` | Types of graders for agents、Design the eval harness and graders |
 | M3-03 [各類 agent 的評估與路線](lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html) | `code/03-evals-and-patterns/03-agent-type-evals-and-roadmap/` | Evaluating coding／conversational／research／computer use agents、Going from zero to one、How evals fit with other methods |
 
+單元 3B 的來源是 Hamel Husain 的 evals 系列：〈[Your AI Product Needs Evals](https://hamel.dev/blog/posts/evals/)〉（2024-03-29）、〈[Using LLM-as-a-Judge For Evaluation](https://hamel.dev/blog/posts/llm-judge/)〉（2024-10-29，2026-09-01 更新）、〈[A Field Guide to Rapidly Improving AI Products](https://hamel.dev/blog/posts/field-guide/)〉（2025-03-24），以及和 Shreya Shankar 合著的〈[AI Evals: Everything You Need to Know](https://hamel.dev/blog/posts/evals-faq/)〉（FAQ，2026-09-18，2026-11-28 更新）。
+
+| 課 | 程式 | 對應原文 |
+|---|---|---|
+| M3-04 [三層評估與改善飛輪](lessons/03-evals-and-patterns/04-eval-flywheel-and-three-levels.html) | `code/03-evals-and-patterns/04-eval-flywheel-and-three-levels/` | Your AI Product Needs Evals；FAQ 的最小設置與 eval-driven development |
+| M3-05 [錯誤分析](lessons/03-evals-and-patterns/05-error-analysis-and-coding.html) | `code/03-evals-and-patterns/05-error-analysis-and-coding/` | A Field Guide；FAQ 的 Error Analysis & Data Collection |
+| M3-06 [Judge 的打造與校準](lessons/03-evals-and-patterns/06-llm-as-a-judge-calibration.html) | `code/03-evals-and-patterns/06-llm-as-a-judge-calibration/` | Using LLM-as-a-Judge；FAQ 的信任自動評估 |
+| M3-07 [合成資料與線上評估](lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html) | `code/03-evals-and-patterns/07-synthetic-data-and-production-evals/` | FAQ 的合成資料、抽樣、CI 與監控；A Field Guide 的實驗路線圖 |
+
+FAQ 另外整理成 [Evals 常見問題速查](reference/evals-faq.html)，方便臨時查。
+
 ### Roadmap
 
 以下尚未開始：
 
-- 單元 3B（下一個）：Hamel Husain 的 evals 系列，[Your AI Product Needs Evals](https://hamel.dev/blog/posts/evals/)（2024-03-29）、[Using LLM-as-a-Judge For Evaluation](https://hamel.dev/blog/posts/llm-judge/)（2024-10-29）、[A Field Guide to Rapidly Improving AI Products](https://hamel.dev/blog/posts/field-guide/)（2025-03-24）、[AI Evals FAQ](https://hamel.dev/blog/posts/evals-faq/)（2026-09-18）
-- 單元 3C：[Patterns for Building LLM-based Systems & Products](https://eugeneyan.com/writing/llm-patterns/)（Eugene Yan，2023-07-30）
+- 單元 3C（下一個）：[Patterns for Building LLM-based Systems & Products](https://eugeneyan.com/writing/llm-patterns/)（Eugene Yan，2023-07-30）
 
-複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)
+複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)
 
 ## 安裝到手機
 
@@ -127,7 +137,7 @@ assets/curriculum.js          課程結構的唯一資料來源
 lessons/<模組>/<課號>-<名稱>.html
 code/<模組>/<課號>-<名稱>/      該課的範例、練習與測試
 code/shared/                  各課共用的程式
-reference/                    術語表與速查表
+reference/                    術語表、Pattern 速查表與 Evals 常見問題
 manifest.webmanifest、sw.js    安裝成 App 與離線閱讀，新增課程時不用改
 TEACHING_SPEC.md              課文的寫作規格與檢查清單
 ```
@@ -158,6 +168,8 @@ M2-03 的應用程式與點擊也是模擬的，沒有開啟瀏覽器。M2-04 �
 M2-05 到 M2-07 的記憶都存在記憶體裡，搜尋只比對文字，沒有向量資料庫，也沒有真的背景排程。寫筆記與整理記憶的模型照劇本回覆，不能證明真的模型挑得出重點或找得出錯誤。
 
 M3-01、M3-02 的 agent 與評分模型照劇本回覆，M3-03 的三種 agent 是固定規則的函式。它們驗證的是執行、評分與彙總的規則，不能證明真的模型評分準確，也不代表任何 agent 的實際通過率。
+
+M3-04 到 M3-07 的 trace、標註與線上數字都是人工設計的示範值，評分模型照劇本回覆。它們驗證的是閘門、計數、校準與抽樣的規則，不能證明真的 judge 有多準。
 
 在 `code/` 執行全部測試：`npm run typecheck && npm test && npm run test:solutions`
 

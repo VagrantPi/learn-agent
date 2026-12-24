@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M3-07：合成資料與線上評估</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://hamel.dev/blog/posts/evals-faq/">原文（選讀）</a></nav>
+<main>
+<h1>沒有使用者也能開始，有了使用者更不能停</h1>
+<p class="lead">產品還沒上線，沒有 trace 可以讀，怎麼做錯誤分析？上線之後，每天一萬筆，又該讀哪幾筆？這課處理評估的頭和尾：先用有結構的合成資料起步，再安排線上抽樣、上線前的檢查，以及每個 eval 多久跑一次。學完後，你能在沒有使用者時產生有用的題目，選出一批值得讀的線上紀錄，並說得出哪個 eval 該停掉。</p>
+<p>先備知識：<a href="04-eval-flywheel-and-three-levels.html">M3-04</a> 的飛輪、<a href="05-error-analysis-and-coding.html">M3-05</a> 的錯誤分析，以及 <a href="06-llm-as-a-judge-calibration.html">M3-06</a> 的 judge。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Synthetic data（合成資料）</dt><dd>不是真實使用者產生，而是由人或模型編出來的測試輸入。像用 factory 產生的測試資料。</dd>
+<dt>Dimension（維度）</dt><dd>輸入會變化的一個方向，例如功能、情境、語氣。像參數化測試裡的一個參數。</dd>
+<dt>Tuple（組合）</dt><dd>每個維度各選一個值，例如（退款、多筆訂單、生氣）。像參數化測試的一列。</dd>
+<dt>Online monitoring（線上監控）</dt><dd>從真實流量抽樣，在背景評估，找出新的失敗並估計有多常發生。像錯誤率的 dashboard，不過看的是品質。</dd>
+<dt>Asynchronous evaluation（非同步評估）</dt><dd>回覆已經送給使用者，之後才評估。像把工作放進 queue，不影響這次請求的延遲。</dd>
+<dt>Random sampling（隨機抽樣）</dt><dd>每一筆被選到的機會相同。像 log 只保留 1%，不挑內容。</dd>
+<dt>Outlier（離群值）</dt><dd>特別極端的資料，例如 40 輪的對話。像 p99 的那些請求。</dd>
+</dl>
+
+<h2>問題：直接叫模型出 50 題</h2>
+<p>最快的做法是一句「給我 50 個測試問題」。你會得到這種東西：</p>
+<div class="trace" id="trace"></div>
+<p class="soft">第一種是示意，第二、三種來自 <code>main.ts</code>。所有對話都是編的。</p>
+<p>沒有結構，模型就會給最常見、最有禮貌、最像彼此的句子。你想測的「沒有訂單的客人來退款」，一題都不會出現。</p>
+
+<h2>還沒有使用者：有結構地產生輸入</h2>
+<h3>一、先猜哪裡會壞，再決定維度</h3>
+<p>自己先認真用過一輪產品，或請朋友來用，記下可能會壞的地方。再選能碰到這些地方的維度：</p>
+<table><thead><tr><th>維度</th><th>值</th><th>想測什麼</th></tr></thead><tbody>
+<tr><td>功能</td><td>查物流、退款</td><td>不同的工具與規則</td></tr>
+<tr><td>情境</td><td>一筆訂單、多筆訂單、沒有訂單</td><td>會不會自己猜</td></tr>
+<tr><td>語氣</td><td>平靜、生氣</td><td>會不會誤判成要轉真人</td></tr></tbody></table>
+<h3>二、先手寫 20 個組合</h3>
+<p>2 × 3 × 2 有 12 種，真實的產品會多很多。先自己寫 20 個，你會發現哪些不可能發生，哪些根本沒想過。之後要擴充，有兩種方法：</p>
+<table><thead><tr><th></th><th>全部相乘，再過濾</th><th>請模型直接列組合</th></tr></thead><tbody>
+<tr><td>好處</td><td>保證涵蓋到少見的情況</td><td>比較像真實會發生的</td></tr>
+<tr><td>壞處</td><td>會有不合理的組合</td><td>偏向常見的，容易漏掉少見的</td></tr>
+<tr><td>適合</td><td>大部分組合都合理</td><td>很多組合不可能發生</td></tr></tbody></table>
+<h3>三、分兩步：先組合，再變成句子</h3>
+<p>一次只給模型一個組合，請它寫成一句話：</p>
+<pre data-lang="json">{ "功能": "退款", "情境": "多筆訂單", "語氣": "生氣" }</pre>
+<pre data-lang="json">{ "customerId": "c2", "question": "其中一個是壞的，退錢！" }</pre>
+<p>「選哪些情況」和「怎麼說」分開，句子才不會重複，也看得出涵蓋了哪些組合。</p>
+<h3>四、只產生輸入，不產生輸出</h3>
+<p>把句子送進<b>你真正的系統</b>，得到完整的 trace，再照 M3-05 讀。不要讓模型連「正確的回覆」一起寫，否則你只是在測系統像不像那個模型。</p>
+<h3>五、確認真的觸發了情境</h3>
+<p>這一步最常被跳過。模型寫的題目不一定符合你的要求。<code>main.ts</code> 裡有一題要測「沒有訂單」，它卻選了有一筆訂單的客人 <code>c1</code>。這題會順利通過，而你以為測過了「沒有訂單」。所以要<b>查資料庫確認</b>，不要相信模型說的。</p>
+
+<h3>什麼時候不能靠合成資料？</h3>
+<ul>
+<li><b>專業文件</b>：病歷、法律文件的結構與怪異之處，模型寫不出來。</li>
+<li><b>資料很少的語言或方言，以及較少被代表的族群</b>：寫出來的常常不真實，還會加深偏見。</li>
+<li><b>你沒辦法判斷像不像真的</b>，或錯了會有嚴重後果的領域。</li>
+<li><b>想知道多常發生。</b>合成資料只能告訴你「會不會壞」，不能告訴你「線上有多少人遇到」。</li>
+</ul>
+<p>有了真實資料，就盡快拿來對照。另外，已經看得到的問題直接修，不必先產生 50 題來證明它存在。</p>
+
+<h2>有使用者之後：每一批該讀哪些？</h2>
+<figure><img src="../../assets/img/online-offline-loop.svg" width="1000" height="420" alt="左邊是上線前的 CI，用小而精的題組擋下已知的退步；右邊是線上監控，抽樣後在背景評估；新的失敗經過錯誤分析，變成 CI 的新題目">
+<figcaption>左邊防止舊的錯再發生，右邊發現新的錯。</figcaption></figure>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="五種抽樣方式"><table style="min-width:640px"><thead><tr><th>方法</th><th>怎麼選</th><th>看不到什麼</th></tr></thead><tbody>
+<tr><td>隨機</td><td>每一筆機會相同</td><td>一批很小時，會漏掉少見的失敗</td></tr>
+<tr><td>分群</td><td>先把相似的放在一起，每群挑幾筆</td><td>看你怎麼分群</td></tr>
+<tr><td>極端值</td><td>最慢的、工具呼叫最多的、對話最長的</td><td>極端不一定代表品質差</td></tr>
+<tr><td>分類器</td><td>由現有的 eval 標出可能失敗的</td><td>只找得到它已經認識的問題</td></tr>
+<tr><td>使用者回饋</td><td>按了負評的</td><td>大家沒有回報的問題</td></tr></tbody></table></div>
+<p>由上到下，從「探索」到「鎖定目標」。剛開始多用上面的，熟悉失敗的樣子之後，再多用下面的。但有一條規則不變：<b>每一批都要有隨機的</b>。</p>
+<p>為什麼？<code>main.ts</code> 有 30 筆線上紀錄，其中幾筆的客人用英文問，機器人卻用中文回。這些客人沒按負評，直接走了。每批最多讀 6 筆，試 1000 批：</p>
+<pre data-lang="text">只看負評（一共只有 3 筆）：0 批發現「用錯語言」
+3 筆負評加 3 筆隨機：359 批發現</pre>
+<p class="soft">示範值，會隨問題的比例而變。要看的是 0 和「有機會」的差別。</p>
+<p>只看負評，再讀一年也不會發現。加上隨機，大約每三批就有一批會看到。</p>
+
+<h2>上線前與上線後，是兩種工作</h2>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="CI 與線上監控的比較"><table style="min-width:640px"><thead><tr><th></th><th>CI（上線前）</th><th>線上監控（上線後）</th></tr></thead><tbody>
+<tr><td>目的</td><td>已知的錯不要再發生</td><td>找出新的錯，估計多常發生</td></tr>
+<tr><td>資料</td><td>精選的題目，常常 100 題以上</td><td>真實流量的抽樣</td></tr>
+<tr><td>有標準答案嗎</td><td>有</td><td>通常沒有</td></tr>
+<tr><td>適合的檢查</td><td>Assertion 優先，因為常常要跑</td><td>便宜的檢查跑全部，judge 每晚跑抽樣</td></tr>
+<tr><td>沒過會怎樣</td><td>擋下這次改動</td><td>通知人來看，不影響已送出的回覆</td></tr></tbody></table></div>
+<p>兩邊要接起來：線上發現的新失敗，挑有代表性的放進 CI。「用錯語言」用一個正規表示式就能判斷，所以放進 CI 之後，每次修改都跑得起。</p>
+<h3>Guardrail 不是 evaluator</h3>
+<p>還有第三個位置，在回覆送出<b>之前</b>：</p>
+<table><thead><tr><th></th><th>Guardrail</th><th>Evaluator</th></tr></thead><tbody>
+<tr><td>什麼時候</td><td>使用者看到之前，同步執行</td><td>之後，非同步</td></tr>
+<tr><td>時間</td><td>通常只有幾毫秒</td><td>可以很久</td></tr>
+<tr><td>檢查什麼</td><td>明確又嚴重的：個資外洩、壞掉的 JSON</td><td>需要解讀的：正不正確、完不完整</td></tr>
+<tr><td>誤判的代價</td><td>好的回覆被擋，等於線上 bug</td><td>多一筆假警報</td></tr>
+<tr><td>後端類比</td><td>API gateway 的驗證</td><td>事後分析 log 的批次工作</td></tr></tbody></table>
+<p>所以 judge 很少直接拿來當 guardrail：它慢，而且每次結果可能不同。</p>
+
+<h2>每個 eval 多久跑一次？什麼時候停？</h2>
+<p>看三件事：<b>跑一次多貴、是不是已經全部通過、沒抓到會多慘</b>。以下改寫自 FAQ 的例子：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="執行頻率的例子"><table style="min-width:680px"><thead><tr><th>Eval</th><th>目前結果</th><th>失敗的代價</th><th>建議</th></tr></thead><tbody>
+<tr><td>Assertion：聯絡人有沒有存對</td><td>全過</td><td>中</td><td>每次修改都跑，因為幾乎不用錢</td></tr>
+<tr><td>小模型 judge：問題有沒有解決</td><td>部分通過</td><td>中</td><td>例如每晚</td></tr>
+<tr><td>大模型 judge：法律助理有沒有洩密</td><td>全過</td><td>高</td><td>每次發布前，並想辦法出更難的題目</td></tr>
+<tr><td>大模型 judge：整體品質</td><td>全過</td><td>中</td><td>淘汰，或很久才跑一次</td></tr>
+<tr><td>大模型 judge：小小的格式偏好</td><td>部分通過</td><td>低</td><td>偶爾跑或淘汰，最好改用程式</td></tr></tbody></table></div>
+<p>全部通過的 eval，<b>先試著出更難的題目</b>，還是全過再考慮淘汰。也要確認它<b>真的抓得到</b>：至少讓那個錯誤發生一次，看它有沒有叫。從來沒叫過的警報，可能是根本沒接上電源。</p>
+<p>題組會過期，因為產品和使用者一直在變。題目換了，分數就不能和三個月前直接比較，這沒關係。長期趨勢，要看留存、營收這類產品指標。</p>
+
+<h2>規劃時，數實驗，不要數功能</h2>
+<p>「三月底前做好自動退款」在 AI 產品上很危險，因為沒有人知道行不行得通。原文建議改成承諾<b>實驗</b>：這兩週試三種做法，用 eval 判斷，到期就決定繼續或換方向。</p>
+<p>也可以把目標拆成<b>能力漏斗</b>，一層一層往下看卡在哪裡：</p>
+<pre data-lang="text">能產生合法的查詢　→　查詢跑得起來　→　結果和問題有關　→　真的解決了問題</pre>
+<p>就算最後一層還沒達成，也看得出這兩週有沒有往前走。<span class="soft">漏斗的層次是依原文的概念改寫。</span></p>
+
+<h2>代價，以及什麼時候不要做</h2>
+<ul>
+<li><b>不要用合成資料的通過率對外報告。</b>題目的比例是你決定的，不是使用者決定的。</li>
+<li><b>不要替想像中的錯誤建 judge。</b>先證明它會發生。</li>
+<li><b>流量很小時，全部讀完就好</b>，不需要抽樣。</li>
+<li><b>真實對話有個資。</b>先找允許你看的資料，再來是請有權限的專家看，然後是去識別化；合成資料是最後的選擇，因為它看不出真實使用者的行為。</li>
+</ul>
+
+<h2>失敗模式</h2>
+<table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td>合成題目全過，上線就壞</td><td>題目太客氣，或沒觸發情境</td><td>用程式確認情境，並盡快換成真實資料</td></tr>
+<tr><td>每週都發現同樣的問題</td><td>只抽負評或 judge 標記的</td><td>每批固定留幾筆隨機的</td></tr>
+<tr><td>CI 要跑兩小時，大家開始跳過</td><td>太多 judge，又都已經全過</td><td>改成 assertion，其他移到每晚或淘汰</td></tr>
+<tr><td>同一個錯誤半年內發生三次</td><td>線上發現的失敗沒有變成 CI 的題目</td><td>修好的定義，要包含一題回歸測試</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/03-evals-and-patterns/07-synthetic-data-and-production-evals/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>產生合成題目、線上抽樣，再把新失敗變成檢查。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試，包含沒有觸發情境的題目</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：每批抽樣與 eval 排程</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡怎麼做</th><th>真實環境</th></tr></thead><tbody>
+<tr><td>合成的句子</td><td><code>fakeLlm</code> 照劇本，故意選錯一位客人</td><td>真的模型，錯誤的方式不一定</td></tr>
+<tr><td>確認情境</td><td>真的查記憶體裡的訂單表</td><td>查測試資料庫</td></tr>
+<tr><td>送進系統</td><td><b>沒有做。</b>只產生輸入，沒有客服 agent</td><td>跑真正的系統，讀 trace</td></tr>
+<tr><td>線上紀錄</td><td>30 筆程式產生的假資料，哪裡有問題是事先放好的</td><td>不知道哪裡有問題</td></tr>
+<tr><td>亂數</td><td>固定種子，每次結果相同</td><td>也建議記下種子，才能重現同一批</td></tr>
+<tr><td>練習</td><td>純函式，沒有模型</td><td></td></tr></tbody></table>
+<p>測試通過，證明<b>抽樣和排程的規則正確</b>。不能證明這些題目足夠真實，也不代表 359 這個數字適用於你的產品。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">以下片段的換行、註解、型別與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：確認情境，不相信模型。</b></p>
+<pre data-lang="ts">const count = ORDERS[customerId]?.length;
+if (count === undefined) return false;
+return tuple.情境 === (count === 0 ? "沒有訂單" : count === 1 ? "一筆訂單" : "多筆訂單");</pre>
+<p>由訂單數量推出實際的情境，再和想測的比較。第二行處理模型編出不存在的客人。</p>
+<p><b>第二段：抽過的不再抽。</b></p>
+<pre data-lang="ts">const pool = [...logs];
+return Array.from({ length: Math.min(n, pool.length) }, () =&gt; pool.splice(Math.floor(random() * pool.length), 1)[0]!);</pre>
+<p><code>splice(i, 1)</code> 會從陣列取出一筆，所以下一次就抽不到它。先複製成 <code>pool</code>，才不會改到原本的紀錄。<code>random</code> 是參數，測試時傳入固定的亂數，就能重現。</p>
+<p><b>第三段：抽樣時不能偷看答案。</b></p>
+<pre data-lang="ts">export const sampleFeedback = (logs: Log[], n: number) =&gt; logs.filter((l) =&gt; l.feedback === "down").slice(0, n);
+export const problemsIn = (logs: Log[]) =&gt; [...new Set(logs.map((l) =&gt; l.problem).filter((p) =&gt; p !== null))];</pre>
+<p><code>problem</code> 是真相，只有抽完之後的 <code>problemsIn</code> 可以看，代表「真人讀了才發現」。如果抽樣的函式用到它，示範就作弊了。</p>
+<p><b>第四段：新失敗變成便宜的檢查。</b></p>
+<pre data-lang="ts">const isEnglish = (text: string) =&gt; !/[一-鿿]/.test(text);
+export const sameLanguage = (question: string, reply: string) =&gt; isEnglish(question) === isEnglish(reply);</pre>
+<p>規則很粗糙：沒有中文字就當成英文，日文漢字會被當成中文。它夠用來擋住這次的錯。發現它誤判時，再改進。</p>
+
+<h2>確認你真的懂了</h2>
+<p>前四題判斷：這件事放在哪裡做？</p>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：安排下週的評估工作</h2>
+<p>打開 <code>exercise.ts</code>，完成 <code>pickBatch</code>（這一批讀哪些）和 <code>planEvals</code>（每個 eval 多久跑一次）。</p>
+<p class="soft">（補充）名額、選取順序與排程規則是我們簡化出來的，方便練習。FAQ 強調頻率沒有一定的公式，要靠判斷。</p>
+<h3>建議的拆法</h3>
+<ol>
+<li><code>pickBatch</code>：準備一個 <code>pool</code>，裡面是還能選的紀錄。寫一個小函式 <code>take</code>，每選一筆就記錄，並從 <code>pool</code> 移除。這樣「不重複」就不用在每個地方各寫一次。</li>
+<li>五個步驟照順序執行，前三種訊號沒用完的名額加起來，最後再隨機。</li>
+<li><code>planEvals</code>：先算出 <code>saturated</code>，再照註解的順序一個一個 <code>return</code>。</li>
+</ol>
+<h3>容易想錯的地方</h3>
+<table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
+<tr><td>為什麼先選隨機的？</td><td>最後才選，就只能從「別人挑剩的」裡面抽，不能代表全部</td></tr>
+<tr><td>按讚的紀錄</td><td><code>feedback</code> 有值，但不是負評</td></tr>
+<tr><td>讀過的紀錄</td><td>每一種方式都要略過，不是只有隨機</td></tr>
+<tr><td>便宜的 assertion 已經全過很久</td><td>照樣每次都跑</td></tr>
+<tr><td>某一輪 <code>total</code> 是 0</td><td>一題都沒跑，不是全部通過。<code>0 === 0</code> 會騙人</td></tr>
+<tr><td>從沒觸發過的高風險 judge，一直全過</td><td>先證明它抓得到，再談多久跑一次</td></tr></tbody></table>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>選取的順序，以及同一筆不選兩次</td></tr>
+<tr><td>2</td><td>同樣的亂數，得到同一批</td></tr>
+<tr><td>3</td><td>訊號不夠時，名額改成隨機</td></tr>
+<tr><td>4</td><td>略過讀過的；不夠時有多少選多少</td></tr>
+<tr><td>5</td><td>成本、飽和與代價，決定頻率</td></tr>
+<tr><td>6</td><td>飽和只看最近幾輪；不合理的資料要報錯</td></tr></tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 6 項全過：</p>
+<pre data-lang="sh">node --test 03-evals-and-patterns/07-synthetic-data-and-production-evals/exercise.test.ts</pre>
+<p>還沒動手時，6 項都顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 顯示「b 已經被隨機選走，後面要換下一筆」：後面的步驟還在用原本的 <code>logs</code>。</li>
+<li>測試 2 顯示「每選一筆，候選就少一筆，並維持原本的順序」：選完沒有移除，或打亂了候選的順序。</li>
+<li>測試 3 顯示「正面回饋不是問題訊號」：條件寫成 <code>feedback !== null</code>。</li>
+<li>測試 4 顯示「每一種方式都要略過讀過的」：只在隨機時檢查了 <code>reviewed</code>。</li>
+<li>測試 5 顯示「代價高的，飽和了也不能淘汰」：飽和時沒有再看 <code>impact</code>。</li>
+<li>測試 5 顯示「從來沒觸發過，全部通過沒有意義」：判斷的順序不對。</li>
+<li>測試 6 顯示「一題都沒跑，不是全部通過」：沒有檢查 <code>total > 0</code>。</li>
+</ul>
+<p>想看合成題目與抽樣的完整結果，可以執行：</p>
+<pre data-lang="sh">node 03-evals-and-patterns/07-synthetic-data-and-production-evals/main.ts</pre>
+
+<h2>單元 3B 總結</h2>
+<table><thead><tr><th>課</th><th>要記住的一句話</th><th>常見的假象</th></tr></thead><tbody>
+<tr><td>M3-04</td><td>便宜的先跑，並逐題和目前版本比較</td><td>總分沒有變</td></tr>
+<tr><td>M3-05</td><td>先自己讀，再分類，再計數</td><td>通用分數很高</td></tr>
+<tr><td>M3-06</td><td>Judge 要先通過真人的考試，看四格</td><td>一致率 95%</td></tr>
+<tr><td>M3-07</td><td>每批都留幾筆隨機的，新失敗變成新題目</td><td>沒有人抱怨</td></tr></tbody></table>
+<p>臨時想查一個問題，例如「該標幾筆」「可以用同一個模型嗎」，可以翻 <a href="../../reference/evals-faq.html">Evals 常見問題速查</a>。</p>
+
+<h2>回想前幾課</h2>
+<p>1. M0-08 說 guardrail 是程式強制的限制。為什麼這課不建議用 judge 來當？<br>2. M3-03 說早期 20 到 50 題就夠，這課說 CI 常常有 100 題以上。矛盾嗎？<br>3. M3-05 的「飽和」和這課 eval 的「飽和」，各要做什麼？</p>
+<details><summary>看答案</summary><ol><li>Guardrail 在使用者等待時執行，要快、結果要固定，誤判會直接影響客人。Judge 慢，而且同樣的輸入可能給出不同答案。</li><li>不矛盾。20 到 50 題是起步，每次線上發現新失敗就加一題，慢慢長到 100 題以上。</li><li>錯誤分析飽和，代表這一批讀夠了，去修問題。Eval 飽和，代表題目太簡單，先加難，再考慮少跑或淘汰。</li></ol></details>
+
+<h2>接下來</h2>
+<p>單元 3A 給你評估的零件，3B 給你找出問題、量測並持續改善的方法。現在你能回答「我們的產品有哪些失敗、多常發生、修好了沒有」。</p>
+<p>規劃中的單元 3C 會用 Eugene Yan〈Patterns for Building LLM-based Systems &amp; Products〉，把評估放回整個產品的架構裡，和檢索、快取、guardrail、使用者回饋擺在一起看，並補上評分模型的位置、冗長與自我偏好三種偏差。之後還有 Module 4 到 6，目前仍在規劃。</p>
+<p><b>替你的產品列出三個維度，各寫兩到三個值</b>，貼給我，我來和你一起挑出最值得先測的五個組合。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Hamel Husain 與 Shreya Shankar〈<a href="https://hamel.dev/blog/posts/evals-faq/">AI Evals: Everything You Need to Know</a>〉（2026-09-18，2026-11-28 更新）關於合成資料、抽樣與執行頻率的問答；Hamel Husain〈<a href="https://hamel.dev/blog/posts/field-guide/">A Field Guide to Rapidly Improving AI Products</a>〉（2025-03-24）關於以實驗規劃的段落。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "給我 50 題": { steps: [
+    ["model", "請問我的訂單到哪了？"],
+    ["model", "您好，我想查詢訂單狀態。"],
+    ["model", "請問可以幫我查一下包裹嗎？"],
+    ["model", "……還有 47 題差不多的"]],
+    sum: "50 題，其實只有一題。沒有人生氣，沒有人有兩筆訂單，也沒有人沒下過單。" },
+  "先組合，再寫句子": { steps: [
+    ["code", "12 種組合，挑 8 種"],
+    ["model", "退款／多筆訂單／生氣 → c2：其中一個是壞的，退錢！"],
+    ["model", "查物流／沒有訂單／平靜 → c1：請問我的訂單到哪了？"],
+    ["code", "查資料庫：c1 有一筆訂單，沒有觸發情境，丟掉"]],
+    sum: "8 題留下 7 題，每一題都知道在測什麼。" },
+  "上線後的抽樣": { steps: [
+    ["code", "負評 3 筆：都是「一直重複問」，已知的問題"],
+    ["code", "隨機 3 筆：其中一筆，客人用英文，卻用中文回"],
+    ["code", "寫成檢查：問題和回覆的語言要相同"],
+    ["code", "加進 CI，之後每次修改都會跑"]],
+    sum: "沒有人抱怨的失敗，只有隨機抽樣看得到。這是其中一批，不是每批都抽得到。" }
+});
+quiz(document.getElementById("quiz"), ["Guardrail：送出前", "CI：上線前", "線上監控：送出後"], [
+  { q: "回覆裡有信用卡卡號，不能讓使用者看到。", a: 0, why: "明確又嚴重，用正規表示式幾毫秒就能判斷。" },
+  { q: "上個月修好的「下週三算錯」，不能因為改 prompt 又壞掉。", a: 1, why: "已知的失敗、有標準答案，每次修改都要檢查。" },
+  { q: "想知道真實使用者有多少比例遇到答非所問。", a: 2, why: "要估計多常發生，只能看真實流量。用校準過的 judge 在背景評估抽樣。" },
+  { q: "一個要跑 8 秒的 judge，檢查回答完不完整。", a: 2, why: "放在送出前，每個人都要多等 8 秒，而且判斷不一定每次相同。" },
+  { q: "合成題目 100 題過了 92 題。哪句話可以寫進週報？", options: ["使用者有 92% 會滿意", "在我們設計的情境裡，有 8 題失敗，集中在多筆訂單", "失敗率是 8%"], a: 1, why: "題目的比例是你決定的，不能推論到真實使用者。但失敗集中在哪裡，是有用的資訊。" },
+  { q: "每週讀 20 筆，都從負評裡挑。最大的風險是？", options: ["讀太少", "看不到沒有人回報的失敗", "負評多半是誤按"], a: 1, why: "使用者常常不回報就走了。每批都要留幾筆隨機的。" },
+  { q: "檢查洩密的 judge 很貴，已經半年全過。先做什麼？", options: ["停掉，省下費用", "出更難的題目，並確認它真的抓得到，發布前照樣跑", "改成每次修改都跑"], a: 1, why: "代價太高，不能因為全過就停。但全過也可能代表題目太簡單，或它根本抓不到。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</body></html>

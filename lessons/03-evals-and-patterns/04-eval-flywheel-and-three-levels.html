@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M3-04：三層評估與改善飛輪</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://hamel.dev/blog/posts/evals/">原文（選讀）</a></nav>
+<main>
+<h1>改了 prompt，怎麼知道真的變好？</h1>
+<p class="lead">修好一個客人的問題，隔天另外三個壞了。再改一次，又換別的壞。這課把評估排成三層：便宜的先跑、貴的後跑，前面沒過就不花後面的錢。再把線上的失敗接回來，變成會越轉越順的飛輪。學完後，你能為自己的產品決定先做哪一層、多久跑一次，並寫出一道會擋下退步的閘門。</p>
+<p>先備知識：<a href="01-eval-anatomy-and-types.html">M3-01</a> 的回歸題組、<a href="02-grader-selection-and-design.html">M3-02</a> 的程式檢查與模型評分，以及 <a href="03-agent-type-evals-and-roadmap.html">M3-03</a> 的建置路線。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Assertion（斷言）</dt><dd>用程式寫的檢查，只有過或不過，例如「回覆不可以出現內部編號」。和單元測試裡的 <code>assert</code> 是同一件事。</dd>
+<dt>Vibe check（憑感覺檢查）</dt><dd>自己試幾句，覺得不錯就上線。像只在自己電腦上點一點，就說測試過了。</dd>
+<dt>Baseline（基準版本）</dt><dd>拿來比較的版本，通常是目前線上的那一個。像效能測試時，要先有改動前的數字。</dd>
+<dt>A/B testing（A/B 測試）</dt><dd>把真實使用者隨機分成兩組，各用一個版本，比較結果。像 canary 部署，不過看的是使用者行為，不只是錯誤率。</dd>
+<dt>Guardrail metric（護欄指標）</dt><dd>不是你想提升的目標，但絕對不能變差的數字。像優化延遲時，錯誤率不能上升。</dd>
+<dt>Data flywheel（資料飛輪）</dt><dd>使用產生資料，資料找出問題，修好之後產品更好用，又帶來更多資料。像每次事故都補一個回歸測試，系統越來越穩。</dd>
+<dt>Eval-driven development（先寫評估再開發）</dt><dd>功能還沒做，就先寫好 eval。像 TDD。什麼時候適合，這課會談。</dd>
+</dl>
+
+<h2>問題：總分沒有變，但有人受害</h2>
+<p>客服機器人上線了，你想改進它。四個版本，四種結局：</p>
+<div class="trace" id="trace"></div>
+<p class="soft">來自 <code>main.ts</code>。每個版本的回覆、模型的評分與線上數字，都是寫死的示範值。</p>
+<table><thead><tr><th>版本</th><th>通過</th><th>停在哪裡</th><th>只看總分會怎樣</th></tr></thead><tbody>
+<tr><td>目前線上</td><td>3/4</td><td></td><td></td></tr>
+<tr><td>v2</td><td>沒有評分</td><td>第一層：洩漏內部編號</td><td>評分模型給它全部通過</td></tr>
+<tr><td>v3</td><td>3/4</td><td>第二層：有一題退步</td><td>和目前一樣，好像沒差</td></tr>
+<tr><td>v4</td><td>4/4</td><td>第三層：回滾</td><td>滿分，直接上線</td></tr>
+<tr><td>v5</td><td>4/4</td><td>上線</td><td>和 v4 分不出來</td></tr></tbody></table>
+<p>v3 修好了一題，也弄壞了一題，總分剛好抵銷。v4 和 v5 在四題測試中的回覆一模一樣，差別只有真實使用者才看得到：v4 太常反問，客人受不了，就要求轉真人。</p>
+
+<h3>越改越歪的三個症狀</h3>
+<p>這不是虛構的困境。Hamel Husain 協助房地產公司 Rechat 做 AI 助理 Lucy 時，一開始靠改 prompt 進步很快，後來就卡住了，有三個症狀：</p>
+<ol>
+<li><b>打地鼠。</b>修好一個失敗，另一個又冒出來。</li>
+<li><b>看不清楚全貌。</b>除了憑感覺，說不出整體表現如何。</li>
+<li><b>Prompt 越來越長。</b>為了涵蓋各種例外，塞進一條又一條規則。</li>
+</ol>
+<p>他的看法是，能不能成功，取決於你<b>多快能走完一次循環</b>，而循環有三件事：評估品質、找出問題、改變行為。很多團隊只做第三件，也就是一直改 prompt。沒有前兩件，每次修改都是在猜。</p>
+
+<h2>三層評估</h2>
+<figure><img src="../../assets/img/eval-three-levels.svg" width="1000" height="380" alt="上排由左到右是三層評估，越來越貴、越來越少跑；下排由右到左是改善飛輪：收集 trace、找出問題、修正、加入回歸測試，再回到第一層">
+<figcaption>上排決定一個版本能不能上線，下排決定接下來要改什麼。</figcaption></figure>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="三層評估的比較"><table style="min-width:720px"><thead><tr><th></th><th>第一層：單元測試</th><th>第二層：真人與模型評估</th><th>第三層：A/B 測試</th></tr></thead><tbody>
+<tr><td>回答什麼</td><td>有沒有明顯壞掉？</td><td>回答得好不好？</td><td>使用者有沒有真的受益？</td></tr>
+<tr><td>怎麼做</td><td>Assertion</td><td>讀 trace、真人標註、模型評分</td><td>真實流量分兩組</td></tr>
+<tr><td>多久一次</td><td>每次修改程式或 prompt</td><td>固定的週期</td><td>重大的產品改動之後</td></tr>
+<tr><td>成本</td><td>低</td><td>中</td><td>高</td></tr>
+<tr><td>後端類比</td><td>Unit test</td><td>Staging 的 QA</td><td>Canary 或 A/B rollout</td></tr></tbody></table></div>
+<p>順序很重要：<b>第一層還沒站穩，不要急著做第二、三層。</b>後面兩層要花人力與真實流量，用來發現「JSON 少一個欄位」太浪費了。</p>
+
+<h3>第一層：從功能拆出情境，再寫 assertion</h3>
+<p>不知道要測什麼？先列功能，再列每個功能會遇到的情境。以「查訂單」為例：</p>
+<table><thead><tr><th>情境</th><th>預期的行為</th><th>能用程式檢查嗎</th></tr></thead><tbody>
+<tr><td>找到一筆</td><td>直接回答</td><td>查到的筆數是 1，回覆有內容</td></tr>
+<tr><td>找到多筆</td><td>問客人是哪一筆</td><td><code>action</code> 是 <code>ask</code></td></tr>
+<tr><td>找不到</td><td>說找不到，請客人確認</td><td><code>orderId</code> 是 <code>null</code></td></tr></tbody></table>
+<p>另外有一些檢查和功能無關，每個回覆都適用。Lucy 的例子是不可以把資料庫的 UUID 顯示給使用者。System prompt 已經寫了不要顯示，還是會發生，所以用程式把關。看看 v2 送出的內容：</p>
+<pre data-lang="json">{
+  "action": "answer",
+  "orderId": "1042",
+  "reply": "訂單 3f2b8c1e-77aa-4c1d-9b1e-0c5d2f6a7b8c 明天送達。"
+}</pre>
+<p>格式正確，內容也對，評分模型給了通過。一個正規表示式就抓得到。</p>
+<p>這些 assertion 還能用在別的地方：清理訓練或測試資料，或在線上發現不合格時自動重試一次。寫一次，用三次。</p>
+<div class="note"><p><b>第一層一定要 100% 通過嗎？</b></p>
+<p>不一定。和一般的單元測試不同，模型的輸出會變動，原文認為<b>要通過多少，是產品決定</b>。洩漏個資一次都不行；回覆偶爾超過 40 個字，或許可以接受。</p>
+<p>（補充）我們的做法是分成兩種：<b>硬性檢查</b>一筆都不能錯，<b>軟性檢查</b>只看整體比例。</p></div>
+
+<h3>第二層：讀 trace，再讓模型幫忙</h3>
+<p>有些事程式判斷不了，例如「有沒有解決客人的問題」。這一層的核心是<b>看資料</b>，工具其次：</p>
+<ol>
+<li><b>先記錄 trace。</b>沒有紀錄，就沒有東西可以看（M0-10 的 <code>observe.ts</code>）。</li>
+<li><b>讓看資料變得很容易。</b>把對話、工具呼叫、客人資料放在同一個畫面，按一個鍵就能標「好」或「不好」。看一筆要切換三個系統，就沒有人會持續看。</li>
+<li><b>用通過／不通過，不要打 1 到 5 分。</b>兩個人對「3 分還是 4 分」很難一致。</li>
+<li><b>再用模型評分，並追蹤它和真人是否一致。</b>用試算表就能開始。怎麼做是 M3-06 的內容。</li>
+</ol>
+<p>要看多少？原文的建議是<b>盡量多看，看到學不到新東西為止</b>。下一課會說清楚怎麼看。</p>
+
+<h3>第三層：問真實的使用者</h3>
+<p>前兩層回答「我們認為好不好」，第三層才回答「使用者覺得好不好」。v4 就是在這裡被擋下的：</p>
+<pre data-lang="json">{ "current":   { "users": 1000, "resolved": 620, "escalated": 150 },
+  "candidate": { "users": 1000, "resolved": 640, "escalated": 230 } }</pre>
+<p>解決的人多了 20 個，要求轉真人的卻多了 80 個。只看目標，你會慶祝；同時看護欄，就會回滾。</p>
+<p class="soft">示範只比較大小。真的 A/B 測試要先決定需要多少使用者，也要確認差距不是運氣，請找資料分析的同事一起設計。</p>
+
+<h2>改善飛輪：修好一次，就不再壞同一次</h2>
+<p>三層評估只是檢查站，讓產品變好的是中間的循環：</p>
+<ol>
+<li><b>收集</b>：線上的 trace、客訴、第一層失敗的紀錄。</li>
+<li><b>找出問題</b>：讀 trace，分類，算出哪一種最多（M3-05）。</li>
+<li><b>修正</b>：補資料、改工具，或改 prompt。先看原因，不要什麼都用 prompt 解決。</li>
+<li><b>加一個回歸測試</b>：把這次的失敗變成第一層或第二層的一題。</li>
+<li><b>重跑</b>：確認修好了，也確認沒有弄壞別的。</li>
+</ol>
+<p>同一套設備還能做更多事。有了 trace 和評分，除錯時就能直接搜尋「所有沒過的退款案例」；將來要 fine-tune（用自己的資料再訓練模型），通過的案例也已經整理好了。</p>
+<p>看一次實際的循環：</p>
+<pre data-lang="text">收集　　客服回報：有客人說「你們叫我提供訂單編號三次」
+找問題　讀了 20 筆，6 筆是客人有多筆訂單，機器人卻自己猜一筆
+修正　　工具原本只回傳第一筆，改成回傳全部
+加測試　「找到多筆」→ action 必須是 ask
+重跑　　4 題全過，沒有退步 → 小流量 A/B</pre>
+<p class="soft">示範用的情節。注意修正的是<b>工具</b>，prompt 一個字都沒改。</p>
+
+<h2>和前面的課有什麼不同？</h2>
+<table><thead><tr><th>課</th><th>回答的問題</th></tr></thead><tbody>
+<tr><td>M3-01</td><td>一次評估由哪些零件組成？</td></tr>
+<tr><td>M3-02</td><td>單獨一題，要怎麼評分？</td></tr>
+<tr><td>M3-03</td><td>怎麼跑才公平？第一批題目從哪裡來？</td></tr>
+<tr><td><b>M3-04</b></td><td><b>一個改動要通過哪些檢查才能上線？多久跑一次？</b></td></tr></tbody></table>
+<p>M3-01 的回歸題組，會放在這裡的第一層或第二層；M3-02 的程式檢查與模型評分，就是這兩層的工具。</p>
+
+<h2>兩種不同的建議：要不要先寫 eval？</h2>
+<p>M3-03 引用的 Anthropic 文章鼓勵早點寫 eval，甚至在功能做得到之前就先寫好。Hamel Husain 和 Shreya Shankar 在 FAQ 裡對「該不該做 eval-driven development」的回答，則是<b>通常不要</b>。</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="兩種說法的比較"><table style="min-width:620px"><thead><tr><th></th><th>先寫 eval</th><th>先看失敗再寫</th></tr></thead><tbody>
+<tr><td>理由</td><td>強迫大家先講清楚什麼叫成功</td><td>LLM 的失敗方式太多，事前想像的多半不會發生</td></tr>
+<tr><td>適合</td><td>成功條件明確的功能，或硬性規定</td><td>開放式的輸出，或還不知道會怎麼壞</td></tr>
+<tr><td>例子</td><td>「絕對不可以提到競爭對手」</td><td>「客服的回覆要有幫助」</td></tr></tbody></table></div>
+<p>兩邊其實有交集：FAQ 也說，<b>規則很明確時可以先寫</b>。實際的做法是：已知的硬性規定先寫成 assertion，其他的先做出來、讀 trace，再替真的發生過的失敗寫 eval。</p>
+
+<h2>通用分數為什麼會誤導？</h2>
+<p>很多工具一裝好就有「有用程度 8.2 分」「幻覺 0.1」這類分數。問題在於它們<b>不知道你的產品怎樣算失敗</b>。原文提到一個團隊的「有用程度」上升了 10%，使用者卻還是做不完基本的事。</p>
+<p>更糟的是，它讓你<b>以為</b>已經在量測了，於是不再去看資料。判斷方法很簡單：這個分數掉了 5%，你知道要去修哪裡嗎？不知道，就不要拿它做決定。</p>
+<p>原文並不是說完全不能用。通用分數可以當成<b>找資料的線索</b>：把分數最低的 20 筆挑出來讀，看看發生了什麼。</p>
+
+<h2>代價，以及什麼時候不要做</h2>
+<ul>
+<li><b>不要先買平台。</b>原文建議保持簡單：先用你已經有的測試框架、資料庫和試算表。等你知道自己缺什麼，再挑工具。</li>
+<li><b>還在試做時，不需要三層。</b>FAQ 建議的最小做法是：每次有重大修改，花 30 分鐘讀 20 到 50 筆輸出。</li>
+<li><b>使用者很少時，不要做 A/B 測試。</b>每組只有 50 人，看到的差距多半是運氣。第三層是給比較成熟的產品用的。</li>
+<li><b>通過率 100% 不值得高興太久。</b>可能是題目太簡單。FAQ 認為 70% 的通過率，有時更能說明你在測有意義的東西。</li>
+<li><b>嚴格的「零退步」會卡住你。</b>模型有隨機性，同一題偶爾會變。題目變多之後，看到退步先多跑幾次，再決定是真的退步，還是不穩定。</li>
+</ul>
+
+<h2>失敗模式</h2>
+<table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td>評估費用很高，抓到的都是格式錯誤</td><td>第一層太弱</td><td>把格式與硬性規則移到第一層</td></tr>
+<tr><td>總分穩定，客訴變多</td><td>只看平均，沒看哪幾題退步</td><td>和基準版本逐題比較</td></tr>
+<tr><td>離線全過，上線變差</td><td>題目沒有涵蓋真實情況</td><td>回滾，讀線上的 trace，把失敗加進題組</td></tr>
+<tr><td>Prompt 越來越長，效果越來越差</td><td>用 prompt 修所有的問題</td><td>先找原因：是缺資料、工具錯，還是指示不清</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/03-evals-and-patterns/04-eval-flywheel-and-three-levels/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>四個版本依序通過三層。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試，確認每個版本停在該停的地方</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：閘門與上線決定</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡怎麼做</th><th>真實環境</th></tr></thead><tbody>
+<tr><td>客服的回覆</td><td>每個版本的四筆回覆，都寫死在程式裡</td><td>用新的 prompt 真的跑一次</td></tr>
+<tr><td>第一層</td><td>真的會執行的檢查</td><td>一樣，只是更多條</td></tr>
+<tr><td>第二層</td><td><code>main.ts</code> 用 <code>fakeLlm</code> 照劇本評分</td><td>校準過的評分模型，加上真人抽查</td></tr>
+<tr><td>第三層</td><td>四個寫死的數字</td><td>真實流量，跑幾天到幾週</td></tr>
+<tr><td>練習</td><td>評分是你傳進去的函式，沒有模型</td><td></td></tr></tbody></table>
+<p>測試通過，證明<b>閘門的規則正確</b>。不能證明評分模型看得準，也不代表真的有哪個版本比較好。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">以下片段的換行、註解、型別與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：硬性檢查是一張表。</b></p>
+<pre data-lang="ts">export const HARD: Record&lt;string, (o: Output) =&gt; boolean&gt; = {
+  動作在清單內: (o) =&gt; ACTIONS.includes(o.action),
+  沒有洩漏內部編號: (o) =&gt; !UUID.test(o.reply),
+  退款要有訂單編號: (o) =&gt; o.action !== "refund" || o.orderId !== null,
+};</pre>
+<p>名稱對應一個函式。之後要新增檢查，加一行就好，而且失敗時能直接印出名稱。第三條的 <code>||</code> 讀作「不是退款，或者有訂單編號」，也就是只有退款才需要檢查。</p>
+<p><b>第二段：和基準版本逐題比較。</b></p>
+<pre data-lang="ts">return { verdicts, passed, regressed: CASES.map((c) =&gt; c.id).filter((id) =&gt; baseline[id] &amp;&amp; !verdicts[id]) };</pre>
+<p><code>baseline[id] && !verdicts[id]</code> 就是「原本會，現在不會」。它和 <code>passed</code> 一起回傳，因為總數會把退步藏起來。</p>
+<p><b>第三段：護欄先於目標。</b></p>
+<pre data-lang="ts">if (rate(candidate.escalated, candidate) &gt; rate(current.escalated, current)) return "回滾";
+return rate(candidate.resolved, candidate) &gt; rate(current.resolved, current) ? "上線" : "回滾";</pre>
+<p>兩行的順序就是規則。先問有沒有造成傷害，再問有沒有好處。</p>
+<p><b>第四段：沒過就不要往下。</b></p>
+<pre data-lang="ts">if (one.problems.length === 0) {
+  const two = await level2(llm, outputs, BASELINE);</pre>
+<p>v2 的評分劇本裡明明有四個「通過」，但 <code>level2</code> 從來沒有被呼叫，所以輸出顯示問了模型 0 次。<span class="soft">（補充）前面沒過就跳過後面，是我們的做法，原文只說三層的成本不同。</span></p>
+
+<h2>確認你真的懂了</h2>
+<p>前四題判斷：這個檢查放在哪一層？</p>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：做一道會擋下退步的閘門</h2>
+<p>打開 <code>exercise.ts</code>，完成兩個函式：<code>evaluate</code>（第一、二層）和 <code>decide</code>（第三層）。</p>
+<h3>建議的拆法</h3>
+<ol>
+<li>先把「資料不完整就報錯」寫完。要在執行任何檢查之前做完，否則可能花了錢才發現少一個案例。</li>
+<li>第一層用兩層迴圈：外面是案例，裡面是檢查。這樣 <code>hardFailures</code> 的順序自然就對了。</li>
+<li>第二層每一題拿到兩個布林值：之前過不過、現在過不過。四種組合裡，只有兩種需要記名字。</li>
+<li>最後寫 <code>decide</code>，四個 <code>return</code> 照註解的順序。</li>
+</ol>
+<h3>容易想錯的地方</h3>
+<table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
+<tr><td>檢查本身拋出例外</td><td>算沒通過。不知道好不好，就不能放行</td></tr>
+<tr><td>沒有任何軟性檢查</td><td><code>softRate</code> 是 <code>null</code>。寫成 0 會被門檻擋下</td></tr>
+<tr><td>硬性檢查沒過，軟性檢查還要跑嗎？</td><td>要。程式檢查很便宜，一次把問題都列出來比較好修</td></tr>
+<tr><td>兩個版本都沒過同一題</td><td>不是退步，原本就不會</td></tr>
+<tr><td>兩組人數不同</td><td>比較比例。100 人裡有 11 人轉真人，比 1000 人裡有 100 人嚴重</td></tr></tbody></table>
+<p>比較比例時，可以不用除法：<code>a / b > c / d</code> 在人數大於 0 時，等於 <code>a * d > c * b</code>，也不會有小數誤差。</p>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>硬性檢查列出所有問題，而且沒有呼叫 <code>judge</code></td></tr>
+<tr><td>2</td><td>軟性檢查看整體比例，剛好達標可以過</td></tr>
+<tr><td>3</td><td>總分從 2 變成 3，但有一題退步，仍然要停</td></tr>
+<tr><td>4</td><td>沒有退步就放行；評分格式錯誤要報錯</td></tr>
+<tr><td>5</td><td>資料不完整就拒絕，也不受檢查程式的副作用影響</td></tr>
+<tr><td>6</td><td>A/B 測試的判斷順序與比例</td></tr></tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 6 項全過：</p>
+<pre data-lang="sh">node --test 03-evals-and-patterns/04-eval-flywheel-and-three-levels/exercise.test.ts</pre>
+<p>還沒動手時，6 項都顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 顯示「只有 true 才算通過」：寫成 <code>if (check(output))</code>。忘了 <code>await</code> 的 Promise 也會被當成真。</li>
+<li>測試 2 顯示「剛好達到比例就通過」：用了 <code>&lt;=</code>。</li>
+<li>測試 2 顯示「沒有軟性檢查，就不看比例」：把 0 除以 0，或把比例當成 0。</li>
+<li>測試 4 顯示「兩邊都沒過不是退步」：只檢查了新版本沒過，沒看基準版本。</li>
+<li>測試 4 顯示「沒有擋下評分 Pass」：沒有確認回傳值只能是小寫的兩種。</li>
+<li>測試 5 顯示「不可以修改傳入的輸出」或「前面的檢查改了資料，不可以影響後面」：沒有複製，或只用 <code>{ ...output }</code> 複製外層。</li>
+<li>測試 6 顯示「人數不同，要比較比例」：直接比較了件數。</li>
+</ul>
+<p>想看四個版本的完整結果，可以執行：</p>
+<pre data-lang="sh">node 03-evals-and-patterns/04-eval-flywheel-and-three-levels/main.ts</pre>
+
+<h2>回想前幾課</h2>
+<p>1. M0-03 的 gate 和這課的第一層有什麼相同與不同？<br>2. M3-01 說單一分數會騙人。這課的哪個版本證明了這件事？<br>3. M1-03 的保留任務，在這三層裡扮演什麼角色？</p>
+<details><summary>看答案</summary><ol><li>都是用便宜的程式擋下壞的輸出，避免浪費後面的呼叫。Gate 在線上執行，擋的是一次回覆；第一層在上線前執行，擋的是一個版本。同一條規則常常兩邊都能用。</li><li>v3。總分和目前版本一樣是 3/4，但「找不到訂單」從會變成不會。</li><li>放在第二層，用來確認你沒有只針對看過的題目修改。它的結果不要拿來改 prompt，否則就不再是「保留」的了。</li></ol></details>
+
+<h2>接下來</h2>
+<p>飛輪的第二步是「找出問題」，這課只用一句話帶過。但要讀哪些 trace？讀的時候記什麼？寫了 80 則筆記之後，怎麼變成一張可以排優先順序的表？下一課 <a href="05-error-analysis-and-coding.html">M3-05</a> 就在做這件事，它也是整個單元最值得花時間的一步。</p>
+<p><b>打開你的專案，找一條寫在 prompt 裡的「絕對不可以」</b>，把它改寫成一行 assertion，貼給我，我來幫你想它會漏掉什麼。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Hamel Husain〈<a href="https://hamel.dev/blog/posts/evals/">Your AI Product Needs Evals</a>〉（2024-03-29），以及〈<a href="https://hamel.dev/blog/posts/evals-faq/">AI Evals: Everything You Need to Know</a>〉關於最小設置與 eval-driven development 的問答。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "v2：第一層擋下": { steps: [
+    ["code", "硬性檢查 4 題：「找到一筆」的回覆有內部編號"],
+    ["code", "停。沒有呼叫評分模型"]],
+    sum: "問了模型 0 次。評分模型其實會給它全部通過。" },
+  "v3：第二層擋下": { steps: [
+    ["code", "硬性檢查全部通過"],
+    ["model", "評分：找到多筆，通過（原本沒過）"],
+    ["model", "評分：找不到，沒過。訂單不存在，卻說很快就到"],
+    ["code", "和目前版本逐題比較：退步 1 題，停"]],
+    sum: "3/4 對 3/4。總分看不出來，逐題比較才看得到。" },
+  "v4：第三層回滾": { steps: [
+    ["code", "硬性檢查全部通過"],
+    ["model", "評分：4 題全過"],
+    ["code", "沒有退步，進入 A/B 測試"],
+    ["code", "解決 620 → 640，轉真人 150 → 230"],
+    ["code", "護欄變差，回滾"]],
+    sum: "離線滿分，使用者卻受不了一直被反問。把這些對話加進題組。" },
+  "v5：上線": { steps: [
+    ["code", "硬性檢查全部通過"],
+    ["model", "評分：4 題全過"],
+    ["code", "解決 620 → 690，轉真人 150 → 140"],
+    ["code", "目標變好，護欄沒有變差，上線"]],
+    sum: "四題的回覆和 v4 完全相同。只有真實流量分得出來。" }
+});
+quiz(document.getElementById("quiz"), ["第一層：assertion", "第二層：真人與模型評估", "第三層：A/B 測試"], [
+  { q: "回覆必須是合法的 JSON，而且有 action 欄位。", a: 0, why: "程式就能判斷，便宜又準。每次修改都跑。" },
+  { q: "客人很生氣時，回覆有沒有先回應他的感受？", a: 1, why: "需要理解語意，程式判斷不了。由真人標註，再讓校準過的模型幫忙。" },
+  { q: "新的開場白，會不會讓更多人把問題問完？", a: 2, why: "這是真實使用者的行為，離線的題目回答不了。" },
+  { q: "回覆裡不可以出現競爭對手的名字，名單有 12 個。", a: 0, why: "有固定名單，用字串比對就好。這也是可以先寫 eval 的那種明確規則。" },
+  { q: "新版本從 80/100 變成 86/100，其中 3 題原本會、現在不會。下一步是？", options: ["上線，淨賺 6 題", "先看那 3 題是什麼，並重跑確認是不是真的退步", "放棄這個版本"], a: 1, why: "3 題可能是無關緊要的措辭，也可能是退款金額算錯。總分不會告訴你。" },
+  { q: "新產品剛做出來，每週約 40 位使用者。最適合現在做的是？", options: ["挑一個評估平台，把內建的分數都打開", "設計 A/B 測試", "把已知的硬性規定寫成 assertion，每次大改後讀 20 到 50 筆輸出"], a: 2, why: "人數太少，A/B 測試看不出差別；內建分數不知道你的產品怎樣算失敗。" },
+  { q: "修 bug 時發現模型常把「下週三」算錯。飛輪的下一步是什麼？", options: ["修好之後，加一題回歸測試", "修好就可以關掉 ticket", "換一個更強的模型"], a: 0, why: "沒有留下測試，下次改 prompt 時它會悄悄回來，你又要重新發現一次。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</body></html>

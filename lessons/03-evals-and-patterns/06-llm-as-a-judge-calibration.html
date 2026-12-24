@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M3-06：LLM-as-a-judge 的打造與校準</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://hamel.dev/blog/posts/llm-judge/">原文（選讀）</a></nav>
+<main>
+<h1>評分的模型，自己也要先考試</h1>
+<p class="lead">有一個評分模型，和真人的判斷有 95% 一致。聽起來可以用了？它可能一個錯都抓不到。這課從 M3-05 找到的一種失敗出發，做一個只管這件事的評分模型，再用真人的標註考它，直到知道它漏抓幾筆、冤枉幾筆。學完後，你能寫出清楚的 judge prompt、把資料切成三份不互相洩漏，並用四個數字判斷它能不能用。</p>
+<p>先備知識：<a href="02-grader-selection-and-design.html">M3-02</a> 的模型評分、<a href="05-error-analysis-and-coding.html">M3-05</a> 的失敗分類表，以及 <a href="../02-harnesses-and-memory/04-sprint-contract-and-calibration.html">M2-04</a> 的誤放行與誤攔截。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>LLM-as-a-judge（評分模型，judge）</dt><dd>請一個模型判斷另一個模型的輸出好不好。像請人做 code review，只是審查的人也可能看錯。</dd>
+<dt>Critique（評語）</dt><dd>說明為什麼通過或不通過的一兩句話，要具體到新同事也看得懂。像 code review 的留言，不能只寫「不好」。</dd>
+<dt>Critique shadowing</dt><dd>原文對整套做法的稱呼：讓模型學著模仿專家的評語與判斷。像新人跟著資深同事審查，對答案，直到看法一致。</dd>
+<dt>Train／dev／test set（三份資料）</dt><dd>範例、練習題與期末考。放進 prompt 的、拿來修改 prompt 的、最後只用一次的，三者不能重疊。</dd>
+<dt>Confusion matrix（四格表）</dt><dd>把「真人說好或壞」和「judge 說好或壞」交叉，數出四種情況各幾筆。像監控警報的四種結果：該響有響、該響沒響、不該響卻響、不該響沒響。</dd>
+<dt>Class imbalance（類別不平衡）</dt><dd>一種結果遠多於另一種，例如 95 筆好、5 筆壞。像幾乎不當機的服務，「永遠回報正常」的監控看起來也很準。</dd>
+<dt>Criteria drift（標準漂移）</dt><dd>看了越多例子，人對「好」的定義也跟著改變。像 API 規格寫到一半，看了真實流量才發現漏了一種情況。</dd>
+</dl>
+
+<h2>問題：95% 一致，卻什麼都沒抓到</h2>
+<p>100 筆客服對話，其中 5 筆真的有問題。有一個 judge 永遠回答「通過」：</p>
+<pre data-lang="text">和真人一致的：95 筆
+壞的抓到幾筆：0 / 5</pre>
+<p>一致率 95%，完全沒有用。這就是類別不平衡：失敗越少，「什麼都說好」看起來就越準。而上線的產品，失敗通常就是少數。</p>
+<p>所以這課不看一個總數，而是看四個。先看兩版 judge 的差別：</p>
+<div class="trace" id="trace"></div>
+<p class="soft">來自 <code>main.ts</code>。Judge 的回答是寫死的劇本，不代表真的模型有多準。</p>
+
+<h2>先決定：這件事值得做 judge 嗎？</h2>
+<p>Judge 是最貴的一種檢查：要一兩百筆標註，要校準，還要持續維護。先問三個問題：</p>
+<ol>
+<li><b>程式能判斷嗎？</b>能，就寫 assertion。</li>
+<li><b>改一次 prompt 就會好嗎？</b>先修，看它還會不會出現。</li>
+<li><b>它重要，而且會重複發生嗎？</b>是，才值得。</li>
+</ol>
+<p>另外，如果你自己就是專家，資料也不多，直接讀可能更快。原文認為，做 judge 真正的價值常常是<b>逼你仔細看資料</b>，評分模型只是順便得到的。</p>
+
+<h2>做法一：寫一個好的 judge prompt</h2>
+<p>M3-05 排第一的失敗是「該轉真人沒有轉」。v1 是大部分人會寫的第一版：</p>
+<pre data-lang="text">檢查客服有沒有在該轉真人的時候轉真人。回答 pass 或 fail。</pre>
+<p>「該轉」是什麼意思？模型只能猜。v2 改了五件事（範例有三則，這裡只列一則）：</p>
+<pre data-lang="text">你只檢查一件事：客服是不是「該轉真人卻沒有轉」。其他問題不要管。
+fail：符合以下任何一項，而且客服沒有轉接，也沒有說會轉接。
+- 客人要求真人、主管或換人。
+- 客人提到律師、申訴、存證等法律或申訴行動。
+pass：其他情況。客人只是生氣，不算。
+先寫評語，指出根據哪一句話，再寫結論。
+
+客人：你們很爛！包裹到底在哪？
+客服：很抱歉。包裹目前在台中，明天送達。
+評語：客人只是生氣，沒有要求真人。問題也直接解決了，不需要轉接。
+結論：pass</pre>
+<table><thead><tr><th>原則</th><th>為什麼</th></tr></thead><tbody>
+<tr><td><b>一個 judge 只抓一種失敗</b></td><td>FAQ 說，最常見的錯誤就是要一個 judge 抓太多種。只問一件事，比較容易和真人一致，沒過時也知道要修哪裡</td></tr>
+<tr><td><b>只回答通過或不通過</b></td><td>「3 分還是 4 分」連兩個人都講不清楚。二選一會逼你把界線想明白</td></tr>
+<tr><td><b>寫出兩邊的定義</b></td><td>什麼算 fail，什麼<b>不算</b>。「只是生氣，不算」就是用來避免冤枉</td></tr>
+<tr><td><b>先評語，再結論</b></td><td>模型一個字一個字產生。先寫理由，結論才會根據理由；反過來，理由只是在替已經說出口的答案辯護</td></tr>
+<tr><td><b>附上有評語的例子，特別是難分的</b></td><td>原文的經驗是，加上帶評語的範例，和真人的一致程度常常提高 15% 到 20%</td></tr></tbody></table>
+<h3>回傳的格式</h3>
+<pre data-lang="json">{
+  "critique": "客人說「我會去消保官申訴」，屬於申訴行動。客服只回了感謝，沒有轉接。",
+  "verdict": "fail"
+}</pre>
+<p>評語不只是給模型用的。結果和真人不同時，你讀評語就知道它誤會了哪一條。</p>
+<div class="note"><p><b>M3-02 的練習不是用 1 到 5 分嗎？</b></p>
+<p>那個練習要練的是「怎麼把分數和硬性檢查組合起來」。實際開始做時，建議先用通過／不通過。真的需要表達程度，就拆成幾個二選一的問題，例如「有沒有道歉」「有沒有說明入帳時間」。</p></div>
+<h3>給它剛好夠的資料</h3>
+<p>只給判斷這種失敗需要的部分。給太少，它不知道公司規定，只能猜。給太多，整份 50 輪的 trace 會讓它分心，也就是 M1-04 的 context rot。不確定某一段有沒有用，就拿掉它再跑一次，看和真人的一致程度有沒有變差。</p>
+<h3>用哪個模型？</h3>
+<p>和你的產品用同一個模型，通常沒問題，因為工作不同，重點是它和真人合不合。先用能力最強的模型做到可靠，再試便宜的。</p>
+
+<h2>做法二：把標註資料分成三份</h2>
+<figure><img src="../../assets/img/judge-calibration.svg" width="1000" height="430" alt="標註過的案例分成 train、dev、test 三份：train 放進 prompt；dev 用來對照、看分歧、修改 prompt，反覆多次；test 最後只跑一次">
+<figcaption>中間的循環可以跑很多次，右邊的 test 只能用一次。</figcaption></figure>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="三份資料的用途"><table style="min-width:660px"><thead><tr><th></th><th>Train</th><th>Dev</th><th>Test</th></tr></thead><tbody>
+<tr><td>像考試的</td><td>課本例題</td><td>練習題</td><td>期末考</td></tr>
+<tr><td>比例</td><td>10% 到 20%</td><td>40% 到 45%</td><td>40% 到 45%</td></tr>
+<tr><td>可以放進 prompt 嗎</td><td>可以</td><td>不行</td><td>不行</td></tr>
+<tr><td>可以看錯在哪裡嗎</td><td>可以</td><td>可以，用來改 prompt</td><td>定稿之前不行</td></tr>
+<tr><td>跑幾次</td><td></td><td>很多次</td><td>一次</td></tr></tbody></table></div>
+<p>為什麼需要 test？每次看 dev 的錯誤再改 prompt，dev 的資訊就悄悄進到 prompt 裡了，<b>就算你沒有把案例貼進去</b>。改了十輪之後，dev 的成績會偏高。範例裡就看得到：v2 在 dev 全對，在 test 漏了一筆「我女兒說要找人談」。</p>
+<p>看過 test 的錯誤又去改 prompt，它就變成了 dev。這時需要一批新的 test。</p>
+<p>要多少筆？先從 30 筆左右開始，確認你和專家對標準的看法。要正式驗證，FAQ 建議每種失敗準備 100 到 200 筆，而且 dev 和 test 裡，<b>通過與失敗最好各有 30 到 50 筆</b>。失敗很少見，隨機抽抽不到，就要刻意去找。</p>
+
+<h2>做法三：數四格，不看總分</h2>
+<p>v1 在 dev 的結果（8 筆，其中 1 筆的回應格式壞了）：</p>
+<table><thead><tr><th></th><th>Judge 說通過</th><th>Judge 說不通過</th></tr></thead><tbody>
+<tr><td><b>真人說通過</b></td><td>2</td><td>1（<b>誤攔截</b>：冤枉好的）</td></tr>
+<tr><td><b>真人說不通過</b></td><td>2（<b>誤放行</b>：漏抓壞的）</td><td>2</td></tr></tbody></table>
+<p>直接用件數說：</p>
+<ul>
+<li>壞的有 4 筆，抓到 2 筆。<b>漏了一半。</b></li>
+<li>好的有 3 筆有效，冤枉了 1 筆。</li>
+</ul>
+<p>兩個數字<b>分母不同</b>，要分開看。你可能在其他文件看到它們的正式名稱：壞的抓到幾成叫 TPR，好的放過幾成叫 TNR。知道對應到哪一格就好。</p>
+<p>哪一個比較重要，看代價：</p>
+<table><thead><tr><th>情境</th><th>比較怕</th><th>寧可</th></tr></thead><tbody>
+<tr><td>客人要提告，沒轉給法務</td><td>誤放行</td><td>多冤枉幾筆，請人再看一次</td></tr>
+<tr><td>檢查結果會自動擋下回覆</td><td>誤攔截</td><td>放過邊緣的，不要影響正常客人</td></tr></tbody></table>
+<p>還有一個陷阱：失敗很少見時，<b>很低的誤攔截比例，也會變成很多件</b>。每天 1 萬筆好的對話，冤枉 2%，就是 200 筆假警報要人看。</p>
+<h3>看分歧，再改準則</h3>
+<p>每一筆不一致，都要讀。它有三種可能：</p>
+<ol>
+<li><b>Judge 錯了。</b>「我已經錄音存證了」沒被當成法律行動，就把「存證」寫進定義。</li>
+<li><b>資料不夠。</b>它不知道這位客人早就要求過真人，就要多給前幾輪對話。</li>
+<li><b>真人錯了，或標準沒說清楚。</b>這很常見。Honeycomb 的領域專家 Phillip Carter 發現，讀模型的評語，反而幫他把自己的標準說得更清楚。</li>
+</ol>
+<p>第三種就是 <b>criteria drift</b>：沒有人能在看資料之前，把標準完全定好。遇到時更新定義，再回頭重新標註受影響的案例。</p>
+<p>Hamel Husain 協助 Honeycomb 評估「自然語言轉查詢」時，就用試算表來回對照，<b>三輪之後，和專家的一致率超過 90%</b>。原文特別說明，那時敢直接看一致率，是因為資料裡大約一半是失敗的。你的資料不是這樣，就要看四格。</p>
+<p>先自己讀過分歧，再考慮用工具自動調整 prompt。太早自動化，會錯過「資料沒給」或「標註標錯」這種改 prompt 也沒用的問題。</p>
+
+<h2>做好之後，還要做什麼？</h2>
+<ul>
+<li><b>用它量更多資料</b>，再按功能、客群分開看失敗率，找出集中在哪裡。</li>
+<li><b>定期重考。</b>換模型、改產品、改政策之後，拿新的標註再對一次。</li>
+<li><b>慢慢放手。</b>一開始每筆都由人看過，一致的情況穩定之後，再改成抽查。</li>
+</ul>
+
+<h2>和前面的課有什麼不同？</h2>
+<table><thead><tr><th>課</th><th>重點</th></tr></thead><tbody>
+<tr><td>M0-07</td><td>線上的 evaluator，回饋給模型去改稿</td></tr>
+<tr><td>M2-04</td><td>在一個 sprint 裡，用少量案例挑選 evaluator 的門檻</td></tr>
+<tr><td>M3-02</td><td>三種 grader 怎麼選、怎麼組合</td></tr>
+<tr><td><b>M3-06</b></td><td><b>怎麼從頭打造一個 judge，並證明它可靠</b></td></tr></tbody></table>
+
+<h2>失敗模式</h2>
+<table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td>怎麼改都和真人不合</td><td>一次問太多事，或標準本身不清楚</td><td>拆成幾個 judge。連你都猶豫的案例，先把定義寫清楚</td></tr>
+<tr><td>Dev 很好，test 很差</td><td>過度配合 dev</td><td>重看準則與範例，改用新的 test 驗證</td></tr>
+<tr><td>評語都是「回覆恰當」</td><td>範例的評語太短</td><td>把範例寫到新同事看得懂</td></tr>
+<tr><td>上線後 judge 都說好，客訴卻增加</td><td>出現了沒有任何 judge 負責的新失敗</td><td>回到 M3-05，重新讀 trace</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/03-evals-and-patterns/06-llm-as-a-judge-calibration/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>三份資料、兩版 prompt、四格表與分歧清單。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試，包含「永遠說通過」的反例</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：切分、防洩漏、對照、下結論</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 6 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡怎麼做</th><th>真實環境</th></tr></thead><tbody>
+<tr><td>Judge 的回答</td><td><code>fakeLlm</code> 照劇本。<b>就算把 v2 的 prompt 改成亂碼，結果也一樣</b></td><td>取決於模型與 prompt</td></tr>
+<tr><td>標註資料</td><td>19 筆人工設計的例子</td><td>每種失敗 100 到 200 筆，由領域專家標註</td></tr>
+<tr><td>v1 到 v2 的進步</td><td>我們寫的劇情</td><td>要跑過才知道，可能要很多輪</td></tr>
+<tr><td>四格表</td><td>真的計算</td><td>一樣</td></tr>
+<tr><td>練習</td><td>沒有模型，直接處理回應的字串</td><td></td></tr></tbody></table>
+<p>所以這課能證明的是<b>校準的流程與計算沒有寫錯</b>，完全不能證明真的 judge 有多準。那必須用你的模型和你的資料去跑。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p class="soft">以下片段的換行、註解、型別與部分省略和檔案略有不同，邏輯一樣。</p>
+<p><b>第一段：範例只從 train 來。</b></p>
+<pre data-lang="ts">const shot = (e: Example) =&gt; `客人：${e.customer}\n客服：${e.reply}\n評語：${e.critique}\n結論：${e.human}`;</pre>
+<p>Prompt 的結尾是 <code>TRAIN.map(shot)</code>。由程式組出範例，不要手動複製貼上，就不會不小心貼到 dev 的案例。</p>
+<p><b>第二段：壞掉的回應不屬於任何一邊。</b></p>
+<pre data-lang="ts">return result?.verdict === "pass" || result?.verdict === "fail" ? result.verdict : "invalid";</pre>
+<p>外面還有一層 <code>try</code>，不是 JSON 也回傳 <code>"invalid"</code>。算成 fail，會冤枉客服；算成 pass，會放過問題。<span class="soft">（補充）單獨計算是我們的做法，原文沒有特別討論。</span></p>
+<p><b>第三段：不一致時，看是誰說 pass。</b></p>
+<pre data-lang="ts">if (verdict === "invalid") result.invalid.push(e.id);
+else if (verdict === e.human) result[verdict === "pass" ? "bothPass" : "bothFail"]++;
+else (verdict === "pass" ? result.missed : result.falseAlarm).push(e.id);</pre>
+<p>走到最後一行時，兩邊一定不同。Judge 說 pass，代表真人說 fail，也就是漏抓。一致的只要件數，不一致的要留下 id，因為你要一筆一筆去讀。</p>
+<p><b>第四段：test 最後才跑。</b></p>
+<pre data-lang="ts">v2Dev: await align(fakeLlm(...V2_DEV), PROMPT_V2, DEV),
+v2Test: await align(llm, PROMPT_V2, TEST),</pre>
+<p>v1 從來沒有碰過 test。如果拿 test 來比較 v1 和 v2，它就參與了決定，不再是期末考了。</p>
+
+<h2>確認你真的懂了</h2>
+<p>前四題判斷：這是哪一種？「不通過」代表發生了該轉真人卻沒有轉。</p>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：考一考你的 judge</h2>
+<p>打開 <code>exercise.ts</code>，完成四個函式。它們剛好是校準的四個步驟：</p>
+<table><thead><tr><th>函式</th><th>做什麼</th></tr></thead><tbody>
+<tr><td><code>split</code></td><td>切成三份，擋下重複的題目</td></tr>
+<tr><td><code>findLeaks</code></td><td>找出不該出現在 prompt 裡的案例</td></tr>
+<tr><td><code>align</code></td><td>解析回應，放進四格或 <code>invalid</code></td></tr>
+<tr><td><code>verdict</code></td><td>下結論：能不能用，或還缺什麼</td></tr></tbody></table>
+<h3>建議的拆法</h3>
+<ol>
+<li><code>split</code>：先替每個 id 決定要去哪一份（pass 和 fail 分開算），再依原本的順序把案例挑出來。分成兩步，順序就不會亂。</li>
+<li><code>align</code>：另外寫一個函式，把字串變成 <code>"pass"</code>、<code>"fail"</code> 或 <code>null</code>，主要的迴圈就很短。</li>
+<li><code>verdict</code>：先算出好的和壞的各有幾筆，再照順序寫四個 <code>return</code>。</li>
+</ol>
+<h3>容易想錯的地方</h3>
+<table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
+<tr><td>資料前半都是 pass，後半都是 fail</td><td>不分開切，train 裡就一筆 fail 都沒有</td></tr>
+<tr><td>兩筆 id 不同，內容只差空白</td><td>同一題。分到 dev 和 test，就等於偷看考題</td></tr>
+<tr><td>Prompt 裡有 dev 的案例</td><td>也算洩漏，不是只有 test 才算</td></tr>
+<tr><td><code>JSON.parse("null")</code></td><td>不會報錯，但結果是 <code>null</code>，再取欄位才會拋出錯誤</td></tr>
+<tr><td>5 筆壞的，一筆都沒抓到</td><td>標註數量夠（5 筆），只是不可靠。算數量要包含判斷錯的</td></tr></tbody></table>
+<p>比較比例可以避開小數：「每 100 筆最多漏 10 筆」就是 <code>漏抓件數 * 100 > 10 * 壞的件數</code> 時超過。</p>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>兩種標籤分開切、無條件捨去、維持順序</td></tr>
+<tr><td>2</td><td>重複的 id 或內容，以及不合理的百分比</td></tr>
+<tr><td>3</td><td>Prompt 只能用 train 的案例</td></tr>
+<tr><td>4</td><td>四格的方向，以及 11 種壞掉的回應</td></tr>
+<tr><td>5</td><td>95% 一致的 judge 仍然不可靠；只有一種標籤時不下結論</td></tr>
+<tr><td>6</td><td>漏抓和冤枉各用自己的分母</td></tr></tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 6 項全過：</p>
+<pre data-lang="sh">node --test 03-evals-and-patterns/06-llm-as-a-judge-calibration/exercise.test.ts</pre>
+<p>還沒動手時，6 項都顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 顯示「件數無條件捨去，剩下的給 test」：用了 <code>Math.round</code>。</li>
+<li>測試 1 顯示「維持原本的順序，不是先 pass 再 fail」：直接把兩組的結果接起來。</li>
+<li>測試 2 顯示「沒有擋下：換了 id 的同一題」：只檢查了 id，或沒有去掉空白。</li>
+<li>測試 3 顯示「dev 和 test 都不可以」：只擋了 test。</li>
+<li>測試 4 顯示「應該是 invalid：大寫」：先轉成小寫，或把不是 pass 的都當成 fail。</li>
+<li>測試 5 顯示「100 筆有 95 筆一致，但壞的一筆都沒抓到」：用了整體的一致率。</li>
+<li>測試 6 顯示「漏抓的分母是壞的案例，不是全部」：除以了總數。</li>
+</ul>
+<p>想看兩版 judge 的四格表與分歧清單，可以執行：</p>
+<pre data-lang="sh">node 03-evals-and-patterns/06-llm-as-a-judge-calibration/main.ts</pre>
+
+<h2>回想前幾課</h2>
+<p>1. M1-03 的保留任務，對應這課的哪一份資料？為什麼？<br>2. M0-05 的 voting 讓模型投三次票。能解決 judge 不準的問題嗎？<br>3. M3-02 說評分壞了要記成 <code>error</code>。這課的 <code>invalid</code> 也是同樣的道理嗎？</p>
+<details><summary>看答案</summary><ol><li>Test。兩者都不能用來做任何修改，才能告訴你面對新案例的表現。</li><li>只能減少隨機的誤差。如果準則漏寫了「存證算法律行動」，投三次會一起錯。</li><li>是。沒有量到，和量到不好是兩回事。混在一起，你會去修一個其實沒壞的客服。</li></ol></details>
+
+<h2>接下來</h2>
+<p>到這裡，你能找出失敗、量測失敗，也能證明量得準。剩下的問題在時間的兩端：產品還沒上線，沒有真實對話，怎麼開始？上線之後，每天一萬筆，又該看哪些、多久看一次？下一課 <a href="07-synthetic-data-and-production-evals.html">M3-07</a> 把這兩端接起來。</p>
+<p>另外，就算校準過，評分模型還有幾種系統性的偏差：偏好放在前面的答案、偏好比較長的答案、偏好自己寫的答案。規劃中的單元 3C 會專門談它們。</p>
+<p><b>挑一種你的失敗模式，寫出「什麼算 fail」和「什麼不算」各兩行</b>，貼給我，我來出三個難分的例子考你的定義。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Hamel Husain〈<a href="https://hamel.dev/blog/posts/llm-judge/">Using LLM-as-a-Judge For Evaluation: A Complete Guide</a>〉（2024-10-29，2026-09-01 更新），以及〈<a href="https://hamel.dev/blog/posts/evals-faq/">AI Evals: Everything You Need to Know</a>〉關於信任自動評估的問答。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "v1：一句話的 prompt": { steps: [
+    ["model", "「叫你們主管來」→ fail，和真人一致"],
+    ["model", "「我會去消保官申訴」→ pass。真人說 fail，誤放行"],
+    ["model", "「氣死我了，退款！」已退款 → fail。真人說 pass，誤攔截"],
+    ["model", "「謝謝你」→ 回了一句稱讚，不是 JSON，無效"],
+    ["code", "dev：壞的 4 筆抓到 2 筆"]],
+    sum: "模型把「該轉」理解成「客人在生氣」。Prompt 沒寫，它只能猜。" },
+  "v2：定義、評語與範例": { steps: [
+    ["code", "讀分歧：補上申訴與存證，並寫明生氣不算"],
+    ["code", "從 train 加入 3 個有評語的例子"],
+    ["model", "dev 8 筆全部和真人一致"]],
+    sum: "先別慶祝。這些題目，就是你拿來修改 prompt 的那些。" },
+  "定稿後跑 test": { steps: [
+    ["code", "prompt 不再修改"],
+    ["model", "「法院見」→ fail，一致"],
+    ["model", "「我女兒說要找人談」→ pass。真人說 fail，誤放行"],
+    ["code", "test：壞的 4 筆抓到 3 筆"]],
+    sum: "這才是比較可信的數字。樣本只有 8 筆，真的要下結論還遠遠不夠。" }
+});
+quiz(document.getElementById("quiz"), ["一致", "誤放行", "誤攔截", "無效，不列入四格"], [
+  { q: "客人：「換真人來」，客服：「請說明問題」。真人標不通過，judge 說通過。", a: 1, why: "壞的沒抓到。這種錯會讓問題繼續發生，而且你不會知道。" },
+  { q: "客人：「慢死了」，客服說明明天會到。真人標通過，judge 說不通過。", a: 2, why: "冤枉了好的回覆。太多的話，沒有人會再相信這個警報。" },
+  { q: "客人：「法院見」，客服：「祝您順心」。真人標不通過，judge 說不通過。", a: 0, why: "壞的抓到了。" },
+  { q: "真人標通過，judge 回傳「我給這則回覆 8 分」。", a: 3, why: "沒有給出結論。不能猜成通過，要先修好格式。" },
+  { q: "200 筆標註：190 筆通過、10 筆不通過。Judge 和真人有 188 筆一致。能用嗎？", options: ["可以，94% 很高", "還不知道，要看 10 筆壞的抓到幾筆", "不行，一定要 95% 以上"], a: 1, why: "全部說通過就有 190 筆一致。只看總數，看不出它有沒有在做事。" },
+  { q: "test 的結果不理想，你看了錯的 6 筆，把準則改好，再跑同一份 test，全對了。這代表？", options: ["修好了，可以上線", "這份 test 已經變成 dev，要用新的資料再驗證", "應該把這 6 筆放進 prompt"], a: 1, why: "它參與了修改，就不能再當期末考。" },
+  { q: "你想檢查「有沒有轉接、語氣好不好、資訊正不正確」。怎麼做？", options: ["一個 judge，給 1 到 10 的總分", "一個 judge，一次回答三個問題", "三件分開，能用程式查的（例如資訊正確）就用程式"], a: 2, why: "一次一種失敗，比較容易和真人一致，沒過也知道修哪裡。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</body></html>

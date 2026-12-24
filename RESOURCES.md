@@ -26,8 +26,14 @@
   工具定義的現行官方建議。用於：M0-09、M1-01，查證命名與說明的寫法。
 - [Demystifying evals for AI agents（Anthropic，2026-01-09）](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)
   agent 評估的結構、grader 的選擇與起步路線。單元 3A 的主線。用於：M0-10，以及 M3-01 到 M3-03。
-- [AI Evals FAQ（Hamel Husain）](https://hamel.dev/blog/posts/evals-faq/)
-  給工程師與 PM 的 evals 實務問答。用於：M0-10 的錯誤分析。
+- [Your AI Product Needs Evals（Hamel Husain，2024-03-29）](https://hamel.dev/blog/posts/evals/)
+  三層評估與改善循環。單元 3B 的主線之一。用於：M3-04。
+- [Using LLM-as-a-Judge For Evaluation（Hamel Husain，2024-10-29，2026-09-01 更新）](https://hamel.dev/blog/posts/llm-judge/)
+  和領域專家一起打造評分模型的步驟。單元 3B 的主線之一。用於：M3-06。
+- [A Field Guide to Rapidly Improving AI Products（Hamel Husain，2025-03-24）](https://hamel.dev/blog/posts/field-guide/)
+  錯誤分析的真實案例，以及用實驗規劃路線圖。單元 3B 的主線之一。用於：M3-05、M3-07。
+- [AI Evals: Everything You Need to Know（Hamel Husain、Shreya Shankar，2026-09-18，2026-11-28 更新）](https://hamel.dev/blog/posts/evals-faq/)
+  給工程師與 PM 的 evals 實務問答。單元 3B 的主線之一。用於：M0-10 的錯誤分析、M3-04 到 M3-07，以及 Evals 常見問題速查。
 - [Claude API errors（Claude Platform Docs）](https://platform.claude.com/docs/en/api/errors)
   錯誤代碼與 SDK 的重試規則。用於：M0-00，以及決定哪些失敗要自己處理。
 - [OpenTelemetry with the Anthropic SDK（Claude Platform Docs）](https://platform.claude.com/docs/en/manage-claude/opentelemetry/sdk)
@@ -73,8 +79,7 @@
 
 還沒整合進課程的來源：
 
-- 單元 3B（下一個）：Hamel Husain 的 evals 系列，[Your AI Product Needs Evals](https://hamel.dev/blog/posts/evals/)（2024-03-29）、[Using LLM-as-a-Judge For Evaluation](https://hamel.dev/blog/posts/llm-judge/)（2024-10-29）、[A Field Guide to Rapidly Improving AI Products](https://hamel.dev/blog/posts/field-guide/)（2025-03-24）、[AI Evals FAQ](https://hamel.dev/blog/posts/evals-faq/)（2026-09-18）
-- 單元 3C：[Patterns for Building LLM-based Systems & Products](https://eugeneyan.com/writing/llm-patterns/)（Eugene Yan，2023-07-30）
+- 單元 3C（下一個）：[Patterns for Building LLM-based Systems & Products](https://eugeneyan.com/writing/llm-patterns/)（Eugene Yan，2023-07-30）
 
 ## Wisdom (Communities)
 

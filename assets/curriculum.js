@@ -122,7 +122,17 @@ const CURRICULUM = {
             { code: "M3-03", title: "考場沒清乾淨，分數就不算數", short: "各類 agent 的評估與路線", summary: "每次從乾淨的環境開始、四類 agent 各檢查什麼，以及從零建置的步驟", path: "lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html", codePath: "code/03-evals-and-patterns/03-agent-type-evals-and-roadmap" },
           ],
         },
-        { code: "3B", title: "Hamel Husain 的 evals 系列與 AI Evals FAQ（2026/09）", sourceUrl: "https://hamel.dev/blog/posts/evals-faq/", lessons: [] },
+        {
+          code: "3B",
+          title: "Hamel Husain：evals 三部曲與 AI Evals FAQ（2024/03–2026/09）",
+          sourceUrl: "https://hamel.dev/blog/posts/evals-faq/",
+          lessons: [
+            { code: "M3-04", title: "改了 prompt，怎麼知道真的變好？", short: "三層評估與改善飛輪", summary: "便宜的檢查先跑、逐題和目前版本比較，再把線上的失敗接回來", path: "lessons/03-evals-and-patterns/04-eval-flywheel-and-three-levels.html", codePath: "code/03-evals-and-patterns/04-eval-flywheel-and-three-levels" },
+            { code: "M3-05", title: "先讀完再分類，分完再決定要量什麼", short: "錯誤分析", summary: "從逐筆讀 trace、寫筆記，到歸類、計數，找出最該修的失敗", path: "lessons/03-evals-and-patterns/05-error-analysis-and-coding.html", codePath: "code/03-evals-and-patterns/05-error-analysis-and-coding" },
+            { code: "M3-06", title: "評分的模型，自己也要先考試", short: "Judge 的打造與校準", summary: "寫一個只抓一種失敗的 judge，用三份標註資料與四格件數驗證它", path: "lessons/03-evals-and-patterns/06-llm-as-a-judge-calibration.html", codePath: "code/03-evals-and-patterns/06-llm-as-a-judge-calibration" },
+            { code: "M3-07", title: "沒有使用者也能開始，有了使用者更不能停", short: "合成資料與線上評估", summary: "有結構地產生題目、挑選線上紀錄，並決定每個 eval 多久跑一次", path: "lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html", codePath: "code/03-evals-and-patterns/07-synthetic-data-and-production-evals" },
+          ],
+        },
         { code: "3C", title: "Eugene Yan：Patterns for Building LLM-based Systems & Products（2023/07）", sourceUrl: "https://eugeneyan.com/writing/llm-patterns/", lessons: [] },
       ],
     },
@@ -130,6 +140,7 @@ const CURRICULUM = {
   reference: [
     { title: "Pattern 速查表", summary: "要選架構或設計工具時看這張", path: "reference/patterns.html" },
     { title: "術語表", summary: "課程用語的定義", path: "reference/glossary.html" },
+    { title: "Evals 常見問題速查", summary: "做評估時卡住，來這裡找答案", path: "reference/evals-faq.html" },
     // GitHub Pages 不會把 .md 轉成網頁，所以連到 GitHub 上的版本
     { title: "延伸資源", summary: "每一課的來源、官方文件與社群", url: "https://github.com/VagrantPi/learn-agent/blob/main/RESOURCES.md" },
   ],

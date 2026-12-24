@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 430" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="430" fill="#fff"/>
+<rect x="20" y="30" width="240" height="90" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="140" y="70.5" font-weight="700" fill="#33342f">真人標註的案例</text><text x="140" y="97.5" font-size="17" fill="#5b5d54">通過與失敗都要夠</text>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M262 75H342"/><path d="M302 75V215H342"/><path d="M302 215V355H342"/></g>
+<rect x="350" y="30" width="220" height="90" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="460" y="70.5" font-weight="700" fill="#33342f">Train 10–20%</text><text x="460" y="97.5" font-size="17" fill="#5b5d54">放進 prompt 當範例</text>
+<rect x="350" y="170" width="220" height="90" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="460" y="210.5" font-weight="700" fill="#5a4fae">Dev 40–45%</text><text x="460" y="237.5" font-size="17" fill="#5b5d54">對照 judge 與真人</text>
+<rect x="350" y="310" width="220" height="90" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="460" y="350.5" font-weight="700" fill="#b8431f">Test 40–45%</text><text x="460" y="377.5" font-size="17" fill="#5b5d54">定稿後只跑一次</text>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M572 75H672"/><path d="M572 215H672"/><path d="M820 168V127"/><path d="M672 95H620V200H577"/><path d="M572 355H672"/></g>
+<rect x="680" y="30" width="290" height="90" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="825" y="70.5" font-weight="700" fill="#3f7a1d">Judge prompt</text><text x="825" y="97.5" font-size="17" fill="#5b5d54">定義、評語、範例</text>
+<rect x="680" y="170" width="290" height="90" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="825" y="210.5" font-weight="700" fill="#5a4fae">讀分歧，改準則</text><text x="825" y="237.5" font-size="17" fill="#5b5d54">誤放行、誤攔截</text>
+<rect x="680" y="310" width="290" height="90" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="825" y="350.5" font-weight="700" fill="#33342f">最後的四格件數</text><text x="825" y="377.5" font-size="17" fill="#5b5d54">決定能不能用</text>
+</svg>
