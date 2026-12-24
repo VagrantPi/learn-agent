@@ -449,6 +449,34 @@
 <dd><b>成本</b><span>呼叫次數變成兩倍，不一致的還要真人看。</span></dd>
 <dd><b>課程</b><span><a href="../lessons/03-evals-and-patterns/10-judge-biases-and-llm-patterns.html">M3-10</a></span></dd>
 </dl>
+<h2>規模化與部署</h2>
+<p>假設每個部分都會壞，再決定哪些不能丟。</p>
+<dl class="glossary">
+<dt id="p-decouple-sandbox">Harness 與 sandbox 解耦</dt>
+<dd><b>定義</b><span>把紀錄、呼叫模型的迴圈、執行程式的環境分成三個部分。sandbox 對 harness 來說只是一個工具，用到才建立，壞了就換。</span></dd>
+<dd><b>後端類比</b><span>無狀態的 API server，加上外部的 event store 與用完就丟的 worker。</span></dd>
+<dd><b>適合</b><span>長時間的工作、會執行模型寫的程式，或環境準備很慢。</span></dd>
+<dd><b>不要用</b><span>單人的本機工具、幾秒就做完的工作。掛了重跑比較便宜。</span></dd>
+<dd><b>失敗時</b><span>sandbox 一直重建，先看是哪個工具弄壞它，並設定重建上限。</span></dd>
+<dd><b>成本</b><span>多了網路呼叫與要顧好的紀錄儲存，除錯要看三個地方。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/04-scaling-and-deployment/01-decoupling-harness-and-sandbox.html">M4-01</a></span></dd>
+<dt id="p-event-replay">事件紀錄與重播</dt>
+<dd><b>定義</b><span>每件事發生後立刻寫入只能新增的紀錄。當機後從頭讀一次，算出下一步；有副作用的動作，用紀錄產生的 key 避免重複。</span></dd>
+<dd><b>後端類比</b><span>Event sourcing，加上付款 API 的 idempotency key。</span></dd>
+<dd><b>適合</b><span>中斷後要接續，而且有退款、寄信這種不能做兩次的動作。</span></dd>
+<dd><b>不要用</b><span>整份工作可以安全地重來，或工具全是唯讀的。</span></dd>
+<dd><b>失敗時</b><span>發生重複，檢查 key 是不是每次重新產生。序號不連續就停下來，不要猜。</span></dd>
+<dd><b>成本</b><span>紀錄只增不減，要規劃保存期限與個資刪除。外部服務也要支援去除重複。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/04-scaling-and-deployment/01-decoupling-harness-and-sandbox.html">M4-01</a>、<a href="../lessons/04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02</a></span></dd>
+<dt id="p-credential-isolation">憑證隔離</dt>
+<dd><b>定義</b><span>金鑰不進 sandbox。由外面的代理檢查目的地，再加上真的金鑰，並遮罩回應。</span></dd>
+<dd><b>後端類比</b><span>API gateway 替內部服務加上對外的憑證。</span></dd>
+<dd><b>適合</b><span>sandbox 會執行模型寫的程式，又需要呼叫外部服務。</span></dd>
+<dd><b>不要用</b><span>工具都是你自己寫的伺服器端函式，模型本來就碰不到金鑰。</span></dd>
+<dd><b>失敗時</b><span>金鑰外流，立刻更換，再查 log、回應與網址比對。它擋不住用合法請求做錯的事，仍然需要上限與核准。</span></dd>
+<dd><b>成本</b><span>多一個所有請求都要經過的服務，它掛了，工具就全部失效。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02</a></span></dd>
+</dl>
 <h2>上線前檢查</h2>
 <ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>
 </main><script src="../assets/curriculum.js"></script><script src="../assets/progress.js"></script><script src="../assets/nav.js"></script><script src="../assets/install.js"></script>

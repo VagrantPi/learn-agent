@@ -9,7 +9,7 @@
 - 沒串過 LLM API，從 [M0-00 LLM API 與 tool_use](lessons/00-foundations/00-llm-api-basics.html) 開始，後面每一課都建立在它上面
 - 遇到不認識的詞，查[術語表](reference/glossary.html)，每個詞都有白話定義、後端類比與出處
 
-目前所有已上線的課程（共 36 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-10），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)與 [Evals 常見問題速查](reference/evals-faq.html)，都已符合這個標準。
+目前所有已上線的課程（共 38 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-10、M4-01 到 M4-02），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)與 [Evals 常見問題速查](reference/evals-faq.html)，都已符合這個標準。
 
 ## 怎麼上課
 
@@ -121,14 +121,26 @@ FAQ 另外整理成 [Evals 常見問題速查](reference/evals-faq.html)，方�
 
 Module 3 的三個單元（3A、3B、3C）都已完成。
 
+### Module 4：後端規模化與部署邊界
+
+單元 4A 的來源是〈[Scaling Managed Agents: Decoupling the brain from the hands](https://www.anthropic.com/research/managed-agents)〉（Anthropic，2026-04-08）。憑證佔位符的做法另外參考 [Claude Managed Agents 的 Vaults 文件](https://platform.claude.com/docs/en/managed-agents/vaults)。
+
+| 課 | 程式 | 對應原文 |
+|---|---|---|
+| M4-01 [大腦與雙手分離](lessons/04-scaling-and-deployment/01-decoupling-harness-and-sandbox.html) | `code/04-scaling-and-deployment/01-decoupling-harness-and-sandbox/` | Don't adopt a pet、Decouple the brain from the hands、Many brains, many hands |
+| M4-02 [事件重播與憑證隔離](lessons/04-scaling-and-deployment/02-event-log-recovery-and-credentials.html) | `code/04-scaling-and-deployment/02-event-log-recovery-and-credentials/` | The security boundary、The session is not Claude's context window |
+
 ### Roadmap
 
 以下尚未開始：
 
 Module 4：後端規模化與部署邊界
 
-- 單元 4A（下一個）：[Scaling Managed Agents: Decoupling the brain from the hands](https://www.anthropic.com/research/managed-agents)（Anthropic，2026-04-08）
-- 單元 4B（選修）：[Building agents with the Claude Agent SDK](https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk)（Anthropic，2025-09-29）
+- 單元 4B（下一個，選修）：[Building agents with the Claude Agent SDK](https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk)（Anthropic，2025-09-29）
+
+Module 5：AI 應用安全與威脅建模
+
+- [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/)、[OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/)、Cybersecurity Evals
 
 複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)
 
@@ -185,6 +197,8 @@ M3-01、M3-02 的 agent 與評分模型照劇本回覆，M3-03 的三種 agent �
 M3-04 到 M3-07 的 trace、標註與線上數字都是人工設計的示範值，評分模型照劇本回覆。它們驗證的是閘門、計數、校準與抽樣的規則，不能證明真的 judge 有多準。
 
 M3-08 的快取在記憶體裡，相似度只比對共用的字，不是 embedding。M3-09 的護欄用簡單的規則，擋不住真的攻擊。M3-10 的評分偏差是寫進劇本的，不是量測結果。
+
+M4-01、M4-02 的 sandbox、網路、vault 與付款服務都是記憶體裡的函式，沒有真的隔離、TLS 或分散式鎖。它們驗證的是接續、去除重複與網址檢查的規則，不能證明隔離安全，也不能證明速度變快。
 
 在 `code/` 執行全部測試：`npm run typecheck && npm test && npm run test:solutions`
 

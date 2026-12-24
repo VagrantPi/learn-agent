@@ -82,13 +82,21 @@
   四層記憶、什麼值得記，以及在背景整理記憶。單元 2C 的主線。用於：M2-05 到 M2-07。
 - [Cookbook: Dreaming with a dynamic workflow（Anthropic）](https://platform.claude.com/cookbook/managed-agents-cma-dreaming-with-a-dynamic-workflow)
   背景整理的範例實作。用於：M2-07 之後，用真的模型試一次。
+- [Scaling Managed Agents: Decoupling the brain from the hands（Anthropic，2026-04-08）](https://www.anthropic.com/research/managed-agents)
+  把紀錄、harness 與 sandbox 分開的理由與介面。單元 4A 的主線。用於：M4-01、M4-02。
+- [Claude Managed Agents overview（Claude Platform Docs）](https://platform.claude.com/docs/en/managed-agents/overview)
+  上文架構的代管服務。用於：M4-01 之後，評估要自建還是用代管的。
+- [Events and streaming（Claude Platform Docs）](https://platform.claude.com/docs/en/managed-agents/events-and-streaming)
+  代管服務的事件格式與讀取方式。用於：M4-02，對照自己設計的事件。
+- [Vaults（Claude Platform Docs）](https://platform.claude.com/docs/en/managed-agents/vaults)
+  憑證佔位符與允許的主機。用於：M4-02，查證現行做法。
 
 ## Roadmap
 
 還沒整合進課程的來源：
 
-- 單元 4A（下一個）：[Scaling Managed Agents: Decoupling the brain from the hands](https://www.anthropic.com/research/managed-agents)（Anthropic，2026-04-08）
-- 單元 4B（選修）：[Building agents with the Claude Agent SDK](https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk)（Anthropic，2025-09-29）
+- 單元 4B（下一個，選修）：[Building agents with the Claude Agent SDK](https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk)（Anthropic，2025-09-29）
+- Module 5：[OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/)、[OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/)、Cybersecurity Evals
 
 ## Wisdom (Communities)
 

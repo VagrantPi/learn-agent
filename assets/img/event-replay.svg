@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 480" font-family="PingFang TC,Noto Sans TC,Microsoft JhengHei,sans-serif" font-size="22" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#a3a294" stroke-width="1.6"/></marker></defs>
+<rect width="1000" height="480" fill="#fff"/>
+<text x="30" y="40" font-size="22" fill="#33342f" text-anchor="start" font-weight="700">第一台 harness</text>
+<rect x="30" y="60" width="200" height="90" rx="14" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="130.0" y="100.5" font-weight="700" fill="#3f7a1d">事件 1</text><text x="130.0" y="127.5" font-size="17" fill="#5b5d54">客人要求退款</text>
+<rect x="270" y="60" width="200" height="90" rx="14" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="370.0" y="100.5" font-weight="700" fill="#3f7a1d">事件 2</text><text x="370.0" y="127.5" font-size="17" fill="#5b5d54">模型要求 call_1</text>
+<rect x="510" y="60" width="220" height="90" rx="14" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="620.0" y="100.5" font-weight="700" fill="#b8431f">退款成功</text><text x="620.0" y="127.5" font-size="17" fill="#5b5d54">還沒寫進紀錄</text>
+<rect x="790" y="60" width="180" height="90" rx="14" fill="#fbefec" stroke="#eea48d" stroke-width="2"/><text x="880.0" y="113.0" font-weight="700" fill="#b8431f">當機</text>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M232 105H264"/><path d="M472 105H504"/><path d="M732 105H784"/></g>
+<text x="30" y="212" font-size="22" fill="#33342f" text-anchor="start" font-weight="700">第二台 harness</text>
+<rect x="30" y="235" width="280" height="100" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="170.0" y="280.5" font-weight="700" fill="#5a4fae">重播事件 1、2</text><text x="170.0" y="307.5" font-size="17" fill="#5b5d54">call_1 沒有結果</text>
+<rect x="370" y="235" width="290" height="100" rx="14" fill="#f1f0fb" stroke="#bab2f7" stroke-width="2"/><text x="515.0" y="280.5" font-weight="700" fill="#5a4fae">用同一把 key 再要求</text><text x="515.0" y="307.5" font-size="17" fill="#5b5d54">session-a:call_1</text>
+<rect x="720" y="235" width="250" height="100" rx="14" fill="#eef4ea" stroke="#a9d394" stroke-width="2"/><text x="845.0" y="280.5" font-weight="700" fill="#3f7a1d">寫入事件 3</text><text x="845.0" y="307.5" font-size="17" fill="#5b5d54">上次的收據</text>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M312 285H364"/></g>
+<rect x="370" y="390" width="290" height="70" rx="14" fill="#f6f6f3" stroke="#d9dad2" stroke-width="2"/><text x="515.0" y="433.0" font-weight="700" fill="#33342f">付款服務：看過這把 key</text>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M515 337V384"/></g>
+<g fill="none" stroke="#a3a294" stroke-width="3" marker-end="url(#a)"><path d="M662 425H845V341"/></g>
+<text x="752" y="415" font-size="17" fill="#5b5d54" text-anchor="middle" font-weight="400">不再退款</text>
+</svg>

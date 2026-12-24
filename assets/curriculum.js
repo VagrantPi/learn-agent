@@ -150,10 +150,30 @@ const CURRICULUM = {
       label: "Module 4",
       title: "後端規模化與部署邊界",
       summary: "把做決定的模型和執行動作的環境分開，讓 agent 能大量、安全地運作。",
+      status: "in-progress",
+      units: [
+        {
+          code: "4A",
+          title: "Scaling Managed Agents: Decoupling the brain from the hands（2026/04）",
+          sourceUrl: "https://www.anthropic.com/research/managed-agents",
+          lessons: [
+            { code: "M4-01", title: "容器掛了，為什麼整個工作都不見？", short: "大腦與雙手分離", summary: "把紀錄、harness 與 sandbox 分開，任何一個掛掉都能換新的接續。", path: "lessons/04-scaling-and-deployment/01-decoupling-harness-and-sandbox.html", codePath: "code/04-scaling-and-deployment/01-decoupling-harness-and-sandbox" },
+            { code: "M4-02", title: "錢退了，但沒有人記得", short: "事件重播與憑證隔離", summary: "當機後從紀錄復原，副作用只發生一次，金鑰不進 sandbox。", path: "lessons/04-scaling-and-deployment/02-event-log-recovery-and-credentials.html", codePath: "code/04-scaling-and-deployment/02-event-log-recovery-and-credentials" },
+          ],
+        },
+        { code: "4B", title: "選修：Building agents with the Claude Agent SDK（2025/09）", sourceUrl: "https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk", lessons: [] },
+      ],
+    },
+    {
+      id: "m5",
+      label: "Module 5",
+      title: "AI 應用安全與威脅建模",
+      summary: "用公開的風險清單，系統化地檢查 agent 會怎麼被攻擊。",
       status: "planned",
       units: [
-        { code: "4A", title: "Scaling Managed Agents: Decoupling the brain from the hands（2026/04）", sourceUrl: "https://www.anthropic.com/research/managed-agents", lessons: [] },
-        { code: "4B", title: "選修：Building agents with the Claude Agent SDK（2025/09）", sourceUrl: "https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk", lessons: [] },
+        { code: "5A", title: "OWASP Top 10 for LLM Applications 2026", sourceUrl: "https://genai.owasp.org/top-10-for-llm-applications-2026/", lessons: [] },
+        { code: "5B", title: "OWASP Top 10 for Agentic Applications 2026", sourceUrl: "https://genai.owasp.org/top-10-for-agentic-applications-2026/", lessons: [] },
+        { code: "5C", title: "Cybersecurity Evals", lessons: [] },
       ],
     },
   ],
