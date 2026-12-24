@@ -176,7 +176,7 @@ const CURRICULUM = {
       label: "Module 5",
       title: "AI 應用安全與威脅建模",
       summary: "用公開的風險清單，系統化地檢查 agent 會怎麼被攻擊。",
-      status: "in-progress",
+      status: "done",
       units: [
         {
           code: "5A",
@@ -199,7 +199,14 @@ const CURRICULUM = {
             { code: "M5-07", title: "每個 agent 都沒壞，系統卻停不下來", short: "多 agent 與失控", summary: "逐則檢查 agent 之間的訊息，設計看得懂的核准單，並且隨時能停。", path: "lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html", codePath: "code/05-ai-security/07-multi-agent-cascade-and-rogue-agents" },
           ],
         },
-        { code: "5C", title: "Patterns for Building Cybersecurity Evals", sourceUrl: "https://eugeneyan.com/writing/cybersecurity-evals", lessons: [] },
+        {
+          code: "5C",
+          title: "Patterns for Building Cybersecurity Evals（2026/06）",
+          sourceUrl: "https://eugeneyan.com/writing/cybersecurity-evals",
+          lessons: [
+            { code: "M5-08", title: "自己說擋下了，不算擋下", short: "資安 eval", summary: "藏一個假的祕密，看它有沒有跑到外面，並用對照組證明題目有效。", path: "lessons/05-ai-security/08-cybersecurity-evals.html", codePath: "code/05-ai-security/08-cybersecurity-evals" },
+          ],
+        },
       ],
     },
     {
@@ -209,7 +216,7 @@ const CURRICULUM = {
       summary: "把前面的模組合起來做系統設計，並補上還沒講到的主題。",
       status: "planned",
       units: [
-        { code: "6A", title: "Amit Shekhar Roadmap（前面沒有涵蓋的部分）", lessons: [] },
+        { code: "6A", title: "Amit Shekhar Roadmap 未重疊的部分：AI gateway 的延遲、成本與計量，即時語音的架構取捨，system design 與 engagement lifecycle", lessons: [] },
       ],
     },
   ],

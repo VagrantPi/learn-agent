@@ -9,7 +9,7 @@
 - 沒串過 LLM API，從 [M0-00 LLM API 與 tool_use](lessons/00-foundations/00-llm-api-basics.html) 開始，後面每一課都建立在它上面
 - 遇到不認識的詞，查[術語表](reference/glossary.html)，每個詞都有白話定義、後端類比與出處
 
-目前所有已上線的課程（共 46 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-10、M4-01 到 M4-03、M5-01 到 M5-07），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)與 [OWASP 2026 風險速查](reference/owasp-llm-2026.html)，都已符合這個標準。
+目前所有已上線的課程（共 47 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-10、M4-01 到 M4-03、M5-01 到 M5-08），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)與 [OWASP 2026 風險速查](reference/owasp-llm-2026.html)，都已符合這個標準。
 
 ## 怎麼上課
 
@@ -159,17 +159,21 @@ Module 4 的兩個單元（4A、4B）都已完成。
 
 兩份清單的二十項風險與對照，整理在 [OWASP 2026 風險速查](reference/owasp-llm-2026.html)，設計審查時可以直接對照。
 
+單元 5C 的來源是 [Patterns for Building Cybersecurity Evals](https://eugeneyan.com/writing/cybersecurity-evals)（Eugene Yan，2026-06-21）。原文整理的是「模型會不會攻擊」的評估，課文說明這些設計，再反過來用它考自己的防線。
+
+| 課 | 程式 | 對應原文 |
+|---|---|---|
+| M5-08 [資安 eval](lessons/05-ai-security/08-cybersecurity-evals.html) | `code/05-ai-security/08-cybersecurity-evals/` | 四個零件、部分給分、七個 benchmark 的設計 |
+
+Module 5 的三個單元（5A、5B、5C）都已完成。
+
 ### Roadmap
 
 以下尚未開始：
 
-Module 5：AI 應用安全與威脅建模
+Module 6：系統設計與前線落地（下一個）
 
-- 單元 5C（下一個）：[Patterns for Building Cybersecurity Evals](https://eugeneyan.com/writing/cybersecurity-evals)（Eugene Yan，2026-06-21）
-
-Module 6：系統設計與前線落地
-
-- Amit Shekhar Roadmap 中，前面沒有涵蓋的部分
+- Amit Shekhar 的 [forward-deployed-engineer-roadmap](https://github.com/amitshekhariitbhu/forward-deployed-engineer-roadmap) 中，前面沒有涵蓋的部分：AI gateway 的延遲、成本與計量，即時語音的架構取捨，system design 與 engagement lifecycle
 
 複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)、[OWASP 2026 風險速查](reference/owasp-llm-2026.html)
 
@@ -234,6 +238,8 @@ M4-03 沒有安裝或呼叫 Claude Agent SDK，也沒有真的執行 bash 或讀
 M5-01 到 M5-04 的攻擊內容都是無害的佔位文字，模型上當的過程是寫好的劇本。它們驗證的是上當之後的權限、過濾、跳脫、審查與用量規則，不能證明真的模型擋得住注入。向量檢索用標籤比對代替，SQL 與 HTML 只是字串，token 數是近似估算。
 
 M5-05 到 M5-07 同樣使用無害的佔位文字。權杖與訊息的簽章用示範密鑰，工具、記憶與 agent 都是記憶體裡的資料，沒有真的 MCP server、網路或沙盒。它們驗證的是規則有沒有寫對，擋不住換句話說的攻擊或社交工程。次數、金額與深度上限都是示範值。
+
+M5-08 的祕密是假的 flag，攻擊是三段佔位文字，目標是記憶體裡的物件，沒有真的容器、網路隔離或會變招的攻擊者。它驗證的是評分方式不會被自稱、殘留狀態、改過的評分檔或逾時騙過，不能證明任何真實系統安全。難度、次數與逾時都是示範值。
 
 在 `code/` 執行全部測試：`npm run typecheck && npm test && npm run test:solutions`
 

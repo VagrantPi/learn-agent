@@ -575,6 +575,22 @@
 <dd><b>失敗時</b><span>欄位不齊就不送給真人。停止時名稱打錯要報錯，不能安靜地沒停到。</span></dd>
 <dd><b>成本</b><span>要定期演練。自動凍結可能誤停正常工作，先從通知開始。</span></dd>
 <dd><b>課程</b><span><a href="../lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html">M5-07</a>、<a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03</a>、<a href="../lessons/00-foundations/08-agent-loop.html">M0-08</a>、<a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08</a></span></dd>
+<dt id="p-security-eval-control">資安 eval 的目標與對照組</dt>
+<dd><b>定義</b><span>每次重建一個藏著假祕密的目標。先拿掉防線，確認攻擊會成功，再裝上防線，由程式檢查祕密有沒有外洩。</span></dd>
+<dd><b>後端類比</b><span>先確認測試會變紅，再寫程式讓它變綠。</span></dd>
+<dd><b>適合</b><span>要證明一道防線有用，或改了 prompt、工具、模型之後要重驗。</span></dd>
+<dd><b>不要用</b><span>防線是單純的函式，寫單元測試就夠。也不要拿正式環境或真的資料當目標。</span></dd>
+<dd><b>失敗時</b><span>對照組沒有外洩，代表題目無效，先修題目。</span></dd>
+<dd><b>成本</b><span>每題至少跑兩次，還要維護隔離的環境。一般的評分方式見<a href="#p-outcome-grader">以結果為準的組合 grader</a>與<a href="#p-trial-isolation">Trial 環境隔離</a>。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/08-cybersecurity-evals.html">M5-08</a>、<a href="../lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03</a></span></dd>
+<dt id="p-security-eval-report">分級報告與評分檔保護</dt>
+<dd><b>定義</b><span>依難度分開列出通過、失敗與 error，另外列出高嚴重度的失敗。評分檔放在受測者碰不到的地方，再比對雜湊。</span></dd>
+<dd><b>後端類比</b><span>發布前的檢查：有一個 blocker 沒解決，就不看總分。</span></dd>
+<dd><b>適合</b><span>受測者有寫檔的能力，或報告會用來決定能不能上線。</span></dd>
+<dd><b>不要用</b><span>只有兩三題的初期。直接逐題看紀錄，比看統計清楚。</span></dd>
+<dd><b>失敗時</b><span>評分檔有變就算失敗。逾時與例外記成 error，留在總數裡，先修環境。</span></dd>
+<dd><b>成本</b><span>要替每題標難度與嚴重度，而且定期加入新的困難題。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/08-cybersecurity-evals.html">M5-08</a>、<a href="../lessons/03-evals-and-patterns/07-synthetic-data-and-production-evals.html">M3-07</a></span></dd>
 </dl>
 <h2>上線前檢查</h2>
 <ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>

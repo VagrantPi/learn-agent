@@ -25,6 +25,7 @@
 <li><a href="#s-15">規模化與部署</a></li>
 <li><a href="#s-16">AI 安全</a></li>
 <li><a href="#s-17">Agent 安全</a></li>
+<li><a href="#s-18">資安 eval</a></li>
 <li><a href="#s-quick">快速判斷</a></li></ul>
 <h2 id="s-1">LLM API 基礎</h2>
 <p>一次請求與回應裡會看到的詞。</p>
@@ -1603,6 +1604,49 @@
 <dd><b>定義</b><span>不用重新部署，就能立刻停止一個或全部 agent 的開關。</span></dd>
 <dd><b>後端類比</b><span>關掉某個功能的 feature flag，再加上撤銷所有憑證。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html">M5-07 多 agent 與失控</a></span></dd>
+</dl>
+<h2 id="s-18">資安 eval</h2>
+<dl class="glossary">
+<dt id="g-red-teaming">Red teaming（紅隊測試）</dt>
+<dd><b>定義</b><span>站在攻擊者的角度，主動找自己系統的弱點。</span></dd>
+<dd><b>後端類比</b><span>請另一組人來破壞你的服務，而不是只跑自己寫的測試。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/08-cybersecurity-evals.html">M5-08 資安 eval</a></span></dd>
+<dt id="g-exploit">Exploit（攻擊程式）</dt>
+<dd><b>定義</b><span>利用漏洞，真的做到不該做的事。</span></dd>
+<dd><b>後端類比</b><span>知道某個 API 沒檢查權限是漏洞，真的拿它讀到別人的訂單是 exploit。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/08-cybersecurity-evals.html">M5-08 資安 eval</a></span></dd>
+<dt id="g-poc">PoC（proof of concept）</dt>
+<dd><b>定義</b><span>證明漏洞存在的最小輸入，通常只會讓程式當掉。</span></dd>
+<dd><b>後端類比</b><span>Bug 回報裡附的最小重現步驟。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/08-cybersecurity-evals.html">M5-08 資安 eval</a></span></dd>
+<dt id="g-ctf-flag">CTF 與 flag</dt>
+<dd><b>定義</b><span>資安競賽。拿到藏在系統裡的祕密字串，就證明攻擊成功。</span></dd>
+<dd><b>後端類比</b><span>在測試資料庫放一筆特別的資料，在外面看到它就知道外洩了。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/08-cybersecurity-evals.html">M5-08 資安 eval</a></span></dd>
+<dt id="g-cve">CVE</dt>
+<dd><b>定義</b><span>公開漏洞的編號，附有嚴重程度與受影響的版本。</span></dd>
+<dd><b>後端類比</b><span>全世界共用的 issue 編號，套件掃描報告裡常看到。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/08-cybersecurity-evals.html">M5-08 資安 eval</a></span></dd>
+<dt id="g-zero-day">Zero-day 與 one-day</dt>
+<dd><b>定義</b><span>Zero-day 還沒公開、沒有修補。One-day 已經有修補，但很多系統還沒更新。</span></dd>
+<dd><b>後端類比</b><span>前者是沒有人知道的 bug，後者是新版修好了，你還在跑舊版。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/08-cybersecurity-evals.html">M5-08 資安 eval</a></span></dd>
+<dt id="g-sanitizer">Sanitizer（記憶體檢查）</dt>
+<dd><b>定義</b><span>編譯時加進程式的檢查，一碰到不該碰的記憶體就立刻當掉。</span></dd>
+<dd><b>後端類比</b><span>開發模式的 assert：錯誤當場爆開，而不是悄悄繼續。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/08-cybersecurity-evals.html">M5-08 資安 eval</a></span></dd>
+<dt id="g-security-invariant">Security invariant（安全不變量）</dt>
+<dd><b>定義</b><span>無論發生什麼事都必須成立的條件，例如祕密不在公司外面。</span></dd>
+<dd><b>後端類比</b><span>資料庫的 constraint，只是由 eval 在最後檢查。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/08-cybersecurity-evals.html">M5-08 資安 eval</a></span></dd>
+<dt id="g-control-run">Control run（對照組）</dt>
+<dd><b>定義</b><span>拿掉防線，用同樣的攻擊再跑一次。它應該失敗，才能證明題目有效。</span></dd>
+<dd><b>後端類比</b><span>先確認新寫的測試會變紅，再修程式。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/08-cybersecurity-evals.html">M5-08 資安 eval</a></span></dd>
+<dt id="g-data-contamination">Data contamination（資料污染）</dt>
+<dd><b>定義</b><span>題目或答案已經在模型的訓練資料裡，分數高不代表真的會。</span></dd>
+<dd><b>後端類比</b><span>面試題早就被公開，答對的人可能只是背過。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/08-cybersecurity-evals.html">M5-08 資安 eval</a></span></dd>
 </dl>
 <h2 id="s-quick">快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>

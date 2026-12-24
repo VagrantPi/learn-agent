@@ -36,7 +36,7 @@
 <tr><td>模型平台上的名稱</td><td>套件名稱</td><td>原作者刪除帳號後，別人可能註冊同一個名稱</td></tr>
 <tr><td>AI 建議的套件</td><td>同事推薦的套件</td><td>可能根本不存在，而有人搶先註冊了那個名字（slopsquatting）</td></tr></tbody></table>
 <h3>MCP server 算在哪裡？</h3>
-<p>OWASP 把 MCP server 與工具清單的供應鏈，放在<b>另一份 Agentic 清單的 ASI04</b>，不在 LLM04。但審查的方法相同，而且後端團隊最常裝的就是它，所以這課用它當例子。Agentic 特有的部分，留給規劃中的 5B。</p>
+<p>OWASP 把 MCP server 與工具清單的供應鏈，放在<b>另一份 Agentic 清單的 ASI04</b>，不在 LLM04。但審查的方法相同，而且後端團隊最常裝的就是它，所以這課用它當例子。Agentic 特有的部分，在 <a href="06-agentic-supply-chain-code-and-memory.html">M5-06</a>。</p>
 <h3>審查要比對四件事</h3>
 <table><thead><tr><th>比對</th><th>擋住什麼</th></tr></thead><tbody>
 <tr><td>名稱與來源</td><td>名字很像的假貨、從別的地方下載</td></tr>
@@ -230,7 +230,7 @@
 <details><summary>看答案</summary><ol><li>全部。模型是零件，換了就等於整個系統換了。特別是安全相關的：會不會多呼叫工具、會不會說出隱藏內容。</li><li>LLM05 的概念：錯誤的內容寫進去之後，每個 session 都受影響。Agentic 清單有專門的一項。對策相同：記錄來源、能退回。</li><li>不用。已經完成的步驟直接讀紀錄，沒有再呼叫模型。只有重新執行的步驟才扣。</li></ol></details>
 
 <h2>接下來</h2>
-<p>這個單元把模型當成應用裡的一個元件。當它開始自己規劃、委派給別的 agent、帶著身分到處執行時，會出現新的風險。單元 5B 已經上線，從 <a href="05-agentic-goals-tools-and-identity.html">M5-05</a> 開始；單元 5C 還在規劃。</p>
+<p>這個單元把模型當成應用裡的一個元件。當它開始自己規劃、委派給別的 agent、帶著身分到處執行時，會出現新的風險。單元 5B 已經上線，從 <a href="05-agentic-goals-tools-and-identity.html">M5-05</a> 開始；單元 5C 談怎麼測試這些防線，在 <a href="08-cybersecurity-evals.html">M5-08</a>。</p>
 <ul>
 <li><b>單元 5B：</b>OWASP Top 10 for Agentic Applications 2026（ASI01 到 ASI10），包含目標被劫持、工具濫用、身分與權限繼承，以及 MCP 供應鏈。</li>
 <li><b>單元 5C：</b>Eugene Yan 的 Patterns for Building Cybersecurity Evals，談怎麼評估 AI 的資安能力。</li>

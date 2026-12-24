@@ -104,13 +104,14 @@
   Agent 應用的十種風險（ASI01 到 ASI10），附事件清單。[總覽頁](https://genai.owasp.org/top-10-for-agentic-applications-2026/)。裡面引用的 LLM 編號是 2025 年版。單元 5B 的主線。用於：M5-05 到 M5-07、OWASP 2026 風險速查。
 - [Appendix A: Related Framework Mappings（LLM 2026 原檔）](https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/final/Appendix_A_Related_Framework_Mappings.md)
   用 2026 年版編號寫的 LLM 與 ASI 對照。用於：OWASP 2026 風險速查的對照表。
+- [Patterns for Building Cybersecurity Evals（Eugene Yan，2026-06-21）](https://eugeneyan.com/writing/cybersecurity-evals)
+  七個資安 benchmark 怎麼設計目標、難度與 grader。單元 5C 的主線。用於：M5-08。
 
 ## Roadmap
 
 還沒整合進課程的來源：
 
-- 單元 5C（下一個）：[Patterns for Building Cybersecurity Evals](https://eugeneyan.com/writing/cybersecurity-evals)（Eugene Yan，2026-06-21）
-- Module 6：系統設計與前線落地（Amit Shekhar Roadmap 中，前面沒有涵蓋的部分）
+- Module 6（下一個）：系統設計與前線落地，取 Amit Shekhar 的 [forward-deployed-engineer-roadmap](https://github.com/amitshekhariitbhu/forward-deployed-engineer-roadmap) 中，前面沒有涵蓋的部分
 
 ## Wisdom (Communities)
 
