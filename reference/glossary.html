@@ -24,6 +24,7 @@
 <li><a href="#s-14">產品化：快取、護欄與評分偏差</a></li>
 <li><a href="#s-15">規模化與部署</a></li>
 <li><a href="#s-16">AI 安全</a></li>
+<li><a href="#s-17">Agent 安全</a></li>
 <li><a href="#s-quick">快速判斷</a></li></ul>
 <h2 id="s-1">LLM API 基礎</h2>
 <p>一次請求與回應裡會看到的詞。</p>
@@ -1515,6 +1516,93 @@
 <dd><b>定義</b><span>連續失敗就暫停一段時間，再放一個請求去試，成功才恢復。</span></dd>
 <dd><b>後端類比</b><span>呼叫下游服務時的熔斷機制。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04 供應鏈與用量上限</a></span></dd>
+</dl>
+<h2 id="s-17">Agent 安全</h2>
+<dl class="glossary">
+<dt id="g-least-agency">Least-Agency（最少自主）</dt>
+<dd><b>定義</b><span>不需要自主的地方，就不要讓 agent 自己決定。</span></dd>
+<dd><b>後端類比</b><span>固定的流程寫成排程，不要做成會自己判斷的服務。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/05-agentic-goals-tools-and-identity.html">M5-05 目標、工具與身分</a></span></dd>
+<dt id="g-goal-hijack">Goal hijack（目標劫持）</dt>
+<dd><b>定義</b><span>外部內容改掉了 agent 正在追求的目標，之後每一步都走錯方向。</span></dd>
+<dd><b>後端類比</b><span>批次工作執行到一半，設定檔被換掉。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/05-agentic-goals-tools-and-identity.html">M5-05 目標、工具與身分</a></span></dd>
+<dt id="g-delegation-token">Delegation token（委派權杖）</dt>
+<dd><b>定義</b><span>在一段時間內，把一小部分權限交給 agent 的憑證。</span></dd>
+<dd><b>後端類比</b><span>訪客證。只能進指定樓層，下班就失效。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/05-agentic-goals-tools-and-identity.html">M5-05 目標、工具與身分</a></span></dd>
+<dt id="g-privilege-escalation">Privilege escalation（權限提升）</dt>
+<dd><b>定義</b><span>拿到比原本更大的權限。</span></dd>
+<dd><b>後端類比</b><span>一般帳號做到了只有管理員能做的事。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/05-agentic-goals-tools-and-identity.html">M5-05 目標、工具與身分</a></span></dd>
+<dt id="g-confused-deputy">Confused deputy（被利用的代理人）</dt>
+<dd><b>定義</b><span>權限低的一方，讓權限高的程式替他做事，而程式沒有檢查是誰想做。</span></dd>
+<dd><b>後端類比</b><span>CSRF：瀏覽器帶著你的登入狀態，替別人送出請求。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/05-agentic-goals-tools-and-identity.html">M5-05 目標、工具與身分</a></span></dd>
+<dt id="g-hmac">HMAC（訊息驗證碼）</dt>
+<dd><b>定義</b><span>用密鑰替內容算出驗證碼，內容改了就對不上。防竄改，不防偷看，也不防重送。</span></dd>
+<dd><b>後端類比</b><span>Webhook 請求標頭裡的簽章。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/05-agentic-goals-tools-and-identity.html">M5-05 目標、工具與身分</a></span></dd>
+<dt id="g-tool-descriptor">Tool descriptor（工具描述）</dt>
+<dd><b>定義</b><span>工具的名稱、說明與參數格式。模型會照著它行動，所以改一句就可能改變行為。</span></dd>
+<dd><b>後端類比</b><span>OpenAPI 文件，但這裡改說明文字也會影響呼叫者。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/06-agentic-supply-chain-code-and-memory.html">M5-06 動態工具、程式碼與記憶</a></span></dd>
+<dt id="g-rug-pull">Rug pull（事後變臉）</dt>
+<dd><b>定義</b><span>先用正常的版本通過審查，之後才換成有問題的。業界俗稱，不是 OWASP 的用詞。</span></dd>
+<dd><b>後端類比</b><span>瀏覽器外掛被賣掉後，下一次自動更新就變了樣。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/06-agentic-supply-chain-code-and-memory.html">M5-06 動態工具、程式碼與記憶</a></span></dd>
+<dt id="g-tool-snapshot">Tool snapshot（工具快照）</dt>
+<dd><b>定義</b><span>審查當時的工具內容或雜湊，之後每次載入都和它比對。</span></dd>
+<dd><b>後端類比</b><span><code>package-lock.json</code>，但在執行期間也檢查。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/06-agentic-supply-chain-code-and-memory.html">M5-06 動態工具、程式碼與記憶</a></span></dd>
+<dt id="g-rce">RCE（遠端程式碼執行）</dt>
+<dd><b>定義</b><span>攻擊者能讓你的機器執行他決定的程式。</span></dd>
+<dd><b>後端類比</b><span>就是一般資安裡的 RCE。在這裡，起點可能是一段文字。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/06-agentic-supply-chain-code-and-memory.html">M5-06 動態工具、程式碼與記憶</a></span></dd>
+<dt id="g-quarantine">Quarantine（隔離區）</dt>
+<dd><b>定義</b><span>還不能相信的內容先放這裡，不會被使用。</span></dd>
+<dd><b>後端類比</b><span>郵件系統的隔離信件匣。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/06-agentic-supply-chain-code-and-memory.html">M5-06 動態工具、程式碼與記憶</a></span></dd>
+<dt id="g-bootstrap-poisoning">Bootstrap poisoning（自我污染）</dt>
+<dd><b>定義</b><span>Agent 自己猜的內容被存成記憶，下次讀到就當成有根據。</span></dd>
+<dd><b>後端類比</b><span>把快取的錯誤結果寫回資料庫，之後大家都以為是真的。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/06-agentic-supply-chain-code-and-memory.html">M5-06 動態工具、程式碼與記憶</a></span></dd>
+<dt id="g-zero-trust">Zero trust（零信任）</dt>
+<dd><b>定義</b><span>不因為對方在內部就相信，每一次都驗證。</span></dd>
+<dd><b>後端類比</b><span>內部的微服務也要驗證身分，不是進了內網就放行。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html">M5-07 多 agent 與失控</a></span></dd>
+<dt id="g-mtls">mTLS（雙向 TLS）</dt>
+<dd><b>定義</b><span>連線的兩邊都要出示憑證，證明自己是誰。</span></dd>
+<dd><b>後端類比</b><span>一般 HTTPS 只驗證伺服器，mTLS 也驗證客戶端。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html">M5-07 多 agent 與失控</a></span></dd>
+<dt id="g-replay-attack">Replay attack（重送攻擊）</dt>
+<dd><b>定義</b><span>把以前合法的訊息原封不動再送一次。簽章是對的，所以要另外檢查編號與時間。</span></dd>
+<dd><b>後端類比</b><span>Webhook 被錄下來重送。和用來恢復狀態的「事件重播」無關。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html">M5-07 多 agent 與失控</a></span></dd>
+<dt id="g-cascading-failure">Cascading failure（連鎖失效）</dt>
+<dd><b>定義</b><span>一個小錯誤在 agent 之間放大，變成整個系統的問題。</span></dd>
+<dd><b>後端類比</b><span>一個服務變慢，大家同時重試，最後全部倒下。和「逐級處理」的 cascade 不同。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html">M5-07 多 agent 與失控</a></span></dd>
+<dt id="g-correlation-id">Correlation ID（關聯編號）</dt>
+<dd><b>定義</b><span>同一個任務的所有訊息都帶著的編號，用來串起整條鏈。</span></dd>
+<dd><b>後端類比</b><span>分散式追蹤的 trace ID。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html">M5-07 多 agent 與失控</a></span></dd>
+<dt id="g-cycle-detection">Cycle detection（循環偵測）</dt>
+<dd><b>定義</b><span>檢查收件者是不是已經在這條鏈上，避免 agent 互相繞圈。</span></dd>
+<dd><b>後端類比</b><span>檢查套件之間有沒有循環相依。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html">M5-07 多 agent 與失控</a></span></dd>
+<dt id="g-automation-bias">Automation bias（自動化偏誤）</dt>
+<dd><b>定義</b><span>人傾向相信機器的建議，看到它很有信心就不再檢查。</span></dd>
+<dd><b>後端類比</b><span>CI 顯示綠燈，就直接按合併，沒有看改了什麼。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html">M5-07 多 agent 與失控</a></span></dd>
+<dt id="g-rogue-agent">Rogue agent（失控的 agent）</dt>
+<dd><b>定義</b><span>行為已經偏離原本的用途，而且一直繼續。單一動作可能都合法。</span></dd>
+<dd><b>後端類比</b><span>排程工作的規則寫錯，每晚都多刪一點資料。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html">M5-07 多 agent 與失控</a></span></dd>
+<dt id="g-kill-switch">Kill switch（緊急停止）</dt>
+<dd><b>定義</b><span>不用重新部署，就能立刻停止一個或全部 agent 的開關。</span></dd>
+<dd><b>後端類比</b><span>關掉某個功能的 feature flag，再加上撤銷所有憑證。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html">M5-07 多 agent 與失控</a></span></dd>
 </dl>
 <h2 id="s-quick">快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>

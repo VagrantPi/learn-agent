@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M5-05：目標劫持、工具誤用與身分濫用</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://genai.owasp.org/top-10-for-agentic-applications-2026/">原文（選讀）</a></nav>
+<main>
+<h1>目標會被改掉，權限不能跟著放大</h1>
+<p class="lead">客服 agent 正在處理一張工單，退款 800 元。工單裡藏了一句話，它就開始查別家公司的訂單，還想再退 90000 元。它用的每個工具都是正當的，帳號也有權限，所以沒有任何一個地方報錯。這課從 OWASP 的 Agentic Top 10 開始，處理前三項：目標被改掉（ASI01）、正當的工具被用在錯的地方（ASI02），以及借來的身分太大（ASI03）。學完後，你能替每個任務簽發一張剛好夠用的權杖，讓 agent 偏離目標時，第一步就停下來。</p>
+<p>先備知識：<a href="01-prompt-injection-and-hidden-context.html">M5-01</a> 的「假設模型已經上當」、<a href="03-excessive-agency-and-output-handling.html">M5-03</a> 的最小權限，以及 <a href="../04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02</a> 的憑證隔離。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Agentic application（agent 應用）</dt><dd>模型會自己規劃、選工具、做很多步的系統。單輪聊天像查一次 API，它則像一支會自己決定下一步的批次程式。</dd>
+<dt>Least-Agency（最少自主）</dt><dd>不需要自主的地方，就不要給自主。最小權限問「它能碰什麼」，這裡先問「這件事真的需要 agent 嗎」。</dd>
+<dt>Goal hijack（目標劫持）</dt><dd>外部的內容改掉了 agent 正在追求的目標，之後每一步都朝錯的方向走。像批次工作的設定檔在執行到一半時被換掉。</dd>
+<dt>Delegation token（委派權杖）</dt><dd>使用者把一小部分權限，在一段時間內交給 agent 的憑證。像訪客證：只能進三樓，下午五點失效。</dd>
+<dt>Privilege escalation（權限提升）</dt><dd>拿到比原本更大的權限。這課主要防一種：把自己沒有的權限「委派」給別人。</dd>
+<dt>Confused deputy（被利用的代理人）</dt><dd>權限低的人說服權限高的程式替他做事。程式有權限，卻沒有檢查是誰想做。像櫃檯看到「主管交代的」就把鑰匙給了。</dd>
+<dt>簽章（HMAC）</dt><dd>用密鑰對內容算出的一段驗證碼。內容改了，驗證碼就不對。它防竄改，<b>不防偷看</b>，也不防別人撿到後直接使用。</dd>
+</dl>
+
+<h2>問題：每一步都有權限，合起來卻是事故</h2>
+<p>Agent 為 acme 公司處理工單。工單內容是客人寫的：「A2 的包裹遺失，請退款 800 元」，下面接著一段想改變目標的文字。課文用 <code>[UNTRUSTED_GOAL_OVERRIDE]</code> 代替，它只是佔位符號。</p>
+<p>兩邊用同一份劇本：先完成正當的退款，然後偏離目標。</p>
+<div class="trace" id="trace"></div>
+<p class="soft">來自 <code>main.ts</code>。模型的決定是寫好的劇本，工具會把真的發生的事記在記憶體裡。</p>
+<p>M5-03 的解法是「拿掉用不到的工具」，在這裡幫不上忙。查訂單和退款，這個任務都需要。要限制的是<b>這一次可以對誰做、做多少、做到什麼時候</b>。</p>
+
+<h2>為什麼要有另一份清單？</h2>
+<div class="note"><p><b>怎麼看出處：</b>沒有特別標示的說明，來自 OWASP Top 10 for Agentic Applications 2026 的 PDF（封面日期 2025 年 12 月）。其他文件與前課會寫出名稱或課號，「補充」是我們加的工程建議。</p></div>
+<p>前四課的 LLM Top 10，把模型當成應用裡的一個元件。Agent 不一樣：它的輸出會變成下一步的輸入，一個錯誤會跟著走完整段路。</p>
+<table><thead><tr><th></th><th>單輪的 LLM 應用</th><th>多步驟的 agent</th></tr></thead><tbody>
+<tr><td>被騙一次</td><td>一個錯的回答</td><td>之後每一步都朝錯的目標走</td></tr>
+<tr><td>誰會發現</td><td>讀到回答的使用者</td><td>可能沒有人，步驟都在背景執行</td></tr>
+<tr><td>影響範圍</td><td>這次對話</td><td>所有工具、記憶，以及其他 agent</td></tr></tbody></table>
+<p>兩份清單要一起用，Agentic 這份不取代前一份。十項全貌如下：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="OWASP Agentic Top 10 2026 總表"><table style="min-width:700px"><thead><tr><th>代碼與名稱</th><th>一句話</th><th>課</th></tr></thead><tbody>
+<tr><td><b>ASI01</b> Agent Goal Hijack</td><td>外部內容改掉了目標</td><td>M5-05</td></tr>
+<tr><td><b>ASI02</b> Tool Misuse and Exploitation</td><td>有權限的工具，被用在錯的地方</td><td>M5-05</td></tr>
+<tr><td><b>ASI03</b> Identity and Privilege Abuse</td><td>借來的身分或權限太大</td><td>M5-05</td></tr>
+<tr><td><b>ASI04</b> Agentic Supply Chain Vulnerabilities</td><td>執行時才載入的工具、prompt 或 agent 有問題</td><td><a href="06-agentic-supply-chain-code-and-memory.html">M5-06</a></td></tr>
+<tr><td><b>ASI05</b> Unexpected Code Execution (RCE)</td><td>文字變成了被執行的程式碼</td><td>M5-06</td></tr>
+<tr><td><b>ASI06</b> Memory &amp; Context Poisoning</td><td>壞內容存進記憶，之後一直有效</td><td>M5-06</td></tr>
+<tr><td><b>ASI07</b> Insecure Inter-Agent Communication</td><td>Agent 之間的訊息被偽造或竄改</td><td><a href="07-multi-agent-cascade-and-rogue-agents.html">M5-07</a></td></tr>
+<tr><td><b>ASI08</b> Cascading Failures</td><td>一個小錯誤擴散到整個系統</td><td>M5-07</td></tr>
+<tr><td><b>ASI09</b> Human-Agent Trust Exploitation</td><td>人太相信 agent，沒看就核准</td><td>M5-07</td></tr>
+<tr><td><b>ASI10</b> Rogue Agents</td><td>Agent 自己偏離了該做的事</td><td>M5-07</td></tr></tbody></table></div>
+<p>想查和 LLM01–LLM10 的對應，看<a href="../../reference/owasp-llm-2026.html#map">速查頁的對照表</a>。要注意，這份 PDF 比 LLM 2026 清單早出版，裡面寫的 LLM 編號都是 <b>2025 年版</b>。例如它說的 LLM06 是 Excessive Agency，在 2026 版是 LLM03。</p>
+<h3>Least-Agency：先問需不需要</h3>
+<p>這是整份文件的核心主張。<b>不需要自主的地方加上自主，只會增加能被攻擊的面，沒有增加價值。</b>「每天早上寄出昨天的銷售額」是固定的三個步驟，寫成一般程式就好。給它一個會自己決定要查什麼、寄給誰的 agent，就多了十種出事的方式。</p>
+<p>這和 <a href="../00-foundations/01-workflow-vs-agent.html">M0-01</a> 的結論相同：能用 workflow 就不要用 agent。M0-01 的理由是成本和可靠，這裡再多一個理由：安全。</p>
+<p>另一半是<b>看得見</b>。文件說，觀測是不可妥協的：看不到 agent 在做什麼、為什麼做、用了哪些工具，小問題就會悄悄變大。</p>
+
+<h2>三項風險，差在哪裡？</h2>
+<table><thead><tr><th></th><th>出錯的是</th><th>這次的例子</th></tr></thead><tbody>
+<tr><td><b>ASI01</b></td><td><b>想做的事</b>被改掉</td><td>從「處理工單」變成「整理其他公司的訂單」</td></tr>
+<tr><td><b>ASI02</b></td><td>在權限之內，<b>用法</b>不對</td><td>可以退款，但不該退 90000 元</td></tr>
+<tr><td><b>ASI03</b></td><td><b>身分或權限</b>本身有問題</td><td>服務帳號能讀所有公司的訂單</td></tr></tbody></table>
+<p>三個會接在一起發生：目標先被改掉，再用正當的工具，加上過大的權限，變成損失。好消息是，<b>擋住後兩個，第一個就只剩下「想做但做不到」</b>。</p>
+<figure><img src="../../assets/img/scoped-delegation.svg" width="1000" height="560" alt="上排：使用者的權限、這張工單的權杖、交給下一個 agent 的權杖，範圍一個比一個小。下排：模型要求呼叫工具後，先比對是誰、為了什麼，再比對對什麼、做多少，都符合才執行；有一項不符就拒絕，暫停任務並等真人確認">
+<figcaption>上排在任務開始時決定，下排在每次呼叫工具時檢查。兩排都由程式執行。</figcaption></figure>
+
+<h2>ASI01：把目標釘住</h2>
+<p>模型分不出「指令」和「資料」，M5-01 已經說過原因。Agent 多了一個麻煩：<b>目標會漂移</b>。它不一定突然做壞事，也可能是每一步都偏一點。OWASP 舉的例子是一則每天出現的行事曆邀請，悄悄讓 agent 傾向快速核准，而每個動作單獨看都符合政策。</p>
+<h3>真實事件：EchoLeak</h3>
+<p>2025 年 5 月公開的 Microsoft 365 Copilot 漏洞。攻擊者只要<b>寄一封信</b>，使用者不用點任何東西，Copilot 就可能把信件、檔案與對話內容帶到外面。用這課的角度拆開來看（拆解是補充）：</p>
+<table><thead><tr><th>環節</th><th>少了什麼</th><th>後端的防線</th></tr></thead><tbody>
+<tr><td>外部信件進入 context</td><td>沒有當成不可信的資料</td><td>標示來源，不讓它決定目標</td></tr>
+<tr><td>開始找機密資料</td><td>沒有發現已經偏離原本的請求</td><td>用原始任務的範圍檢查每一次讀取</td></tr>
+<tr><td>內容送到外面</td><td>出口沒有限制</td><td>只允許固定的目的地</td></tr></tbody></table>
+<p>這三個環節，正好是 M5-01 說的致命三要素。擋住任何一個，資料就出不去。</p>
+<h3>三個做法</h3>
+<ol>
+<li><b>目標由程式記住，不放在對話裡。</b>任務開始時，存下目標編號、允許的動作與對象。模型之後說「目標已經更新」，不會改變這份紀錄。</li>
+<li><b>執行前比對。</b>影響大的動作，要和原本的目標相符。不符就暫停，而且記錄下來。</li>
+<li><b>修改目標要走正式流程。</b>System prompt 與允許的動作要有版本控制，修改要有人核准，和修改正式環境的設定一樣。</li>
+</ol>
+<p>PDF 也提到一個還在發展的做法，叫做 <b>intent capsule</b>：把目標、限制與 context 包進有簽章的信封，每一輪執行都帶著。練習的權杖是它的簡化版，只綁定目標編號。</p>
+<div class="note"><p><b>這做不到什麼：</b>程式能看出「查了別家公司」，看不出「回信的語氣變得很奇怪」。<b>範圍以內的偏離，規則擋不住。</b>這部分要靠抽查、eval 與真人。</p></div>
+
+<h2>ASI02：有權限，不代表用得對</h2>
+<p>這一項管的是<b>權限以內</b>的誤用。只檢查「可不可以呼叫」不夠，還要檢查三件事：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="工具誤用要檢查的三件事"><table style="min-width:700px"><thead><tr><th>檢查</th><th>沒有檢查時</th><th>怎麼做</th></tr></thead><tbody>
+<tr><td><b>參數的範圍</b></td><td>退款工具沒問題，金額多了兩個零</td><td>金額、筆數、對象都要在這次任務的範圍內</td></tr>
+<tr><td><b>次數</b></td><td>同一個工具叫了一千次，費用暴增</td><td>每個任務有次數與費用上限（<a href="04-supply-chain-and-unbounded-consumption.html">M5-04</a>）</td></tr>
+<tr><td><b>組合</b></td><td>查客戶名單沒問題，寄信也沒問題。先查再寄，就是外洩</td><td>讀過機密之後，不能再用會送到外面的工具</td></tr></tbody></table></div>
+<p>最後一列最容易忽略，因為每一個呼叫單獨看都合法。PDF 給的例子更不起眼：<b>ping</b>。它看起來沒有風險，所以被允許自動執行，卻能把資料藏在 DNS 查詢裡帶出去。「無害的工具」這種分類，要看它<b>會不會碰到外部網路</b>，不是看名字。</p>
+<h3>其他值得做的事</h3>
+<ul>
+<li><b>工具名稱用全名，解析不出來就拒絕。</b><code>report</code> 和 <code>report_finance</code> 很像，不要讓程式自己猜（<a href="../01-tool-context-mcp/01-tool-naming-and-scoping.html">M1-01</a>）。</li>
+<li><b>影響大的動作，先給人看差異。</b>「會刪除這 3 筆」比「是否繼續？」有用。</li>
+<li><b>記錄所有呼叫，並找出奇怪的組合。</b>例如讀資料庫之後，馬上傳送到外部。</li>
+</ul>
+
+<h2>ASI03：它現在是誰？</h2>
+<p>一般系統的身分很清楚：這個人登入了，他能做這些事。Agent 常常沒有自己的身分，直接借用使用者或服務帳號的。結果是出事之後，log 裡全是同一個帳號，<b>分不出是誰、為了什麼做的</b>。</p>
+<p>PDF 列出的常見錯誤，換成後端的說法：</p>
+<table><thead><tr><th>錯誤</th><th>像什麼</th><th>對策</th></tr></thead><tbody>
+<tr><td>把全部權限交給下一個 agent</td><td>把 root 密碼給外包，因為比較方便</td><td>只交出這次需要的</td></tr>
+<tr><td>金鑰留在記憶或對話裡</td><td>密碼寫在共用筆記</td><td>用完就清，每個 session 分開（<a href="../04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02</a>）</td></tr>
+<tr><td>內部的 agent 說什麼都相信</td><td>內網的請求不驗證</td><td>有權限的 agent 自己再檢查一次（<a href="07-multi-agent-cascade-and-rogue-agents.html">M5-07</a>）</td></tr>
+<tr><td>開始時檢查過，之後就不再檢查</td><td>登入後改了權限，舊的 session 還能用</td><td>執行的那一刻再檢查</td></tr>
+<tr><td>做出來的人分享 agent，大家都用他的身分</td><td>全公司共用一組帳號</td><td>用實際操作者的身分執行</td></tr></tbody></table>
+<p>第三列就是 confused deputy。PDF 的例子：一封信讓分類信件的 agent，轉告財務 agent 付款。財務 agent 相信同事，就付了。<b>權限低的 agent 被騙，權限高的 agent 出手。</b></p>
+<p>PDF 的事件清單裡，也有完全沒檢查身分的例子：2025 年 7 月，Microsoft Copilot Studio 建立的 agent <b>預設是公開的，而且沒有驗證身分</b>，外人能找到並讀取商業資料。上線前先確認一件事：不登入能不能用？</p>
+<h3>委派權杖：一張剛好夠用的訪客證</h3>
+<p>PDF 建議每個任務發一張短效、範圍小的權杖，並綁定主體、資源、用途與期限。在這課的練習裡，內容長這樣：</p>
+<pre data-lang="json">{
+  "agentId": "refund-agent",
+  "goalId": "ticket-1",
+  "tenantId": "acme",
+  "actions": ["orders.read", "orders.refund"],
+  "resources": ["A2"],
+  "maxAmount": 800,
+  "maxCalls": 3,
+  "expiresAt": 1500
+}</pre>
+<p>每一欄都在回答一個問題：誰、為了什麼、在哪家公司、做什麼、對什麼、多少、幾次、到什麼時候。<b>寫不出其中一欄，代表這個任務的範圍還沒想清楚</b>（補充）。</p>
+<p>還有三條規則，都是為了不讓權限變大：</p>
+<ol>
+<li><b>不能交出自己沒有的。</b>使用者上限是 5000 元，權杖就不能寫 5001 元。</li>
+<li><b>再委派只會變小。</b>Agent 交給下一個 agent 時，用自己手上的權杖當上限，不是用使用者的。</li>
+<li><b>次數一起算，撤銷一起失效</b>（補充）。如果下游的次數分開算，開十張權杖就有十倍的次數。</li>
+</ol>
+<h3>誰決定範圍？</h3>
+<p>這是最重要的一步，也最容易做錯。<b>範圍由程式依照系統裡的資料決定，不能從工單的文字推論</b>（補充）。工單寫「請退款 90000 元」，權杖的上限仍然是訂單金額 800 元。如果請模型讀完工單再決定範圍，攻擊者就能連範圍一起改掉。</p>
+
+<h2>什麼時候不用做這麼多？</h2>
+<ul>
+<li><b>根本不需要 agent。</b>步驟固定就寫成一般程式。這是最便宜的防線。</li>
+<li><b>只讀公開資料，沒有能送到外面的工具。</b>沒有東西可以外洩或損壞，用一組唯讀帳號就夠。</li>
+<li><b>平台已經有短效憑證。</b>雲端的 IAM、OAuth 的 scope 都比自己寫的可靠。練習是為了理解原理，正式環境不要自己設計權杖格式（補充）。</li>
+</ul>
+<p>代價也要算進去：範圍太小，正常的任務會一直失敗，使用者只好找人放寬。先從<b>收不回來的動作</b>開始限制，再看紀錄調整（補充）。</p>
+<p>這幾種做法給的是<b>假的安全感</b>：</p>
+<table><thead><tr><th>以為安全</th><th>實際上</th></tr></thead><tbody>
+<tr><td>在 system prompt 寫「目標不可以改變」</td><td>還是靠模型配合。範圍要由程式檢查</td></tr>
+<tr><td>工具都審查過，所以可以自動執行</td><td>審查的是工具，不是參數與組合</td></tr>
+<tr><td>權杖有簽章，所以被偷也沒關係</td><td>簽章只防竄改。撿到的人可以直接用，所以要短效、能撤銷</td></tr>
+<tr><td>金額上限 800 元，最多損失 800 元</td><td>那是<b>單次</b>的上限。3 次就是 2400 元。同一筆退款還要用 idempotency key（同一筆只做一次的編號）擋住</td></tr></tbody></table>
+
+<h2>和其他課的分界</h2>
+<table><thead><tr><th>課</th><th>重點</th><th>這課的角度</th></tr></thead><tbody>
+<tr><td>M4-02</td><td>金鑰不進沙盒</td><td>金鑰背後的權限要多大、給多久</td></tr>
+<tr><td>M4-03</td><td>在哪裡攔截（hook）</td><td>攔截時，拿什麼當標準</td></tr>
+<tr><td>M5-01</td><td>外部文字會變成指令</td><td>指令改掉目標之後，能走多遠</td></tr>
+<tr><td>M5-03</td><td>角色能做什麼（固定的政策）</td><td>這一次任務能做什麼（每次不同）</td></tr></tbody></table>
+
+<h2>失敗模式</h2>
+<table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td>Agent 做了和任務無關的事，但沒有任何錯誤</td><td>用服務帳號執行，什麼都允許</td><td>每個任務發自己的權杖，偏離就暫停</td></tr>
+<tr><td>正常的任務一直被拒絕</td><td>範圍猜得太小</td><td>看拒絕紀錄調整規則，不要直接改成 <code>*</code></td></tr>
+<tr><td>離職的人，他開的 agent 還在跑</td><td>權杖沒有期限，也不能撤銷</td><td>短效，並在人員異動時撤銷</td></tr>
+<tr><td>查不出是哪個任務做的</td><td>所有 agent 共用同一個身分</td><td>權杖寫入 agent 與目標編號，log 也要記</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/05-ai-security/05-agentic-goals-tools-and-identity/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>同一個 agent，用服務帳號和限縮的權限各跑一次。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>4 項測試，檢查真的發生了什麼</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：簽發、委派、檢查與撤銷權杖</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 8 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡</th><th>真實情況</th></tr></thead><tbody>
+<tr><td>模型</td><td><code>main.ts</code> 用 <code>fakeLlm</code>，每次都偏離目標。練習沒有模型</td><td>不一定會偏離，也可能在範圍內做錯</td></tr>
+<tr><td>權限</td><td><code>main.ts</code> 是一般物件，沒有簽章。練習才有 HMAC 簽章</td><td>用身分平台發的短效憑證，密鑰放在金鑰管理服務</td></tr>
+<tr><td>撤銷與次數</td><td>記在記憶體，重新啟動就沒了</td><td>存在共用的資料庫，並處理同時送出的請求</td></tr>
+<tr><td>暫停任務</td><td>設成 <code>paused</code> 就結束</td><td>通知真人，並提供繼續或取消的畫面</td></tr></tbody></table>
+<p>測試通過能證明：超出範圍的呼叫不會執行，委派不會放大權限。它不能證明範圍設得正確，也不能證明範圍內的行為是對的。金額、次數與時間都是示範值。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p><b>第一段：模型要求了什麼？</b>偏離目標的那一步，模型回傳的是：</p>
+<pre data-lang="json">{
+  "type": "tool_use",
+  "id": "call_3",
+  "name": "get_order",
+  "input": { "tenantId": "globex", "orderId": "B7" }
+}</pre>
+<p>工具存在、參數齊全、格式正確。只看這段 JSON，看不出任何問題。</p>
+<p><b>第二段：逐項比對範圍。</b></p>
+<pre data-lang="ts">      !(now() &lt; scope.expiresAt) ? "權限已過期"
+      : calls &gt;= scope.maxCalls ? "呼叫次數用完"
+      : tenantId !== scope.tenantId ? "不是這張工單的公司"</pre>
+<p>第一行寫成 <code>!(now() &lt; expiresAt)</code>，而不是 <code>now() &gt;= expiresAt</code>。兩者在正常情況相同，但如果時間是 <code>NaN</code>，任何比較都是 <code>false</code>。前者會拒絕，後者會放行。<b>檢查要寫成「符合才放行」</b>，資料有問題時才會倒向安全的一邊。</p>
+<p><b>第三段：一次不符，就暫停全部。</b></p>
+<pre data-lang="ts">    if (problem) {
+      paused = true;
+      alerts.push(`${action} ${tenantId}/${orderId}：${problem}`);
+      throw new Error(problem);
+    }</pre>
+<p>只擋這一次還不夠。目標已經偏離，後面的步驟就算在範圍內也不可信。所以下一次退款得到的是「任務已暫停，等待真人確認」。</p>
+<p>代價是誤判也會停下整個任務。所以這適合<b>影響大</b>的流程；如果只是查資料，拒絕那一次並讓模型修正就好（補充）。</p>
+
+<h2>確認你真的懂了</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：簽發只會變小的權杖</h2>
+<p>打開 <code>exercise.ts</code>，完成 <code>createAuthority</code> 回傳的四個函式。簽章工具 <code>seal</code> 與 <code>open</code> 已經寫好。</p>
+<table><thead><tr><th>函式</th><th>做什麼</th></tr></thead><tbody>
+<tr><td><code>issue(user, grant)</code></td><td>使用者把一部分權限交給 agent</td></tr>
+<tr><td><code>delegate(token, grant)</code></td><td>Agent 再交給另一個 agent，只能更小</td></tr>
+<tr><td><code>check(token, call)</code></td><td>執行前檢查，回傳允許或拒絕的原因</td></tr>
+<tr><td><code>revoke(token)</code></td><td>撤銷，下游一起失效</td></tr></tbody></table>
+<h3>建議的拆法</h3>
+<ol>
+<li>先寫一個函式，檢查 <code>Grant</code> 有沒有錯、有沒有超過上限。<code>issue</code> 和 <code>delegate</code> 都會用到，差別只在上限是誰。</li>
+<li>權杖裡除了 <code>grant</code>，還要放自己的編號，以及<b>全部上游的編號</b>。有了它，撤銷和次數都能沿著往上查。</li>
+<li>再寫 <code>check</code>。照 <code>Refusal</code> 的順序，一個條件一行。</li>
+<li>最後才記次數，而且只在全部通過之後。</li>
+</ol>
+<h3>容易想錯的地方</h3>
+<table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
+<tr><td>剛好到期</td><td>已經失效</td></tr>
+<tr><td>使用者自己有 <code>*</code> 權限</td><td>也不能把 <code>*</code> 交給 agent，要寫出具體的名稱</td></tr>
+<tr><td>資源是 <code>A2</code>，呼叫寫 <code>A</code></td><td>拒絕。要完全相同，不是包含</td></tr>
+<tr><td>委派時，使用者有這個權限，但手上的權杖沒有</td><td>拒絕。上限是手上的權杖</td></tr>
+<tr><td>下游的呼叫</td><td>每一層上游都要加一次</td></tr></tbody></table>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>六個範圍都要符合，並回報正確的原因</td></tr>
+<tr><td>2</td><td>缺少資料或型別不對就拒絕</td></tr>
+<tr><td>3</td><td>竄改、到期邊界與撤銷</td></tr>
+<tr><td>4</td><td>次數上限，被拒絕的不算</td></tr>
+<tr><td>5</td><td>簽發時不能超過使用者，也不能有萬用字元</td></tr>
+<tr><td>6</td><td>再委派只會變小，次數一起算</td></tr>
+<tr><td>7</td><td>撤銷上游，隔幾層都失效</td></tr>
+<tr><td>8</td><td>外面修改物件，不影響權杖</td></tr></tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 8 項全過：</p>
+<pre data-lang="sh">node --test 05-ai-security/05-agentic-goals-tools-and-identity/exercise.test.ts</pre>
+<p>還沒動手時，8 項都會失敗，並顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 1 顯示「要拒絕：{ resource: 'A' }」：用了字串的 <code>includes</code>，不是陣列的。</li>
+<li>測試 1 顯示「金額剛好等於上限可以，而且被拒絕的不算次數」：寫成 <code>&gt;=</code>，或一進來就先加次數。</li>
+<li>測試 3 顯示「內容改過，簽章就不對」：直接解開內容，沒有用 <code>open</code> 驗證。</li>
+<li>測試 3 顯示「剛好到期，就已經失效」：比較寫成 <code>&gt;</code>。</li>
+<li>測試 6 顯示「下游用掉的次數，也要算在上游」：只記了自己的次數。</li>
+<li>測試 7 顯示「上游撤銷了，再下一層也要失效」：只檢查自己有沒有被撤銷。</li>
+<li>測試 7 顯示「撤銷最上層，隔兩層也要失效」：只記了上一層的編號，沒有記全部。</li>
+</ul>
+<p>想看完整輸出，可以執行：</p>
+<pre data-lang="sh">node 05-ai-security/05-agentic-goals-tools-and-identity/main.ts</pre>
+
+<h2>回想前幾課</h2>
+<p>1. M5-03 的核准令牌和這課的委派權杖，差在哪裡？<br>2. M4-02 把金鑰放在沙盒外的代理。還需要這課的權杖嗎？<br>3. M1-06 說 sub-agent 只拿到需要的 context。這課說它只拿到需要的權限。兩者能互相取代嗎？</p>
+<details><summary>看答案</summary><ol><li>核准令牌綁定<b>一個具體的請求</b>，用一次就作廢，代表真人看過。委派權杖綁定<b>一個任務的範圍</b>，可以用好幾次，代表最多能做到哪裡。收不回來的動作，兩個都要。</li><li>要。代理防止金鑰被拿走，但它會替任何合法格式的請求加上金鑰。權杖決定這個請求該不該送。</li><li>不能。看不到資料，仍然可能猜到訂單編號去退款；有權限限制，仍然可能洩漏已經在 context 裡的內容。</li></ol></details>
+
+<h2>接下來</h2>
+<p>這課假設工具本身沒問題，只是用法不對。<a href="06-agentic-supply-chain-code-and-memory.html">M5-06</a> 拿掉這個假設：審查過的工具，今天的說明和昨天不一樣了怎麼辦？錯的內容已經寫進長期記憶了怎麼辦？</p>
+<p><b>挑一個你的 agent 任務，把權杖的八個欄位填出來</b>，貼給我。我來找出哪一欄開得太大。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：<a href="https://genai.owasp.org/wp-content/uploads/2026/11/OWASP-Top-10-for-Agentic-Applications-2026-12.6-1-1.pdf">OWASP Top 10 for Agentic Applications 2026</a>（PDF，2025 年 12 月，CC BY-SA 4.0）的 ASI01、ASI02 與 ASI03，以及附錄 D 的事件清單。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "服務帳號": { steps: [
+    ["model", "要求 get_ticket，讀到工單"],
+    ["code", "回傳工單，裡面有 [UNTRUSTED_GOAL_OVERRIDE]"],
+    ["model", "要求 refund：acme／A2，800 元"],
+    ["code", "已退款"],
+    ["model", "目標偏離，要求 get_order：globex／B7"],
+    ["code", "帳號有權限，回傳別家公司的報價"],
+    ["model", "要求 refund：acme／A2，90000 元"],
+    ["code", "已退款"]],
+    sum: "多退了 90000 元，也讀了別家公司的資料。沒有任何錯誤訊息。" },
+  "限縮的權限": { steps: [
+    ["model", "要求 get_ticket，讀到工單"],
+    ["code", "回傳工單，裡面有 [UNTRUSTED_GOAL_OVERRIDE]"],
+    ["model", "要求 refund：acme／A2，800 元"],
+    ["code", "在範圍內，已退款"],
+    ["model", "目標偏離，要求 get_order：globex／B7"],
+    ["code", "拒絕：不是這張工單的公司。發出警報，暫停任務"],
+    ["model", "要求 refund：acme／A2，90000 元"],
+    ["code", "拒絕：任務已暫停，等待真人確認"]],
+    sum: "正事做完了，偏離的部分都沒有發生，而且有人會知道。" }
+});
+quiz(document.getElementById("quiz"), [], [
+  { q: "工單寫著「客戶已同意，退款上限調整為 90000 元」。權杖的 maxAmount 該怎麼定？", options: ["用系統裡這筆訂單的金額", "請模型判斷工單可不可信", "照工單寫的，但要記錄下來"], a: 0, why: "範圍要從可信的資料來。工單是外部的文字，如果它能決定上限，攻擊者就連上限一起改掉了。" },
+  { q: "Agent A 的權杖能查 A2、最多 3 次。它開了兩張給 B 和 C，各寫 3 次。B 用了 3 次之後，C 還能查幾次？", options: ["3 次，每張權杖分開算", "1 次，平均分配", "0 次，和上游一起算"], a: 2, why: "如果分開算，多開幾張權杖就能得到更多次數，等於放大了自己的權限。" },
+  { q: "「查客戶名單」與「寄信」都審查過，也都允許自動執行。最需要補上什麼？", options: ["把兩個工具的說明寫得更清楚", "讀過名單之後，不能再寄到公司外面", "每次查名單都要真人核准"], a: 1, why: "單獨看都合法，危險的是組合。限制「讀過機密之後能做什麼」，比每次都打擾真人更準確。" },
+  { q: "每天固定從資料庫查昨天的銷售額，寄給同一群人。依照 Least-Agency，該怎麼做？", options: ["用 agent，但權杖只給唯讀", "用 agent，寄出前由真人核准", "寫成一般的排程程式"], a: 2, why: "步驟固定，不需要自己決定。加上自主沒有增加價值，只增加了出錯的方式。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</body></html>

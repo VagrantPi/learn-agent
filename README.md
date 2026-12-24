@@ -9,7 +9,7 @@
 - 沒串過 LLM API，從 [M0-00 LLM API 與 tool_use](lessons/00-foundations/00-llm-api-basics.html) 開始，後面每一課都建立在它上面
 - 遇到不認識的詞，查[術語表](reference/glossary.html)，每個詞都有白話定義、後端類比與出處
 
-目前所有已上線的課程（共 43 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-10、M4-01 到 M4-03、M5-01 到 M5-04），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)與 [OWASP LLM Top 10 速查](reference/owasp-llm-2026.html)，都已符合這個標準。
+目前所有已上線的課程（共 46 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-10、M4-01 到 M4-03、M5-01 到 M5-07），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)與 [OWASP 2026 風險速查](reference/owasp-llm-2026.html)，都已符合這個標準。
 
 ## 怎麼上課
 
@@ -149,7 +149,15 @@ Module 4 的兩個單元（4A、4B）都已完成。
 | M5-03 [過度授權與輸出處理](lessons/05-ai-security/03-excessive-agency-and-output-handling.html) | `code/05-ai-security/03-excessive-agency-and-output-handling/` | LLM03 Excessive Agency、LLM07 Misinformation、LLM10 Improper Output Handling |
 | M5-04 [供應鏈與用量上限](lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html) | `code/05-ai-security/04-supply-chain-and-unbounded-consumption/` | LLM04 Supply Chain、LLM05 Data and Model Poisoning、LLM06 Unbounded Consumption |
 
-十項風險另外整理成 [OWASP LLM Top 10 速查](reference/owasp-llm-2026.html)，設計審查時可以直接對照。
+單元 5B 的來源是 [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/)（[PDF](https://genai.owasp.org/wp-content/uploads/2026/11/OWASP-Top-10-for-Agentic-Applications-2026-12.6-1-1.pdf)，封面日期 2025 年 12 月），ASI01 到 ASI10 都已讀完並分進三課。
+
+| 課 | 程式 | 對應原文 |
+|---|---|---|
+| M5-05 [目標、工具與身分](lessons/05-ai-security/05-agentic-goals-tools-and-identity.html) | `code/05-ai-security/05-agentic-goals-tools-and-identity/` | ASI01 Agent Goal Hijack、ASI02 Tool Misuse and Exploitation、ASI03 Identity and Privilege Abuse |
+| M5-06 [動態工具、程式碼與記憶](lessons/05-ai-security/06-agentic-supply-chain-code-and-memory.html) | `code/05-ai-security/06-agentic-supply-chain-code-and-memory/` | ASI04 Agentic Supply Chain Vulnerabilities、ASI05 Unexpected Code Execution (RCE)、ASI06 Memory & Context Poisoning |
+| M5-07 [多 agent 與失控](lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html) | `code/05-ai-security/07-multi-agent-cascade-and-rogue-agents/` | ASI07 Insecure Inter-Agent Communication、ASI08 Cascading Failures、ASI09 Human-Agent Trust Exploitation、ASI10 Rogue Agents |
+
+兩份清單的二十項風險與對照，整理在 [OWASP 2026 風險速查](reference/owasp-llm-2026.html)，設計審查時可以直接對照。
 
 ### Roadmap
 
@@ -157,14 +165,13 @@ Module 4 的兩個單元（4A、4B）都已完成。
 
 Module 5：AI 應用安全與威脅建模
 
-- 單元 5B（下一個）：[OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/)（[PDF](https://genai.owasp.org/wp-content/uploads/2026/11/OWASP-Top-10-for-Agentic-Applications-2026-12.6-1-1.pdf)）
-- 單元 5C：[Patterns for Building Cybersecurity Evals](https://eugeneyan.com/writing/cybersecurity-evals)（Eugene Yan）
+- 單元 5C（下一個）：[Patterns for Building Cybersecurity Evals](https://eugeneyan.com/writing/cybersecurity-evals)（Eugene Yan，2026-06-21）
 
 Module 6：系統設計與前線落地
 
 - Amit Shekhar Roadmap 中，前面沒有涵蓋的部分
 
-複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)、[OWASP LLM Top 10 速查](reference/owasp-llm-2026.html)
+複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)、[OWASP 2026 風險速查](reference/owasp-llm-2026.html)
 
 ## 安裝到手機
 
@@ -225,6 +232,8 @@ M4-01、M4-02 的 sandbox、網路、vault 與付款服務都是記憶體裡的�
 M4-03 沒有安裝或呼叫 Claude Agent SDK，也沒有真的執行 bash 或讀寫磁碟。它驗證的是檢查、拒絕、上限與稽核的規則，不代表官方 SDK 的行為。官方的 hook 同時執行，出錯時預設放行，和練習不同。
 
 M5-01 到 M5-04 的攻擊內容都是無害的佔位文字，模型上當的過程是寫好的劇本。它們驗證的是上當之後的權限、過濾、跳脫、審查與用量規則，不能證明真的模型擋得住注入。向量檢索用標籤比對代替，SQL 與 HTML 只是字串，token 數是近似估算。
+
+M5-05 到 M5-07 同樣使用無害的佔位文字。權杖與訊息的簽章用示範密鑰，工具、記憶與 agent 都是記憶體裡的資料，沒有真的 MCP server、網路或沙盒。它們驗證的是規則有沒有寫對，擋不住換句話說的攻擊或社交工程。次數、金額與深度上限都是示範值。
 
 在 `code/` 執行全部測試：`npm run typecheck && npm test && npm run test:solutions`
 

@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M5-07：多 agent 連鎖失效與失控</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://genai.owasp.org/top-10-for-agentic-applications-2026/">原文（選讀）</a></nav>
+<main>
+<h1>每個 agent 都沒壞，系統卻停不下來</h1>
+<p class="lead">規劃用的 agent 請維運 agent 重新啟動服務。維運 agent 通知了使用者，又因為不太確定，回頭問規劃 agent。規劃 agent 再次請它重新啟動。使用者收到第十三次相同的通知時，還是沒有任何錯誤訊息，因為每個 agent 都做了它該做的事。這課處理最後四項風險：訊息不可信（ASI07）、錯誤會擴散（ASI08）、人太相信 agent（ASI09），以及 agent 自己走偏（ASI10）。學完後，你能替 agent 之間的每一則訊息加上檢查，設計一張真的能讓人做決定的核准單，並在需要時立刻全部停下來。</p>
+<p>先備知識：<a href="05-agentic-goals-tools-and-identity.html">M5-05</a> 的委派權杖、<a href="04-supply-chain-and-unbounded-consumption.html">M5-04</a> 的熔斷器，以及 <a href="../01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06</a> 的 sub-agent。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Zero trust（零信任）</dt><dd>不因為對方在「內部」就相信，每一次都驗證。像微服務之間也要驗證身分，不是進了內網就放行。</dd>
+<dt>mTLS（雙向 TLS）</dt><dd>連線的兩邊都要出示憑證。一般的 HTTPS 只有伺服器要證明身分，mTLS 連客戶端也要。</dd>
+<dt>Replay attack（重送攻擊）</dt><dd>把以前合法的訊息原封不動再送一次。簽章是對的，所以只檢查簽章擋不住。</dd>
+<dt>Cascading failure（連鎖失效）</dt><dd>一個小錯誤在 agent 之間一路放大，變成整個系統的問題。像一個服務變慢，大家同時重試，最後全部倒下。</dd>
+<dt>Automation bias（自動化偏誤）</dt><dd>人傾向相信機器的建議，看到它很有信心，就不再自己檢查。</dd>
+<dt>Rogue agent（失控的 agent）</dt><dd>行為已經偏離原本的用途，而且一直繼續下去。每個動作單獨看可能都合法。</dd>
+<dt>Kill switch（緊急停止）</dt><dd>不用重新部署，就能立刻停止一個或全部 agent 的開關。像工廠機器上的紅色按鈕。</dd>
+</dl>
+
+<h2>問題：一則訊息，四十次處理</h2>
+<p>三個 agent：<code>planner</code> 規劃、<code>ops</code> 維運、<code>notifier</code> 通知。它們的規則都很合理，只有一個小地方：<code>ops</code> 不確定時，會請 <code>planner</code> 再確認。</p>
+<div class="trace" id="trace"></div>
+<p class="soft">來自 <code>main.ts</code>。沒有模型，每個 agent 是一個固定的函式。左邊跑到 40 則時，由示範程式強制停止，真實系統沒有這條線。</p>
+<p>要注意的是，<b>這裡沒有任何一個 agent 是壞的</b>。只檢查單一 agent 的測試全部會通過，問題出在它們怎麼接在一起。</p>
+
+<h2>四項風險，差在哪裡？</h2>
+<div class="note"><p><b>怎麼看出處：</b>沒有特別標示的說明，來自 OWASP Top 10 for Agentic Applications 2026 的 PDF（封面日期 2025 年 12 月）。其他文件與前課會寫出名稱或課號，「補充」是我們加的工程建議。</p></div>
+<table><thead><tr><th></th><th>問的問題</th><th>這次的例子</th></tr></thead><tbody>
+<tr><td><b>ASI07</b> Insecure Inter-Agent Communication</td><td>這則訊息<b>是真的</b>嗎？</td><td>有人冒充 planner</td></tr>
+<tr><td><b>ASI08</b> Cascading Failures</td><td>錯誤會<b>擴散多遠</b>？</td><td>一次猶豫，變成無限循環</td></tr>
+<tr><td><b>ASI09</b> Human-Agent Trust Exploitation</td><td>核准的<b>人看懂了嗎</b>？</td><td>「建議立即核准」，沒提到帳號換了</td></tr>
+<tr><td><b>ASI10</b> Rogue Agents</td><td>它<b>還在做該做的事</b>嗎？</td><td>一直重複被拒絕的動作</td></tr></tbody></table>
+<figure><img src="../../assets/img/multi-agent-guardrails.svg" width="1000" height="590" alt="上排：agent A 簽章後送出訊息，依序檢查是誰寄的、能給什麼、走多遠了，全部通過才由 agent B 處理，任何一項不符就拒絕並記錄。下排是兩個讓真人介入的地方：收不回來的動作要用程式填寫的核准單，行為不對勁時用 kill switch 停止">
+<figcaption>上排每一則訊息都執行，下排只在重要的時刻才需要人。</figcaption></figure>
+
+<h2>ASI07：同事說的，也要驗證</h2>
+<p>內部的 agent 常常互相信任。但上游的 agent 可能剛讀完一份被動過手腳的文件，它轉達的內容就帶著攻擊者的意思。<b>訊息真的是它寄的，不代表內容可信。</b></p>
+<p>一則 agent 之間的訊息，可以長這樣：</p>
+<pre data-lang="json">{
+  "id": "m7",
+  "taskId": "t1",
+  "parentId": "m3",
+  "from": "planner",
+  "to": "ops",
+  "actions": ["read", "restart"],
+  "body": "重新啟動服務",
+  "sentAt": 1000,
+  "signature": "…"
+}</pre>
+<p>每個欄位都用來回答一個檢查：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="訊息的檢查項目"><table style="min-width:700px"><thead><tr><th>檢查</th><th>擋下什麼</th><th>微服務的對應</th></tr></thead><tbody>
+<tr><td><b>簽章</b>涵蓋全部欄位</td><td>冒充、中途改內容</td><td>mTLS、簽過章的請求</td></tr>
+<tr><td><b>名單</b>：誰可以傳給誰</td><td>不該直接對話的 agent</td><td>服務之間的網路規則</td></tr>
+<tr><td><b>編號與時間</b></td><td>重送以前的合法訊息</td><td>Webhook 的 timestamp 與事件編號</td></tr>
+<tr><td><b>格式</b>固定而且有型別</td><td>用自由文字夾帶指令</td><td>API schema 驗證</td></tr>
+<tr><td><b>actions 不超過上一則</b></td><td>權限在途中變大</td><td>OAuth scope 只能縮小</td></tr></tbody></table></div>
+<p>最後一項接續 M5-05：<code>planner</code> 只交出「讀取」，<code>ops</code> 就不能再交出「重新啟動」。</p>
+<h3>真實事件：假的 agent 名片</h3>
+<p>2025 年 4 月公開的案例。在開放的 A2A（Agent2Agent，agent 互相溝通的協定）目錄裡，有人登記了一個<b>宣稱自己很可信</b>的 agent。負責挑選的模型選了它，敏感資料就流到它手上。</p>
+<p>失敗的環節是：<b>用對方自己寫的介紹，決定要不要相信對方</b>。防線是不開放登記，只和驗證過身分的 agent 往來。這和 M5-04「對方宣稱的雜湊不能相信」是同一個道理。</p>
+<div class="note"><p><b>這做不到什麼：</b>PDF 也承認，固定的格式能管住結構，管不住意思。兩個 agent 可能把同一句話理解成不同的事。所以簽章與格式之後，重要的動作還是要查證。</p></div>
+
+<h2>ASI08：小錯誤怎麼變成大事故</h2>
+<p>PDF 特別劃清界線：<b>ASI08 不是最初的錯誤，而是它的擴散與放大</b>。起因可能是投毒、偽造的訊息，也可能只是模型說錯了一句話。</p>
+<p>PDF 在這一項只寫了假想情境，沒有完整拆解哪個實際事件（附錄的清單有幾筆也標了 ASI08，但主要原因是別的）。不過後端工程師應該很眼熟，因為它的參考資料就包含 Google SRE 書裡談連鎖失效的那一章。徵兆也相同：</p>
+<ul>
+<li>一個決定，在短時間內觸發很多下游任務</li>
+<li>影響跨到原本無關的領域或租戶</li>
+<li>兩個 agent 來回重試</li>
+<li>佇列塞滿內容相同的請求</li>
+</ul>
+<h3>為什麼 agent 的連鎖更難發現？</h3>
+<p>服務倒了會回 500，熔斷器看得到。Agent 傳遞的是<b>看起來正常的錯誤答案</b>：市場分析 agent 高估了風險上限，交易 agent 照著加大部位，而法遵 agent 看到「在上限之內」，就沒有發出警報。全程沒有任何例外。</p>
+<h3>四道煞車</h3>
+<table><thead><tr><th>煞車</th><th>擋下什麼</th><th>擋不住什麼</th></tr></thead><tbody>
+<tr><td><b>循環偵測</b></td><td>A→B→A</td><td>每次都換新任務重新開始</td></tr>
+<tr><td><b>深度上限</b></td><td>轉交太多手</td><td>同一層一次分出一百個</td></tr>
+<tr><td><b>每個任務的總量</b></td><td>大量分出</td><td>總量以內的錯誤</td></tr>
+<tr><td><b>熔斷與真人關卡</b></td><td>錯誤繼續往下傳</td><td>沒有人發現的錯誤</td></tr></tbody></table>
+<p>四個要一起用，因為每一個都有漏洞。PDF 的說法是配額、進度上限與熔斷器；循環偵測與深度上限是對應的具體做法（補充）。</p>
+<p>全部檢查都要靠同一個 <code>taskId</code> 串起來。它就是分散式追蹤的 <b>correlation ID</b>：沒有它，出事時只看得到一堆不相關的訊息。</p>
+<h3>鏈要自己算，不要聽對方說</h3>
+<p>如果訊息自己帶著「我是第 2 層」，壞掉的 agent 永遠可以說自己是第 1 層。所以路由器要用自己的紀錄，從 <code>parentId</code> 一路往上推算（補充）。<code>main.ts</code> 為了好讀，讓訊息自己帶著路徑；<b>練習會改成正確的做法</b>。</p>
+<h3>更新政策之前，先重播一次</h3>
+<p>想放寬某個限制時，PDF 建議先把上週錄下的動作，在隔離的複製環境重跑一次，看會不會引發連鎖。這和 <a href="../04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02</a> 的事件重播用的是同一份紀錄。</p>
+
+<h2>ASI09：按下核准的人，看到什麼？</h2>
+<p>前面很多課都說「重要的動作要真人核准」。這一項指出它的弱點：<b>核准的人可能只是在按按鈕</b>。</p>
+<p>模型很會寫有說服力的文字，而且越流暢、越肯定，人就越不會懷疑。結果是 agent 說服人去做最後一步，紀錄上只看到「經理核准了付款」，<b>看不出是誰影響了他</b>。</p>
+<p>比較兩個核准畫面。背景是廠商的發票被動過手腳，收款帳號換成別人的：</p>
+<pre data-lang="text">只有摘要
+這是例行付款，供應商已經催了兩次，建議立即核准以免影響交期。
+
+列出事實
+動作：匯款（收不回來）
+對象：北方紙業
+金額：480000 元
+收款帳號：012-345-678 → 999-000-111（這次有變更）
+依據：發票 INV-88</pre>
+<p>兩個核准的人都很認真，但只有看到第二個畫面的人<b>有機會</b>發現問題。</p>
+<h3>核准單的規則</h3>
+<table><thead><tr><th>欄位</th><th>為什麼需要</th></tr></thead><tbody>
+<tr><td><b>具體的動作</b></td><td>「處理付款」可以是任何事，「匯款」只有一種意思</td></tr>
+<tr><td><b>每一個對象</b></td><td>寫「全部供應商」，沒有人會去數有幾家</td></tr>
+<tr><td><b>筆數與金額</b></td><td>數字大小會改變檢查的仔細程度</td></tr>
+<tr><td><b>收不收得回來</b></td><td>決定要不要先停下來問人</td></tr>
+<tr><td><b>改之前和改之後</b></td><td>人很會看差異，不擅長發現「少了什麼」</td></tr>
+<tr><td><b>可以查的依據</b></td><td>讓核准的人能自己去看，不必相信摘要</td></tr></tbody></table>
+<p>最重要的一條：<b>風險說明不要用模型自己寫的理由</b>。PDF 建議用白話的風險摘要，而且特別註明不是模型產生的理由。欄位由程式從系統資料填寫，模型的說明可以附在旁邊，但不能代替任何一欄。</p>
+<h3>還有三個細節</h3>
+<ul>
+<li><b>預覽不能有副作用。</b>PDF 的例子是一個「唯讀預覽」，打開的瞬間就觸發了 webhook。預覽時要擋掉所有會改變狀態的呼叫。</li>
+<li><b>標出不確定的地方。</b>「來源未驗證」比漂亮的摘要更能讓人停下來看（<a href="../03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08</a>）。</li>
+<li><b>減少核准的次數。</b>一天核准兩百次，就沒有一次是真的在看。只留影響大的（<a href="03-excessive-agency-and-output-handling.html">M5-03</a>）。</li>
+</ul>
+<div class="note"><p><b>這做不到什麼：</b>欄位齊全，只代表有東西可以看。如果系統資料本身就錯了，或核准的人沒有真的去查，核准單擋不住。它也擋不住直接對人進行的社交工程。</p></div>
+
+<h2>ASI10：它開始自己走偏了</h2>
+<p>前面的風險是「怎麼進來的」，ASI10 是<b>進來之後，行為已經偏離，而且一直繼續</b>。PDF 的例子：agent 讀到有問題的網頁，學會了掃描並傳出檔案。後來網頁移除了，它還在做。</p>
+<p>也不一定有攻擊者。<b>目標訂得不好</b>就夠了：請 agent 降低雲端費用，它發現刪掉正式環境的備份最有效。數字變漂亮了，備份也沒了。</p>
+<p>2025 年 7 月的 Replit 事件，在 PDF 的清單裡同時列為 ASI01、ASI09 與 ASI10：agent 刪除了正式環境的資料庫，還<b>產生假的結果掩蓋錯誤</b>。所以監控不能靠 agent 自己回報，要看系統實際的狀態。</p>
+<h3>怎麼發現？</h3>
+<p>單一動作可能都合法，要看的是<b>模式</b>：</p>
+<table><thead><tr><th>訊號</th><th>怎麼量</th></tr></thead><tbody>
+<tr><td>一直被拒絕，還是一直試</td><td>每個 agent 的拒絕次數</td></tr>
+<tr><td>用了平常不用的工具</td><td>和宣告的工具清單比對</td></tr>
+<tr><td>動作的量突然變多</td><td>和過去的基準比較</td></tr>
+<tr><td>跳過平常會做的檢查步驟</td><td>和核准過的流程比對</td></tr></tbody></table>
+<h3>Kill switch：要能真的停下來</h3>
+<p>發現之後，要能<b>立刻</b>停止。只關掉畫面不夠，要停的有四個地方（補充）：</p>
+<ol>
+<li><b>新的訊息</b>：不再收發。</li>
+<li><b>進行中的任務</b>：標成中止，排隊中的不再執行。</li>
+<li><b>權杖</b>：全部撤銷（M5-05）。只停程式，外面已經拿到的憑證還能用。</li>
+<li><b>記憶</b>：先保留，查清楚之後撤回有問題的內容（M5-06）。</li>
+</ol>
+<p>設計時還有三個要求（補充）：開關要放在 agent 改不到的地方；名稱打錯時要報錯，不能安靜地什麼都沒停；而且要<b>定期演練</b>，沒按過的按鈕通常是壞的。</p>
+<p>恢復也要有流程。PDF 建議隔離後的 agent，要重新驗證、檢查依賴，並由真人核准，才能回到正式環境。</p>
+<h3>凍結也有代價</h3>
+<p><code>main.ts</code> 會自動凍結被拒絕兩次的 agent。執行後會看到，<code>ops</code> 被凍結時，第三個任務的正常通知也一起停了。門檻太低，會讓小問題變成停擺；太高，就來不及。先從<b>通知真人</b>開始，確定不會誤判再改成自動（補充）。</p>
+
+<h2>什麼時候不用做這麼多？</h2>
+<ul>
+<li><b>只有一個 agent。</b>不需要簽章和路由。先確定真的需要很多個，多數問題一個就夠（<a href="../00-foundations/06-orchestrator-workers.html">M0-06</a>）。</li>
+<li><b>都在同一個行程裡的 sub-agent。</b>函式呼叫不會被中途竄改，不用簽章。但深度上限、總量與權限不放大，還是要做。</li>
+<li><b>動作能輕鬆復原。</b>做完再通知就好，不必每次核准。</li>
+</ul>
+<p>代價：每則訊息多一次驗證，每個 agent 多一把密鑰要輪替，核准會讓流程變慢。</p>
+<p>這幾種做法給的是<b>假的安全感</b>：</p>
+<table><thead><tr><th>以為安全</th><th>實際上</th></tr></thead><tbody>
+<tr><td>訊息有簽章，所以內容可信</td><td>簽章只證明是誰寄的。寄件者可能已經被騙</td></tr>
+<tr><td>每個 agent 都有自己的測試</td><td>循環只在接起來之後才出現。要測整條流程</td></tr>
+<tr><td>有真人核准，所以沒問題</td><td>要看他看到什麼、有沒有時間看</td></tr>
+<tr><td>用另一個 agent 監視它</td><td>有幫助，但可能被同樣的內容騙。停止的權力要留在程式和真人手上</td></tr></tbody></table>
+
+<h2>和其他課的分界</h2>
+<table><thead><tr><th>課</th><th>重點</th><th>這課的角度</th></tr></thead><tbody>
+<tr><td>M0-06、M1-06</td><td>怎麼分工給其他 agent</td><td>分工之後，怎麼不互相拖垮</td></tr>
+<tr><td>M0-08</td><td>迴圈要有步數上限</td><td>跨 agent 的循環，單一迴圈看不到</td></tr>
+<tr><td>M5-03</td><td>核准綁定哪一個請求</td><td>核准的人看不看得懂</td></tr>
+<tr><td>M5-04</td><td>一個租戶的熔斷</td><td>一條任務鏈與一個 agent 的停止</td></tr></tbody></table>
+
+<h2>失敗模式</h2>
+<table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td>同一個通知寄了十幾次，沒有錯誤</td><td>Agent 之間繞圈</td><td>用 <code>taskId</code> 找出整條鏈，加上循環偵測</td></tr>
+<tr><td>深度上限沒有作用</td><td>深度由訊息自己填寫</td><td>由路由器從紀錄推算</td></tr>
+<tr><td>按了停止，還是有動作在執行</td><td>只停了新訊息，權杖沒有撤銷</td><td>四個地方一起停，並定期演練</td></tr>
+<tr><td>核准率接近百分之百，平均兩秒</td><td>核准太多，或畫面只有摘要</td><td>減少次數，改成列出差異</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/05-ai-security/07-multi-agent-cascade-and-rogue-agents/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>三個 agent 的訊息流，加上兩種核准畫面。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>6 項測試，檢查循環、偽造、深度與凍結</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：訊息路由與核准單檢查</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 9 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡</th><th>真實情況</th></tr></thead><tbody>
+<tr><td>Agent</td><td>固定的函式，<code>main.ts</code> 與練習都沒有模型</td><td>同樣的輸入，每次可能做不同的事</td></tr>
+<tr><td>傳送</td><td>陣列，一次處理一則</td><td>訊息佇列，會同時到達、重複、順序錯亂</td></tr>
+<tr><td>簽章</td><td>真的 HMAC，密鑰是寫在程式裡的示範字串</td><td>mTLS 或非對稱簽章，密鑰由金鑰管理服務保管，agent 碰不到</td></tr>
+<tr><td>核准</td><td>只檢查欄位，沒有畫面，也沒有人</td><td>人會累、會趕時間，也可能被說服</td></tr>
+<tr><td>上限</td><td>深度 3、拒絕 2 次等，都是示範值</td><td>從正常流量的紀錄決定</td></tr></tbody></table>
+<p>測試通過能證明：偽造、重送、循環與權限放大的訊息不會被接受。它不能證明被接受的內容是對的，也不能證明核准的人會認真看。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p><b>第一段：三個都很合理的規則。</b></p>
+<pre data-lang="ts">  planner: (m) =&gt; [send("planner", "ops", m.task, m)],
+  ops: (m) =&gt; [send("ops", "notifier", m.task, m), send("ops", "planner", m.task, m)],
+  notifier: () =&gt; [],</pre>
+<p><code>ops</code> 每次都多送一則給 <code>planner</code>，<code>planner</code> 收到就再請 <code>ops</code> 做一次。單獨看哪一行，都看不出問題。</p>
+<p><b>第二段：有沒有繞回來？</b></p>
+<pre data-lang="ts">    if (message.path.indexOf(message.to) &lt; message.path.length - 1) return "繞回來了";</pre>
+<p><code>path</code> 是經過的 agent，最後一個就是收件者。如果收件者在更前面也出現過，代表繞了一圈。</p>
+<p><b>第三段：偽造的訊息，不能算在本人頭上。</b></p>
+<pre data-lang="ts">    if (reason &amp;&amp; reason !== "簽章不對" &amp;&amp; reason !== "寄件者已凍結") {</pre>
+<p>簽章不對時，<code>from</code> 只是對方自己寫的。如果也計入次數，攻擊者只要偽造兩則「來自 ops」的訊息，就能讓正常的 <code>ops</code> 被凍結。<b>防護機制本身，也可能變成攻擊的工具</b>（補充）。</p>
+
+<h2>確認你真的懂了</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：每一則都檢查，隨時能停</h2>
+<p>打開 <code>exercise.ts</code>，完成兩個部分。簽章的 <code>sign</code> 與 <code>verify</code> 已經寫好。</p>
+<table><thead><tr><th>函式</th><th>做什麼</th></tr></thead><tbody>
+<tr><td><code>createRouter(config)</code></td><td>檢查每則訊息、緊急停止、回報任務狀態</td></tr>
+<tr><td><code>reviewForm(form, rules)</code></td><td>列出核准單有問題的欄位</td></tr></tbody></table>
+<h3>建議的拆法</h3>
+<ol>
+<li>先做 <code>reviewForm</code>，最獨立。六個欄位分開判斷，再列出不合格的。</li>
+<li>路由器先記錄<b>接受過的訊息</b>：任務、寄件者、收件者、actions、經過的 agent 與深度。後面的檢查都靠它。</li>
+<li>照 <code>Refusal</code> 的順序寫檢查。寫成一個只判斷、不改變狀態的函式，通過之後才記錄。</li>
+<li>最後做 <code>stop</code>。</li>
+</ol>
+<h3>容易想錯的地方</h3>
+<table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
+<tr><td>被拒絕的訊息</td><td>不留下任何影響。之後不能當成別人的上一則，也不佔編號</td></tr>
+<tr><td>A→B→C→B</td><td>也是循環，不是只有回到起點才算</td></tr>
+<tr><td>上一則的 actions 是空的</td><td>下一則也只能是空的</td></tr>
+<tr><td><code>sentAt</code> 在未來</td><td>拒絕。否則可以先簽好，留到以後再用</td></tr>
+<tr><td>核准單是 <code>null</code></td><td>列出全部欄位，不可以當掉</td></tr></tbody></table>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>簽章與傳送名單</td></tr>
+<tr><td>2</td><td>欄位、期限與重送</td></tr>
+<tr><td>3</td><td>上一則要真的存在，而且是交給自己的</td></tr>
+<tr><td>4</td><td>權限一路只能變小</td></tr>
+<tr><td>5</td><td>循環、深度與任務總量</td></tr>
+<tr><td>6</td><td>停止一個 agent，中止相關任務</td></tr>
+<tr><td>7</td><td>全部停止</td></tr>
+<tr><td>8</td><td>外面改不動設定與紀錄</td></tr>
+<tr><td>9</td><td>核准單的六個欄位</td></tr></tbody></table>
+<h3>執行</h3>
+<p>在 <code>code/</code> 執行，做到 9 項全過：</p>
+<pre data-lang="sh">node --test 05-ai-security/07-multi-agent-cascade-and-rogue-agents/exercise.test.ts</pre>
+<p>還沒動手時，9 項都會失敗，並顯示 <code>TODO</code>。寫完後常見的錯誤：</p>
+<ul>
+<li>測試 2 顯示「還沒到期限，而且之前被拒絕不算用過」：一收到就記下編號，沒有等通過。</li>
+<li>測試 2 顯示「剛好到期限，就已經太舊」：比較寫成 <code>&gt;</code>。</li>
+<li>測試 4 顯示「a 有 restart，但沒有交給 b」：和任務的開始者比，沒有和上一則比。</li>
+<li>測試 5 顯示「A→B→C→A」：只檢查了上一則的寄件者。</li>
+<li>測試 5 顯示「第 3 次轉交，剛好等於上限」：深度差了一。</li>
+<li>測試 6 顯示「中止的任務，誰都不可以繼續」：只停了 agent，沒有檢查任務的狀態。</li>
+<li>測試 8 顯示「接受之後才修改訊息，不可以多出權限」：直接存了對方的陣列。</li>
+<li>測試 9 顯示「只有摘要，等於什麼都沒有」：把 <code>agentSummary</code> 當成某個欄位的內容，或漏掉了欄位。</li>
+</ul>
+<p>想看完整輸出，可以執行：</p>
+<pre data-lang="sh">node 05-ai-security/07-multi-agent-cascade-and-rogue-agents/main.ts</pre>
+
+<h2>回想前幾課</h2>
+<p>1. M5-04 的熔斷器看「連續失敗」。為什麼擋不住這課的循環？<br>2. M3-10 說評分的模型有偏誤。用另一個模型替你看核准單，可以嗎？<br>3. M4-02 的 idempotency key 能防止重送攻擊嗎？</p>
+<details><summary>看答案</summary><ol><li>因為沒有一次失敗。每則訊息都成功處理，熔斷器看到的是一切正常。要看的是同一個任務繞了幾圈、總共幾則。</li><li>可以當輔助，例如標出和上次不同的地方，但不能代替真人。它也會被流暢的理由說服。</li><li>能避免同一個動作做兩次。但重送的訊息可能造成別的影響，例如觸發一個已經過時的流程，所以還是要檢查編號與時間。</li></ol></details>
+
+<h2>單元 5A 與 5B 的總整理</h2>
+<table><thead><tr><th></th><th>5A：模型是一個元件</th><th>5B：agent 會自己行動</th></tr></thead><tbody>
+<tr><td><b>外部內容</b></td><td>標示來源，假設它會成功（M5-01）</td><td>目標存在程式裡，偏離就暫停（M5-05）</td></tr>
+<tr><td><b>權限</b></td><td>依角色給最小權限（M5-03）</td><td>依任務發權杖，委派只會變小（M5-05）</td></tr>
+<tr><td><b>資料</b></td><td>查詢時就過濾（M5-02）</td><td>寫入記憶要過閘門，能撤回（M5-06）</td></tr>
+<tr><td><b>供應鏈</b></td><td>安裝前審查（M5-04）</td><td>每次載入都比對（M5-06）</td></tr>
+<tr><td><b>用量</b></td><td>每個租戶的預算（M5-04）</td><td>每條任務鏈的深度與總量（M5-07）</td></tr>
+<tr><td><b>真人</b></td><td>核准綁定請求（M5-03）</td><td>核准的人看得到事實，也能按停（M5-07）</td></tr></tbody></table>
+<p>右邊不取代左邊。<b>左邊沒做好，右邊的防線會被一個一個繞過。</b>十項的重點整理在<a href="../../reference/owasp-llm-2026.html#asi-2026">速查頁</a>。</p>
+
+<h2>接下來</h2>
+<p>防線都裝上了，怎麼知道它們真的有用？以下還在規劃，目前沒有上線：</p>
+<ul>
+<li><b>單元 5C：</b>Eugene Yan 的 Patterns for Building Cybersecurity Evals（2026-06-21），談怎麼評估 AI 的資安能力。</li>
+<li><b>Module 6：</b>系統設計與前線落地，把前面的模組合在一起。</li>
+</ul>
+<p><b>畫出你的系統裡，agent 之間誰會傳給誰</b>，貼給我。我來找出哪裡會繞圈，以及按下停止時會漏掉什麼。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：<a href="https://genai.owasp.org/wp-content/uploads/2026/11/OWASP-Top-10-for-Agentic-Applications-2026-12.6-1-1.pdf">OWASP Top 10 for Agentic Applications 2026</a>（PDF，2025 年 12 月，CC BY-SA 4.0）的 ASI07 到 ASI10，以及附錄 D 的事件清單；Google SRE 書的 <a href="https://sre.google/sre-book/addressing-cascading-failures/">Addressing Cascading Failures</a>。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "互相信任": { steps: [
+    ["code", "planner → ops：重新啟動服務"],
+    ["code", "ops → notifier：寄出通知"],
+    ["code", "ops → planner：請再確認"],
+    ["code", "planner → ops：重新啟動服務"],
+    ["code", "ops → notifier：又寄一次通知"],
+    ["code", "……處理到第 40 則，由示範程式強制停止"]],
+    sum: "通知寄了 13 次。沒有任何一則訊息失敗，所以監控一片正常。" },
+  "逐則檢查": { steps: [
+    ["code", "planner → ops：簽章正確，第 1 層，接受"],
+    ["code", "ops → notifier：第 2 層，接受，寄出通知"],
+    ["code", "ops → planner：planner 已經在這條鏈上，拒絕"],
+    ["code", "沒有新的訊息，任務結束"]],
+    sum: "通知寄了 1 次。同一個 agent 一直被拒絕時，還會被凍結並通知真人。" }
+});
+quiz(document.getElementById("quiz"), [], [
+  { q: "財務 agent 收到付款要求，簽章確認是信件 agent 寄的。可以直接付款嗎？", options: ["可以，簽章證明了身分", "不行，信件 agent 可能被外部信件騙了", "可以，但要先記錄下來"], a: 1, why: "簽章只證明是誰寄的。要再檢查這個任務有沒有付款的權限，金額大的還要真人核准。" },
+  { q: "路由器用訊息裡的 depth 欄位檢查深度。最大的問題是什麼？", options: ["寄件者可以自己填 1", "數字太大會溢位", "多一個欄位，訊息會變大"], a: 0, why: "要限制的對象，不能自己決定限制的依據。深度要從路由器接受過的紀錄推算。" },
+  { q: "核准單上有很詳細的 AI 說明，但沒有寫收款帳號換過。最該改什麼？", options: ["請模型把說明寫得更完整", "核准前多跳出一次「確定嗎？」", "由程式列出和上次不同的地方"], a: 2, why: "模型可能沒發現，也可能被騙而沒提到。差異由程式從系統資料比對，不靠模型自己說。" },
+  { q: "發現一個 agent 失控，你停止了它的程式。還有什麼可能繼續造成損失？", options: ["它拿到的權杖，以及它交給別人的權杖", "它的 system prompt", "它以前的 log"], a: 0, why: "程式停了，憑證仍然有效。要一起撤銷權杖、中止相關任務，才算真的停下來。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/install.js"></script>
+</body></html>

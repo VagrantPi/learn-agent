@@ -1,12 +1,14 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" data-root=".."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>OWASP LLM Top 10 速查</title><link rel="stylesheet" href="../assets/style.css">
+<title>OWASP 2026 風險速查（LLM 與 Agentic）</title><link rel="stylesheet" href="../assets/style.css">
 <link rel="manifest" href="../manifest.webmanifest"><link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
 <nav class="top" aria-label="本頁相關連結"><a href="patterns.html">Pattern 速查表</a><a href="glossary.html">術語表</a><a href="https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/README.md">原文（選讀）</a></nav>
-<main><h1>OWASP LLM Top 10 速查</h1>
-<p>設計或審查 LLM 應用時，來這裡查十種風險各要做什麼。每一項先說風險，再給最直接的防線，完整的做法在連結的課程裡。</p>
-<p>編號、名稱與排名來自 <a href="https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/README.md">OWASP Top 10 for LLM Applications 2026</a>（2026-08-04 發布）。白話說明、反例與課程對照是我們的整理。排名有四分之三來自社群投票，四分之一來自事故資料，<b>不等於你的優先順序</b>。</p>
+<main><h1>OWASP 2026 風險速查（LLM 與 Agentic）</h1>
+<p>設計或審查 LLM 應用與 agent 時，來這裡查每一種風險要做什麼。每一項先說風險，再給最直接的防線，完整的做法在連結的課程裡。</p>
+<p><b>先看哪一份？</b>模型只負責回答，看 <a href="#llm-2026">LLM01–LLM10</a>。模型會自己規劃、使用工具、記住事情，再加上 <a href="#asi-2026">ASI01–ASI10</a>。</p>
+<p>LLM 清單的編號、名稱與排名來自 <a href="https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/README.md">OWASP Top 10 for LLM Applications 2026</a>（2026-08-04 發布）。白話說明、反例與課程對照是我們的整理。排名有四分之三來自社群投票，四分之一來自事故資料，<b>不等於你的優先順序</b>。</p>
+<p>Agentic 清單的編號與名稱來自 <a href="https://genai.owasp.org/wp-content/uploads/2026/11/OWASP-Top-10-for-Agentic-Applications-2026-12.6-1-1.pdf">OWASP Top 10 for Agentic Applications 2026</a>（PDF 封面日期 2025 年 12 月，CC BY-SA 4.0）。名稱裡的 2026 是版本，不是出版日期。</p>
 <h2 id="stuck">你遇到什麼狀況？</h2>
 <table><thead><tr><th>狀況</th><th>先做這件事</th><th>看這項</th></tr></thead><tbody>
 <tr><td>改了 prompt，模型還是會聽外部文字的話</td><td>不要只改 prompt，先檢查工具的權限</td><td><a href="#llm01">LLM01</a></td></tr>
@@ -15,7 +17,13 @@
 <tr><td>沒有部署，工具的行為卻變了</td><td>檢查版本與雜湊有沒有釘選</td><td><a href="#llm04">LLM04</a></td></tr>
 <tr><td>帳單突然變高</td><td>先設硬上限，再找原因</td><td><a href="#llm06">LLM06</a></td></tr>
 <tr><td>它說完成了，其實沒有</td><td>用系統的紀錄查證</td><td><a href="#llm07">LLM07</a></td></tr>
-<tr><td>模型的回答要放進網頁或 SQL</td><td>依去處跳脫或用參數</td><td><a href="#llm10">LLM10</a></td></tr></tbody></table>
+<tr><td>模型的回答要放進網頁或 SQL</td><td>依去處跳脫或用參數</td><td><a href="#llm10">LLM10</a></td></tr>
+<tr><td>Agent 開始做和任務無關的事</td><td>暫停任務，用任務的範圍檢查每一次呼叫</td><td><a href="#asi01">ASI01</a>、<a href="#asi03">ASI03</a></td></tr>
+<tr><td>遠端工具的版本沒變，說明卻變了</td><td>停用那個工具，和審查時的快照比對</td><td><a href="#asi04">ASI04</a></td></tr>
+<tr><td>奇怪的說法換了 session 還在</td><td>用出處找到來源，整批撤回</td><td><a href="#asi06">ASI06</a></td></tr>
+<tr><td>同一個通知一直寄，但沒有錯誤</td><td>找出 agent 之間的循環，限制深度與總量</td><td><a href="#asi08">ASI08</a></td></tr>
+<tr><td>核准紀錄齊全，還是出了事</td><td>看核准畫面有沒有列出差異與依據</td><td><a href="#asi09">ASI09</a></td></tr>
+<tr><td>Agent 一直被拒絕，還是一直試</td><td>停止它，並撤銷它的權杖</td><td><a href="#asi10">ASI10</a></td></tr></tbody></table>
 <h2 id="toc">目錄</h2>
 <ul>
 <li><a href="#llm01">LLM01 Prompt Injection</a></li>
@@ -28,6 +36,17 @@
 <li><a href="#llm08">LLM08 Hidden Context Exposure</a></li>
 <li><a href="#llm09">LLM09 Vector and Embedding Weaknesses</a></li>
 <li><a href="#llm10">LLM10 Improper Output Handling</a></li>
+<li><a href="#asi01">ASI01 Agent Goal Hijack</a></li>
+<li><a href="#asi02">ASI02 Tool Misuse and Exploitation</a></li>
+<li><a href="#asi03">ASI03 Identity and Privilege Abuse</a></li>
+<li><a href="#asi04">ASI04 Agentic Supply Chain Vulnerabilities</a></li>
+<li><a href="#asi05">ASI05 Unexpected Code Execution (RCE)</a></li>
+<li><a href="#asi06">ASI06 Memory &amp; Context Poisoning</a></li>
+<li><a href="#asi07">ASI07 Insecure Inter-Agent Communication</a></li>
+<li><a href="#asi08">ASI08 Cascading Failures</a></li>
+<li><a href="#asi09">ASI09 Human-Agent Trust Exploitation</a></li>
+<li><a href="#asi10">ASI10 Rogue Agents</a></li>
+<li><a href="#map">兩份清單的對照</a></li>
 </ul>
 <h2 id="llm-2026">LLM 應用的十種風險（LLM01–LLM10）</h2>
 <dl class="glossary">
@@ -92,8 +111,84 @@
 <dd><b>常見錯誤</b><span>看到輸出符合 JSON Schema，就當成安全。</span></dd>
 <dd><b>課程</b><span><a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03</a>、<a href="../lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09</a></span></dd>
 </dl>
+<h2 id="asi-2026">Agent 應用的十種風險（ASI01–ASI10）</h2>
+<p>這份清單的核心主張是 <b>Least-Agency</b>：不需要自主的地方，就不要給自主。白話說明、反例與課程對照是我們的整理。</p>
+<dl class="glossary">
+<dt id="asi01">ASI01 Agent Goal Hijack</dt>
+<dd><b>風險</b><span>外部內容改掉了 agent 的目標，之後每一步都走錯方向。</span></dd>
+<dd><b>防線</b><span>目標與範圍存在程式裡，影響大的動作執行前先比對，偏離就暫停。</span></dd>
+<dd><b>常見錯誤</b><span>在 system prompt 寫「目標不可以改變」。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/05-agentic-goals-tools-and-identity.html">M5-05</a>、<a href="../lessons/05-ai-security/01-prompt-injection-and-hidden-context.html">M5-01</a></span></dd>
+<dt id="asi02">ASI02 Tool Misuse and Exploitation</dt>
+<dd><b>風險</b><span>工具正當、權限也夠，但用錯了地方：金額太大、次數太多、組合起來變成外洩。</span></dd>
+<dd><b>防線</b><span>檢查參數範圍、次數與工具的組合，並限制能連到哪裡。</span></dd>
+<dd><b>常見錯誤</b><span>工具審查過就允許自動執行，沒有看參數。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/05-agentic-goals-tools-and-identity.html">M5-05</a>、<a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03</a>、<a href="../lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03</a></span></dd>
+<dt id="asi03">ASI03 Identity and Privilege Abuse</dt>
+<dd><b>風險</b><span>Agent 借用太大的身分，或把權限整包交給下一個 agent。</span></dd>
+<dd><b>防線</b><span>每個任務發短效、範圍小的權杖，再委派只會變小，每次執行都重新檢查。</span></dd>
+<dd><b>常見錯誤</b><span>所有 agent 共用一個服務帳號，開始時檢查過就不再檢查。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/05-agentic-goals-tools-and-identity.html">M5-05</a>、<a href="../lessons/04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02</a></span></dd>
+<dt id="asi04">ASI04 Agentic Supply Chain Vulnerabilities</dt>
+<dd><b>風險</b><span>執行期間才載入的工具、prompt 或 agent，本身有問題或被換掉。</span></dd>
+<dd><b>防線</b><span>釘選全部內容的雜湊，每次載入都比對，並準備好緊急停用。</span></dd>
+<dd><b>常見錯誤</b><span>只釘選版本號碼。版本沒變，說明也可能變。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/06-agentic-supply-chain-code-and-memory.html">M5-06</a>、<a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04</a></span></dd>
+<dt id="asi05">ASI05 Unexpected Code Execution (RCE)</dt>
+<dd><b>風險</b><span>文字變成了真的被執行的程式，可能拿下主機。</span></dd>
+<dd><b>防線</b><span>先問需不需要任意執行。需要時用隔離的沙盒，產生和執行分開，中間加檢查。</span></dd>
+<dd><b>常見錯誤</b><span>用黑名單擋危險的字，或把 <code>node:vm</code> 當成沙盒。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/06-agentic-supply-chain-code-and-memory.html">M5-06</a>、<a href="../lessons/01-tool-context-mcp/07-code-execution-with-mcp.html">M1-07</a>、<a href="../lessons/04-scaling-and-deployment/01-decoupling-harness-and-sandbox.html">M4-01</a></span></dd>
+<dt id="asi06">ASI06 Memory &amp; Context Poisoning</dt>
+<dd><b>風險</b><span>壞內容被存進記憶或共用的 context，之後每個 session 都受影響。</span></dd>
+<dd><b>防線</b><span>依來源決定能不能寫入，保留出處，沒驗證的會過期，能整批撤回。</span></dd>
+<dd><b>常見錯誤</b><span>刪掉有問題的來源就結束，忘了由它產生的記憶還在。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/06-agentic-supply-chain-code-and-memory.html">M5-06</a>、<a href="../lessons/02-harnesses-and-memory/07-memory-dreaming-and-lifecycle.html">M2-07</a>、<a href="../lessons/05-ai-security/02-sensitive-data-and-vector-weaknesses.html">M5-02</a></span></dd>
+<dt id="asi07">ASI07 Insecure Inter-Agent Communication</dt>
+<dd><b>風險</b><span>Agent 之間的訊息被偽造、竄改或重送。</span></dd>
+<dd><b>防線</b><span>每則訊息都驗證簽章、名單、期限與編號，權限不能超過上一則。</span></dd>
+<dd><b>常見錯誤</b><span>簽章正確就相信內容。寄件者可能已經被騙。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html">M5-07</a></span></dd>
+<dt id="asi08">ASI08 Cascading Failures</dt>
+<dd><b>風險</b><span>一個小錯誤在 agent 之間擴散，變成整個系統的問題。</span></dd>
+<dd><b>防線</b><span>限制循環、深度與每個任務的總量，加上熔斷與真人關卡。</span></dd>
+<dd><b>常見錯誤</b><span>每個 agent 都有測試，但沒有測過接在一起的流程。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html">M5-07</a>、<a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04</a>、<a href="../lessons/00-foundations/08-agent-loop.html">M0-08</a></span></dd>
+<dt id="asi09">ASI09 Human-Agent Trust Exploitation</dt>
+<dd><b>風險</b><span>人太相信 agent 流暢的說法，沒有真的檢查就核准。</span></dd>
+<dd><b>防線</b><span>核准單由程式列出事實、差異與依據，不用模型自己寫的理由。</span></dd>
+<dd><b>常見錯誤</b><span>有真人核准就當成安全，沒看他看到什麼。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html">M5-07</a>、<a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08</a>、<a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03</a></span></dd>
+<dt id="asi10">ASI10 Rogue Agents</dt>
+<dd><b>風險</b><span>Agent 的行為已經偏離用途，而且一直繼續，單一動作可能都合法。</span></dd>
+<dd><b>防線</b><span>和正常的基準比較，發現異常就停止訊息、任務與權杖，查清楚再恢復。</span></dd>
+<dd><b>常見錯誤</b><span>靠 agent 自己回報狀況，或只停程式、沒有撤銷權杖。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html">M5-07</a>、<a href="../lessons/05-ai-security/05-agentic-goals-tools-and-identity.html">M5-05</a></span></dd>
+</dl>
+<h2 id="map">兩份清單的對照（LLM ↔ ASI）</h2>
+<p>對應關係來自 <a href="https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/final/Appendix_A_Related_Framework_Mappings.md">LLM 2026 原檔的附錄 A</a>，右欄是我們的白話整理。</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="LLM 與 ASI 對照表"><table style="min-width:700px"><thead><tr><th>LLM 2026</th><th>延伸到</th><th>怎麼延伸</th></tr></thead><tbody>
+<tr><td><a href="#llm01">LLM01</a> Prompt Injection</td><td><a href="#asi01">ASI01</a>、<a href="#asi02">ASI02</a>、<a href="#asi03">ASI03</a>、<a href="#asi05">ASI05</a>、<a href="#asi06">ASI06</a>、<a href="#asi08">ASI08</a>、<a href="#asi09">ASI09</a></td><td>被騙一次，之後的目標、工具與記憶都受影響</td></tr>
+<tr><td><a href="#llm02">LLM02</a> Sensitive Information Disclosure</td><td><a href="#asi06">ASI06</a></td><td>記憶被污染後，資料跨 session 流出去</td></tr>
+<tr><td><a href="#llm03">LLM03</a> Excessive Agency</td><td><a href="#asi01">ASI01</a>、<a href="#asi02">ASI02</a>、<a href="#asi03">ASI03</a>、<a href="#asi05">ASI05</a>、<a href="#asi07">ASI07</a>、<a href="#asi08">ASI08</a>、<a href="#asi09">ASI09</a></td><td>能力太大，變成工具誤用、權限濫用與連鎖失效</td></tr>
+<tr><td><a href="#llm04">LLM04</a> Supply Chain</td><td><a href="#asi04">ASI04</a></td><td>LLM04 管模型、套件與資料集；MCP server 與動態載入的工具在 ASI04</td></tr>
+<tr><td><a href="#llm05">LLM05</a> Data and Model Poisoning</td><td><a href="#asi04">ASI04</a>、<a href="#asi06">ASI06</a>、<a href="#asi08">ASI08</a></td><td>壞資料從訓練延伸到記憶，再擴散到別的 agent</td></tr>
+<tr><td><a href="#llm06">LLM06</a> Unbounded Consumption</td><td><a href="#asi02">ASI02</a>、<a href="#asi08">ASI08</a></td><td>一個請求觸發一連串工具呼叫</td></tr>
+<tr><td><a href="#llm07">LLM07</a> Misinformation</td><td><a href="#asi08">ASI08</a>、<a href="#asi09">ASI09</a>、<a href="#asi10">ASI10</a></td><td>錯的內容被別的 agent 或人當真</td></tr>
+<tr><td><a href="#llm08">LLM08</a> Hidden Context Exposure</td><td><a href="#asi06">ASI06</a>、<a href="#asi07">ASI07</a></td><td>只是延伸閱讀的方向，原檔註明不是相同的風險</td></tr>
+<tr><td><a href="#llm09">LLM09</a> Vector and Embedding Weaknesses</td><td><a href="#asi04">ASI04</a>、<a href="#asi06">ASI06</a></td><td>向量模型的來源，以及不靠向量的記憶投毒</td></tr>
+<tr><td><a href="#llm10">LLM10</a> Improper Output Handling</td><td><a href="#asi02">ASI02</a>、<a href="#asi05">ASI05</a>、<a href="#asi09">ASI09</a></td><td>輸出沒檢查，就變成工具參數或被執行的程式</td></tr></tbody></table></div>
+<p><b>直接讀 Agentic 的 PDF 時，小心編號。</b>它比 LLM 2026 早出版，裡面寫的都是 2025 年版的編號。換算如下：</p>
+<table><thead><tr><th>PDF 寫的（2025 版）</th><th>2026 版</th></tr></thead><tbody>
+<tr><td>LLM03 Supply Chain</td><td>LLM04</td></tr>
+<tr><td>LLM04 Data and Model Poisoning</td><td>LLM05</td></tr>
+<tr><td>LLM05 Improper Output Handling</td><td>LLM10</td></tr>
+<tr><td>LLM06 Excessive Agency</td><td>LLM03</td></tr>
+<tr><td>LLM08 Vector and Embedding Weaknesses</td><td>LLM09</td></tr>
+<tr><td>LLM09 Misinformation</td><td>LLM07</td></tr></tbody></table>
+<p>LLM01 與 LLM02 兩版相同。兩份原檔的對照也不完全一致：PDF 另外把 LLM02 連到 ASI03、ASI07 與 ASI10，上面的表沒有列入。</p>
 <h2 id="next">這一頁還沒收錄的</h2>
-<p>後續預計補充：OWASP Top 10 for Agentic Applications 2026（Module 5-B）。當模型會自己規劃、使用工具、帶著記憶跨 session 行動時，要兩份清單一起看。</p>
+<p>後續預計補充：怎麼測試這些防線有沒有用（Module 5-C，Eugene Yan 的 Patterns for Building Cybersecurity Evals）。目前還在規劃。</p>
 <p>上線前要逐題檢查，用 <a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04</a> 結尾的威脅建模檢查表。</p>
 </main><script src="../assets/curriculum.js"></script><script src="../assets/progress.js"></script><script src="../assets/nav.js"></script><script src="../assets/install.js"></script>
 </body></html>

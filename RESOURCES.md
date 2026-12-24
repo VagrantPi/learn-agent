@@ -97,16 +97,19 @@
 - Claude Agent SDK 部署文件：[Hosting](https://code.claude.com/docs/en/agent-sdk/hosting)、[Secure deployment](https://code.claude.com/docs/en/agent-sdk/secure-deployment)
   子程序、磁碟上的紀錄與隔離方式。用於：M4-03，準備上線時。
 - [OWASP Top 10 for LLM Applications 2026（OWASP GenAI Security Project，2026-08-04）](https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/README.md)
-  LLM 應用的十種風險，每一項一份原檔。單元 5A 的主線。用於：M5-01 到 M5-04、OWASP LLM Top 10 速查。
+  LLM 應用的十種風險，每一項一份原檔。單元 5A 的主線。用於：M5-01 到 M5-04、OWASP 2026 風險速查。
 - [Appendix B: LLM Application Architecture and Threat Modeling（同上）](https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/final/Appendix_B_LLM_Application_Architecture_and_Threat_Modeling.md)
   架構圖與威脅建模的附錄。用於：M5-04 之後，替自己的系統畫資料流。
+- [OWASP Top 10 for Agentic Applications 2026（OWASP GenAI Security Project，PDF 封面日期 2025 年 12 月）](https://genai.owasp.org/wp-content/uploads/2026/11/OWASP-Top-10-for-Agentic-Applications-2026-12.6-1-1.pdf)
+  Agent 應用的十種風險（ASI01 到 ASI10），附事件清單。[總覽頁](https://genai.owasp.org/top-10-for-agentic-applications-2026/)。裡面引用的 LLM 編號是 2025 年版。單元 5B 的主線。用於：M5-05 到 M5-07、OWASP 2026 風險速查。
+- [Appendix A: Related Framework Mappings（LLM 2026 原檔）](https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/final/Appendix_A_Related_Framework_Mappings.md)
+  用 2026 年版編號寫的 LLM 與 ASI 對照。用於：OWASP 2026 風險速查的對照表。
 
 ## Roadmap
 
 還沒整合進課程的來源：
 
-- 單元 5B（下一個）：[OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/)（[PDF](https://genai.owasp.org/wp-content/uploads/2026/11/OWASP-Top-10-for-Agentic-Applications-2026-12.6-1-1.pdf)）
-- 單元 5C：[Patterns for Building Cybersecurity Evals](https://eugeneyan.com/writing/cybersecurity-evals)（Eugene Yan）
+- 單元 5C（下一個）：[Patterns for Building Cybersecurity Evals](https://eugeneyan.com/writing/cybersecurity-evals)（Eugene Yan，2026-06-21）
 - Module 6：系統設計與前線落地（Amit Shekhar Roadmap 中，前面沒有涵蓋的部分）
 
 ## Wisdom (Communities)

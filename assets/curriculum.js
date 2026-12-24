@@ -189,7 +189,16 @@ const CURRICULUM = {
             { code: "M5-04", title: "裝進來的要審查，花出去的要有上限", short: "供應鏈與用量上限", summary: "釘選與審查裝進來的零件，替用量設硬上限，附上線前檢查表。", path: "lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html", codePath: "code/05-ai-security/04-supply-chain-and-unbounded-consumption" },
           ],
         },
-        { code: "5B", title: "OWASP Top 10 for Agentic Applications 2026", sourceUrl: "https://genai.owasp.org/top-10-for-agentic-applications-2026/", lessons: [] },
+        {
+          code: "5B",
+          title: "OWASP Top 10 for Agentic Applications 2026（2025/12）",
+          sourceUrl: "https://genai.owasp.org/top-10-for-agentic-applications-2026/",
+          lessons: [
+            { code: "M5-05", title: "目標會被改掉，權限不能跟著放大", short: "目標、工具與身分", summary: "替每個任務簽發剛好夠用的權杖，偏離目標的第一步就停下來。", path: "lessons/05-ai-security/05-agentic-goals-tools-and-identity.html", codePath: "code/05-ai-security/05-agentic-goals-tools-and-identity" },
+            { code: "M5-06", title: "今天審過的，明天可能已經不同", short: "動態工具、程式碼與記憶", summary: "工具、程式碼與記憶在執行期間還會變，各放一道閘門，出事能退回。", path: "lessons/05-ai-security/06-agentic-supply-chain-code-and-memory.html", codePath: "code/05-ai-security/06-agentic-supply-chain-code-and-memory" },
+            { code: "M5-07", title: "每個 agent 都沒壞，系統卻停不下來", short: "多 agent 與失控", summary: "逐則檢查 agent 之間的訊息，設計看得懂的核准單，並且隨時能停。", path: "lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html", codePath: "code/05-ai-security/07-multi-agent-cascade-and-rogue-agents" },
+          ],
+        },
         { code: "5C", title: "Patterns for Building Cybersecurity Evals", sourceUrl: "https://eugeneyan.com/writing/cybersecurity-evals", lessons: [] },
       ],
     },
@@ -208,7 +217,7 @@ const CURRICULUM = {
     { title: "Pattern 速查表", summary: "要選架構或設計工具時看這張", path: "reference/patterns.html" },
     { title: "術語表", summary: "課程用語的定義", path: "reference/glossary.html" },
     { title: "Evals 常見問題速查", summary: "做評估時卡住，來這裡找答案", path: "reference/evals-faq.html" },
-    { title: "OWASP LLM Top 10 速查", summary: "檢查 LLM 應用的安全風險時看這張", path: "reference/owasp-llm-2026.html" },
+    { title: "OWASP 2026 風險速查", summary: "檢查 LLM 應用與 agent 的安全風險時看這張", path: "reference/owasp-llm-2026.html" },
     // GitHub Pages 不會把 .md 轉成網頁，所以連到 GitHub 上的版本
     { title: "延伸資源", summary: "每一課的來源、官方文件與社群", url: "https://github.com/VagrantPi/learn-agent/blob/main/RESOURCES.md" },
   ],

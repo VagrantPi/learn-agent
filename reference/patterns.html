@@ -535,6 +535,46 @@
 <dd><b>失敗時</b><span>給使用者快取的答案、較便宜的模型，或清楚說明稍後再試。</span></dd>
 <dd><b>成本</b><span>估得太保守會擋掉正常請求。多台機器要共用狀態。</span></dd>
 <dd><b>課程</b><span><a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04</a>、<a href="../lessons/04-scaling-and-deployment/03-claude-agent-sdk-boundaries.html">M4-03</a></span></dd>
+<dt id="p-scoped-delegation">限縮的委派權杖</dt>
+<dd><b>定義</b><span>每個任務發一張短效權杖，寫明誰、為了什麼、對什麼、多少、幾次。再委派只會變小。</span></dd>
+<dd><b>後端類比</b><span>訪客證，加上範圍只能縮小的 OAuth scope。</span></dd>
+<dd><b>適合</b><span>Agent 用使用者或服務帳號的權限，做很多步的任務。</span></dd>
+<dd><b>不要用</b><span>步驟固定，不需要 agent。平台已有短效憑證就用平台的，不要自己設計格式。</span></dd>
+<dd><b>失敗時</b><span>拒絕並暫停任務，請真人確認。撤銷上游時，下游一起失效。</span></dd>
+<dd><b>成本</b><span>範圍太小會擋住正常工作。次數與撤銷要存在共用的地方。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/05-agentic-goals-tools-and-identity.html">M5-05</a>、<a href="../lessons/04-scaling-and-deployment/02-event-log-recovery-and-credentials.html">M4-02</a>、<a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03</a></span></dd>
+<dt id="p-tool-snapshot">工具快照鎖定</dt>
+<dd><b>定義</b><span>每次載入遠端工具，都和審查時的快照比對。說明、參數格式或來源不同，就停用那個工具。</span></dd>
+<dd><b>後端類比</b><span>執行期間也會檢查的 lockfile。安裝前的審查看<a href="#p-supply-chain-pinning">供應鏈釘選審查</a>。</span></dd>
+<dd><b>適合</b><span>執行期間才連線的 MCP server、遠端 prompt，或別人的 agent。</span></dd>
+<dd><b>不要用</b><span>工具都是自己寫的，和 agent 一起部署。</span></dd>
+<dd><b>失敗時</b><span>只停用不同的那一個，其他照常。重新審查，或退回上一個快照。</span></dd>
+<dd><b>成本</b><span>對方改一個錯字也會停用，要有人負責審查。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/06-agentic-supply-chain-code-and-memory.html">M5-06</a>、<a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04</a></span></dd>
+<dt id="p-memory-write-gate">記憶寫入閘門</dt>
+<dd><b>定義</b><span>看是誰寫的，決定直接存、隔離等核准，或拒絕。保留出處，能依來源整批撤回。</span></dd>
+<dd><b>後端類比</b><span>留言先審後上，加上依作者全部刪除。</span></dd>
+<dd><b>適合</b><span>Agent 有長期記憶，而且會讀外部內容或多人共用。</span></dd>
+<dd><b>不要用</b><span>沒有長期記憶，或只存在這次對話。</span></dd>
+<dd><b>失敗時</b><span>撤回來源的全部內容，包含已核准的，並阻止它再寫入。</span></dd>
+<dd><b>成本</b><span>隔離區要有人看。沒有人看就先減少自動產生的記憶。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/06-agentic-supply-chain-code-and-memory.html">M5-06</a>、<a href="../lessons/02-harnesses-and-memory/07-memory-dreaming-and-lifecycle.html">M2-07</a>、<a href="../lessons/05-ai-security/02-sensitive-data-and-vector-weaknesses.html">M5-02</a></span></dd>
+<dt id="p-agent-message-guard">Agent 訊息檢查</dt>
+<dd><b>定義</b><span>每則訊息檢查簽章、名單、期限與重送。權限只能變小，並限制循環、深度與總量。</span></dd>
+<dd><b>後端類比</b><span>零信任的微服務，加上呼叫鏈的深度上限。</span></dd>
+<dd><b>適合</b><span>多個 agent 互相傳訊息，尤其是跨團隊或跨公司。</span></dd>
+<dd><b>不要用</b><span>只有一個 agent。同一個行程裡的 sub-agent 不用簽章，但仍要限制深度與權限。</span></dd>
+<dd><b>失敗時</b><span>拒絕並記錄，不留下任何影響。用同一個任務編號找出整條鏈。</span></dd>
+<dd><b>成本</b><span>每個 agent 要管理一把密鑰。深度要自己推算，不能相信訊息寫的。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html">M5-07</a>、<a href="../lessons/01-tool-context-mcp/06-structured-notes-and-subagents.html">M1-06</a></span></dd>
+<dt id="p-approval-and-kill-switch">看得懂的核准單與緊急停止</dt>
+<dd><b>定義</b><span>核准單由程式列出動作、對象、金額、差異與依據。發現失控時，一個開關停止訊息、任務與權杖。</span></dd>
+<dd><b>後端類比</b><span>正式環境變更單，加上能立刻關閉的 feature flag。</span></dd>
+<dd><b>適合</b><span>有收不回來的動作，或 agent 會長時間自己執行。</span></dd>
+<dd><b>不要用</b><span>動作能輕鬆復原：做完再通知就好。核准太多，人就不會看。</span></dd>
+<dd><b>失敗時</b><span>欄位不齊就不送給真人。停止時名稱打錯要報錯，不能安靜地沒停到。</span></dd>
+<dd><b>成本</b><span>要定期演練。自動凍結可能誤停正常工作，先從通知開始。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/05-ai-security/07-multi-agent-cascade-and-rogue-agents.html">M5-07</a>、<a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03</a>、<a href="../lessons/00-foundations/08-agent-loop.html">M0-08</a>、<a href="../lessons/03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08</a></span></dd>
 </dl>
 <h2>上線前檢查</h2>
 <ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>
