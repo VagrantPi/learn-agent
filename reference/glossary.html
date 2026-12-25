@@ -29,6 +29,7 @@
 <li><a href="#s-19">系統設計與前線落地</a></li>
 <li><a href="#s-20">模型基礎與結構化輸出</a></li>
 <li><a href="#s-21">檢索工程</a></li>
+<li><a href="#s-22">模型選型與推論</a></li>
 <li><a href="#s-quick">快速判斷</a></li></ul>
 <h2 id="s-1">LLM API 基礎</h2>
 <p>一次請求與回應裡會看到的詞。</p>
@@ -1855,6 +1856,73 @@
 <dd><b>定義</b><span>交給模型的正確段落，有幾成真的被它引用。本課程自訂，用來分辨沒給和給了沒用。</span></dd>
 <dd><b>後端類比</b><span>傳了參數之後，確認對方真的有用到。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval.html">M7-04 混合搜尋、重排與檢索評估</a></span></dd>
+</dl>
+<h2 id="s-22">模型選型與推論</h2>
+<dl>
+<dt id="g-model-weights">Model weights（模型權重）</dt>
+<dd><b>定義</b><span>模型內部的大量數字，訓練就是在調整它們。</span></dd>
+<dd><b>後端類比</b><span>編譯好的執行檔：能執行，但看不出哪一段是哪條規定。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/05-model-selection-and-rag-vs-finetuning.html">M7-05 模型選型與 RAG、微調的取捨</a></span></dd>
+<dt id="g-base-model">Base model（基礎模型）</dt>
+<dd><b>定義</b><span>微調之前的那個模型。它停用時，微調的版本也會受影響。</span></dd>
+<dd><b>後端類比</b><span>你 fork 的上游專案。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/05-model-selection-and-rag-vs-finetuning.html">M7-05 模型選型與 RAG、微調的取捨</a></span></dd>
+<dt id="g-peft">PEFT（parameter-efficient fine-tuning）</dt>
+<dd><b>定義</b><span>原本的權重不動，只訓練一小部分新增的參數。LoRA 是最常見的做法。</span></dd>
+<dd><b>後端類比</b><span>不改函式庫的原始碼，只寫一個外掛。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/05-model-selection-and-rag-vs-finetuning.html">M7-05 模型選型與 RAG、微調的取捨</a></span></dd>
+<dt id="g-distillation">Distillation（蒸餾）</dt>
+<dd><b>定義</b><span>讓小模型學大模型的回答。</span></dd>
+<dd><b>後端類比</b><span>請資深工程師寫好範例，讓新人照著練。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/05-model-selection-and-rag-vs-finetuning.html">M7-05 模型選型與 RAG、微調的取捨</a></span></dd>
+<dt id="g-hard-constraint">Hard constraint（硬性條件）</dt>
+<dd><b>定義</b><span>不符合就直接淘汰的條件，分數再高也沒用。</span></dd>
+<dd><b>後端類比</b><span>採購時的法規要求，不是加分項目。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/05-model-selection-and-rag-vs-finetuning.html">M7-05 模型選型與 RAG、微調的取捨</a></span></dd>
+<dt id="g-inference">Inference（推論）</dt>
+<dd><b>定義</b><span>用訓練好的模型產生回答。每個請求都要付一次。</span></dd>
+<dd><b>後端類比</b><span>訓練像編譯，推論像執行。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/06-inference-optimization-concepts.html">M7-06 推論最佳化觀念</a></span></dd>
+<dt id="g-gpu-memory">GPU 記憶體（VRAM）</dt>
+<dd><b>定義</b><span>GPU 自己的記憶體，模型和進行中的請求都要放在裡面。加伺服器的 RAM 沒有用。</span></dd>
+<dd><b>後端類比</b><span>每台機器各自的記憶體，不能互相借用。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/06-inference-optimization-concepts.html">M7-06 推論最佳化觀念</a></span></dd>
+<dt id="g-prefill">Prefill（讀取階段）</dt>
+<dd><b>定義</b><span>一次讀完整個輸入，準備好產生第一個字。輸入越長，第一個字越慢。</span></dd>
+<dd><b>後端類比</b><span>接手工單時，先把整串對話看完。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/06-inference-optimization-concepts.html">M7-06 推論最佳化觀念</a></span></dd>
+<dt id="g-decode">Decode（產生階段）</dt>
+<dd><b>定義</b><span>一個 token 一個 token 寫出回答，後面的要等前面的。</span></dd>
+<dd><b>後端類比</b><span>一次只能寫一個字的打字機。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/06-inference-optimization-concepts.html">M7-06 推論最佳化觀念</a></span></dd>
+<dt id="g-kv-cache">KV cache</dt>
+<dd><b>定義</b><span>模型讀過每個 token 之後留下的筆記，寫下一個字時不用從頭再讀。每個進行中的請求都有一份。</span></dd>
+<dd><b>後端類比</b><span>每條連線的 session 狀態。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/06-inference-optimization-concepts.html">M7-06 推論最佳化觀念</a></span></dd>
+<dt id="g-prefix-caching">Prefix caching（前綴快取）</dt>
+<dd><b>定義</b><span>多個請求的開頭完全一樣時，共用那一段的 KV cache。只省讀取的時間。</span></dd>
+<dd><b>後端類比</b><span>映像檔共用相同的底層，只重做後面不同的部分。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/06-inference-optimization-concepts.html">M7-06 推論最佳化觀念</a></span></dd>
+<dt id="g-throughput">Throughput（吞吐量）</dt>
+<dd><b>定義</b><span>一段時間內總共處理多少。和單一請求快不快是兩件事。</span></dd>
+<dd><b>後端類比</b><span>每秒處理的請求數，不是單一請求的延遲。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/06-inference-optimization-concepts.html">M7-06 推論最佳化觀念</a></span></dd>
+<dt id="g-continuous-batching">Continuous batching（連續批次）</dt>
+<dd><b>定義</b><span>有請求做完，馬上補下一個進來，不等整批結束。</span></dd>
+<dd><b>後端類比</b><span>Worker pool：有 worker 空出來就接下一個工作。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/06-inference-optimization-concepts.html">M7-06 推論最佳化觀念</a></span></dd>
+<dt id="g-quantization">Quantization（量化）</dt>
+<dd><b>定義</b><span>用比較少的位元存放權重，省記憶體，但會損失一點精確度。</span></dd>
+<dd><b>後端類比</b><span>把圖片存成壓縮率較高的 JPEG。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/06-inference-optimization-concepts.html">M7-06 推論最佳化觀念</a></span></dd>
+<dt id="g-disaggregated-serving">Disaggregated serving（分離式推論）</dt>
+<dd><b>定義</b><span>讓 prefill 和 decode 在不同的 GPU 上執行。</span></dd>
+<dd><b>後端類比</b><span>把讀取和寫入的流量分到不同的機器。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/06-inference-optimization-concepts.html">M7-06 推論最佳化觀念</a></span></dd>
+<dt id="g-goodput">Goodput</dt>
+<dd><b>定義</b><span>只計算符合延遲要求的吞吐量。逾時才完成的不算。</span></dd>
+<dd><b>後端類比</b><span>只數在 SLA 內回應的請求。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/06-inference-optimization-concepts.html">M7-06 推論最佳化觀念</a></span></dd>
 </dl>
 <h2 id="s-quick">快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>

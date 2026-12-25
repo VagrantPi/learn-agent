@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M7-05：模型選型與 RAG、微調的取捨</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://arxiv.org/abs/2312.05934">原文（選讀）</a></nav>
+<main>
+<h1>先問它缺什麼，再決定要不要訓練</h1>
+<p class="lead">客服助理答錯退貨規定，主管說：「拿公司文件去微調一個自己的模型吧。」兩個月後模型上線，規定剛好改版，它繼續很有自信地說舊的。這課教你在動工之前先分清楚兩件事：模型是<b>不知道</b>，還是<b>做不好</b>。兩種問題的解法完全不同。學完後，你能說清楚為什麼選檢索或微調、為什麼不選另一個，也能用條件和測試題挑出合適的模型，而不是挑最有名的。</p>
+<p>先備知識：<a href="04-hybrid-search-reranking-and-rag-eval.html">M7-04</a> 的檢索與分層診斷、<a href="../03-evals-and-patterns/01-eval-anatomy-and-types.html">M3-01</a> 的 <a href="../../reference/glossary.html#g-eval">eval</a>，以及 <a href="../03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09</a> 對 RAG 與微調的簡介。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Model weights（模型權重）</dt><dd>模型內部的大量數字，訓練就是在調整它們。像編譯好的執行檔：能執行，但打開來看不出哪一段是退貨規定。</dd>
+<dt>Base model（基礎模型）</dt><dd>微調之前的那個模型。像你 fork 的上游專案：上游停止維護，你的版本也會受影響。</dd>
+<dt>PEFT（parameter-efficient fine-tuning）</dt><dd>原本的權重不動，只訓練一小部分新增的參數。像不改函式庫的原始碼，只寫一個外掛。</dd>
+<dt>LoRA</dt><dd>最常見的 PEFT 做法，訓練出來的小檔案叫 adapter。同一個基礎模型可以搭配很多份，像同一個程式載入不同的外掛。</dd>
+<dt>Distillation（蒸餾）</dt><dd>讓小模型學大模型的回答。像請資深工程師寫好範例，再讓新人照著練。</dd>
+<dt>Hard constraint（硬性條件）</dt><dd>不符合就直接淘汰，分數再高也沒用。像採購時的法規要求，不是加分項目。</dd>
+</dl>
+
+<h2>問題：把規定訓練進模型裡</h2>
+<p>同一個需求，兩種開始的方式。</p>
+<div class="trace" id="trace"></div>
+<p class="soft">這是示意的情境，沒有真的訓練模型。</p>
+<div class="note"><p><b>怎麼看出處：</b>知識注入的比較來自論文〈Fine-Tuning or Retrieval?〉（2023-12，只讀了摘要）；LoRA 來自論文摘要與 Hugging Face 的說明；微調的資料建議來自 OpenAI 的指南；選模型的步驟來自 Claude 的文件。都在 2026-12-25 讀過。前課會寫課號，「補充」是我們加的後端工程建議。</p></div>
+
+<h2>和其他課的分界</h2>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="和其他課的分界"><table style="min-width:700px"><thead><tr><th>課</th><th>說了什麼</th><th>這課補上什麼</th></tr></thead><tbody>
+<tr><td>M3-09</td><td><a href="../../reference/glossary.html#g-retrieval">RAG</a> 像開書考試，<a href="../../reference/glossary.html#g-fine-tuning">微調</a>像考前特訓</td><td>依什麼<b>順序</b>判斷，什麼時候該拒絕微調</td></tr>
+<tr><td><a href="../06-system-design-and-fde/01-ai-gateway-latency-and-metering.html">M6-01</a></td><td>上線後，<b>每個請求</b>送給哪個模型</td><td>動工前，哪些模型<b>有資格</b>進到名單</td></tr>
+<tr><td>M7-04</td><td>答錯時，錯在搜尋、排序還是生成</td><td>確定錯在生成之後，該不該訓練</td></tr>
+<tr><td><a href="../05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04</a></td><td>微調資料會被下毒，要記錄來源</td><td>先決定需不需要這些資料</td></tr></tbody></table></div>
+
+<h2>三種做法，改的是不同的東西</h2>
+<p>先看模型實際收到什麼。前兩種做法都只改<b>請求的內容</b>，模型本身一模一樣：</p>
+<pre data-lang="json">{
+  "system": "你是客服。只能依照提供的規定回答。",
+  "messages": [{
+    "role": "user",
+    "content": "<b>&lt;規定 版本=\"2026-12\"&gt;生鮮食品到貨後不可退貨。&lt;/規定&gt;</b>\n\n牛奶可以退嗎？"
+  }]
+}</pre>
+<p>你親手寫好 <code>system</code>，是 <b>prompt</b>。程式每次去找出那段規定再放進來，是<b>檢索</b>。模型不會記得這次的內容，下一個請求要重新放。</p>
+<p>微調不一樣。你準備的是很多份「問題加理想的回答」，每一行一筆：</p>
+<pre data-lang="json">{"messages": [
+  {"role": "user", "content": "客人說螢幕有一條線，保固還剩三個月"},
+  {"role": "assistant", "content": "HW-DISP-02"}
+]}</pre>
+<p>訓練程式用這些例子調整權重，產生一個<b>新的模型</b>。之後的請求不必再附上範例，它已經習慣這樣回答。這種用標準答案教的做法叫 <a href="../../reference/glossary.html#g-sft">SFT</a>。</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="三種做法的比較"><table style="min-width:760px"><thead><tr><th></th><th>Prompt</th><th>檢索</th><th>微調</th></tr></thead><tbody>
+<tr><td>改變什麼</td><td>指示與範例</td><td>這次看得到的資料</td><td>模型的習慣</td></tr>
+<tr><td>解決什麼</td><td>要求沒說清楚</td><td><b>不知道</b></td><td><b>做不好</b></td></tr>
+<tr><td>改一次要多久（示範值）</td><td>幾分鐘</td><td>更新文件，幾分鐘到幾小時</td><td>幾天到幾週</td></tr>
+<tr><td>說得出依據嗎</td><td>看得到指示</td><td>可以附上<a href="../../reference/glossary.html#g-attribution">出處</a></td><td>不行</td></tr>
+<tr><td>出錯怎麼退回</td><td>換回舊的 prompt</td><td>換回舊的文件</td><td>換回舊的模型，所以要一直留著</td></tr></tbody></table></div>
+
+<h2>判斷順序</h2>
+<figure><img src="../../assets/img/rag-vs-finetuning-decision.svg" width="1000" height="720" alt="判斷流程：先準備測試題與清楚的 prompt。還是不夠好時，問缺的是事實還是做法。缺事實走檢索，文件很短就直接放進 prompt。做法不對則檢查四個條件：規格穩定、有足夠好例子、資料可以訓練、有測試題，全部符合才試微調，否則先補齊或留在 prompt">
+<figcaption>由便宜的試到貴的。微調在最後面，而且每個條件都要成立。</figcaption></figure>
+<h3>第零步：先有測試題</h3>
+<p>三種做法都需要。OpenAI 的指南寫得很直接：<b>先有好的 eval，才投資微調</b>。沒有測試題，你只會知道模型「變了」，不知道是變好還是變壞。</p>
+<h3>第一步：把 prompt 寫好</h3>
+<p>寫清楚要什麼，附上幾個範例（<a href="../../reference/glossary.html#g-few-shot">few-shot</a>）。指南也說，很多情況做到這裡就夠了。這一步最便宜，而且<b>不會浪費</b>：你為 prompt 挑的好範例，之後就是訓練資料的起點。</p>
+<h3>第二步：缺的是事實，還是做法？</h3>
+<p>有一個簡單的實驗（補充）：<b>把正確的資料親手貼進 prompt，再問一次。</b></p>
+<ul>
+<li><b>答對了</b>：它缺的是事實。做檢索，讓程式幫你貼。</li>
+<li><b>還是答錯</b>：資料已經在眼前，它仍然做不好。這才是做法的問題。</li>
+</ul>
+<table><thead><tr><th>看到什麼</th><th>缺什麼</th></tr></thead><tbody>
+<tr><td>說出舊的價格</td><td>事實</td></tr>
+<tr><td>不知道公司內部的產品代號</td><td>事實</td></tr>
+<tr><td>知道規定，但回答的語氣太生硬</td><td>做法</td></tr>
+<tr><td>40 個工單代碼，總是把相近的兩個搞混</td><td>做法</td></tr>
+<tr><td>不知道最新規定，格式也常跑掉</td><td>兩者都有</td></tr></tbody></table>
+<h3>第三步：兩者都缺，就分開處理</h3>
+<p>檢索和微調<b>不是二選一</b>。事實交給檢索，做法交給微調，各管各的。文件每天更新也沒有關係，因為事實沒有放進權重。</p>
+
+<h2>為什麼不要用微調補事實？</h2>
+<p>〈Fine-Tuning or Retrieval?〉比較了兩種補充知識的方法：把資料餵給模型繼續訓練，或是用檢索。結論是微調有一點幫助，但<b>檢索一直都比較好</b>，不論是模型原本就看過的知識，還是全新的。論文也發現，模型很難靠這種訓練學會新的事實，同一件事要換很多種說法重複出現，才比較記得住。</p>
+<p>要注意範圍：論文測的是<b>無監督</b>微調，也就是只給文章、沒有問題和答案。我們只讀了摘要，所以不能說「任何微調都學不會事實」。但就算學得會，還有三個工程上的問題（補充）：</p>
+<table><thead><tr><th>問題</th><th>檢索</th><th>寫進權重</th></tr></thead><tbody>
+<tr><td>規定改版</td><td>換掉一份文件</td><td>重新訓練、重新測試</td></tr>
+<tr><td>只有主管能看</td><td>搜尋前先過濾（<a href="../05-ai-security/02-sensitive-data-and-vector-weaknesses.html">M5-02</a>）</td><td><b>做不到。</b>所有人用的是同一個模型</td></tr>
+<tr><td>客戶要求刪除資料</td><td>從索引移除</td><td>找不到它在哪裡，很難保證刪乾淨</td></tr></tbody></table>
+<p>第二點最危險。把薪資表拿去訓練，等於把它交給每一個能和模型對話的人，而且沒有地方可以加 <code>WHERE</code>。</p>
+
+<h2>什麼時候可以微調</h2>
+<p>符合全部條件，才值得試：</p>
+<ol>
+<li><b>已經試過好的 prompt</b>，用測試題證明不夠好。</li>
+<li><b>任務窄，而且規格穩定。</b>每週改格式，等於每週訓練一次。</li>
+<li><b>有足夠的好例子。</b>OpenAI 的指南建議先準備 50 個精心寫好的。如果 50 個完全沒有幫助，應該先重新想任務或 prompt，而不是再加資料。</li>
+<li><b>資料可以拿來訓練。</b>客戶的合約允許服務他，不一定允許訓練。</li>
+<li><b>有獨立的測試題</b>，沒有出現在訓練資料裡。不然只是在考背過的題目（<a href="../../reference/glossary.html#g-overfit">過度配合</a>）。</li>
+</ol>
+<p>指南列出適合的任務有分類、特定格式的內容、需要拿捏語感的翻譯，以及修正「聽得懂指示卻做不到」的情況。共同點是：<b>對錯清楚，而且每次都要用同一種做法。</b></p>
+<p>還有一個理由是省錢（補充）：大模型加上很長的範例已經做得好，想換成小模型做一樣的事。這就是蒸餾。先確認授權，NVIDIA 的文章提醒，許多模型<b>禁止</b>拿它的輸出去訓練別的模型。</p>
+
+<h2>短註：LoRA 和 PEFT 是什麼</h2>
+<p>完整微調會調整每一個權重，需要很多 GPU 記憶體，而且每訓練一次，就多一份完整的模型要保存和部署。</p>
+<p>LoRA 把原本的權重<b>凍結</b>，只訓練一小份外掛。論文以 GPT-3 為例，要訓練的參數少了一萬倍，訓練需要的 GPU 記憶體約為三分之一，品質和完整微調差不多。QLoRA 再把凍結的部分用比較低的精度存放，讓一張 48 GB 的 GPU 就能訓練 650 億參數的模型。</p>
+<p>對後端來說，重點是這三件事：</p>
+<ul>
+<li><b>部署比較輕。</b>一份基礎模型，加上每個任務一個小檔案。</li>
+<li><b>Adapter 離不開基礎模型。</b>兩者的版本要一起鎖定。換了基礎模型，就要重新訓練、重新測試（補充）。</li>
+<li><b>它降低的是訓練成本。</b>準備資料、寫測試題、維護，一樣都沒有少。</li>
+</ul>
+<p>網路上下載的 <a href="../../reference/glossary.html#g-lora-adapter">adapter</a> 也是別人的程式碼，M5-04 的供應鏈檢查一樣適用。</p>
+
+<h2>選模型：先淘汰，再比較</h2>
+<p>決定好做法，還要選模型。不要從排行榜開始，因為它考的不是你的題目。</p>
+<h3>第一關：硬性條件</h3>
+<p>這些不用跑測試，看文件就知道（補充）：</p>
+<ul>
+<li><b>隱私與合規</b>：資料能送到那個地區嗎？供應商會不會拿去訓練？</li>
+<li><b>功能</b>：支援你要的工具呼叫、輸出格式、圖片嗎？</li>
+<li><b>長度</b>：放得下最長的輸入嗎？</li>
+<li><b>授權</b>：開放下載的模型，條款允許商業使用嗎？</li>
+</ul>
+<h3>第二關：用自己的題目考</h3>
+<p>Claude 的文件說，準備一份好的評估題組，是整個過程<b>最重要的一步</b>。範例讓四個模型考同一份 100 題，門檻是通過 90 題、p95 在 3 秒以內：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="選模型的結果"><table style="min-width:760px"><thead><tr><th>模型</th><th>地區</th><th>通過</th><th>p95</th><th>每千次費用</th><th>結果</th></tr></thead><tbody>
+<tr><td>最強的</td><td>❌</td><td>97</td><td>4.2 秒</td><td>9 美元</td><td>淘汰：資料不能送到那個地區</td></tr>
+<tr><td>大型的</td><td>✅</td><td>95</td><td>2.6 秒</td><td>6 美元</td><td>合格</td></tr>
+<tr><td><b>中型的</b></td><td>✅</td><td>93</td><td>1.8 秒</td><td>2.4 美元</td><td><b>選它</b></td></tr>
+<tr><td>小型的</td><td>✅</td><td>81</td><td>0.7 秒</td><td>0.3 美元</td><td>淘汰：只過 81 題</td></tr></tbody></table></div>
+<p class="soft">全部是示範值，不代表任何真實的模型。</p>
+<p>大型的多對了 2 題，貴了 2.5 倍。值不值得，要看那 2 題是什麼。如果是「把退款金額算錯」，也許值得。所以<b>不要只看總分，要打開答錯的題目看</b>。100 題差 2 題，也可能只是運氣（<a href="../../reference/glossary.html#g-trial">多跑幾次</a>再比）。</p>
+<h3>從哪一個開始試？</h3>
+<table><thead><tr><th></th><th>從小的開始</th><th>從強的開始</th></tr></thead><tbody>
+<tr><td>適合</td><td>量大、簡單、要求快</td><td>複雜的推理，錯了代價很高</td></tr>
+<tr><td>做法</td><td>不夠好才換大的</td><td>先證明做得到，再試著換便宜的</td></tr>
+<tr><td>風險</td><td>花很多時間修 prompt，其實是模型不夠強</td><td>上線後忘了降級，一直付高價</td></tr></tbody></table>
+<h3>Eval 也要算進成本</h3>
+<p>每換一個模型，就要重跑一次題組，還要有人看錯的題目。候選名單放三個，不要放十個（補充）。</p>
+
+<h2>鎖定風險：真實的例子</h2>
+<p>OpenAI 的自助微調服務，在 <b>2026-12-15 關閉了</b>。官方文件說，已經訓練好的模型還能用，但只到它的基礎模型停止服務為止。例如其中一批會在 2027-01-14 停止。</p>
+<p>這不是說某一家不好。別家仍然提供微調，例如 Amazon Bedrock。重點是，微調比 prompt 更難搬家（<a href="../../reference/glossary.html#g-vendor-lock-in">vendor lock-in</a>）：</p>
+<ul>
+<li>Prompt 換一家，改寫後重跑測試。</li>
+<li>託管微調的模型，通常<b>帶不走</b>，只能用資料在別家重新訓練。</li>
+</ul>
+<p>所以真正的資產不是那個模型，而是<b>訓練資料、測試題，和產生它們的流程</b>（補充）。這三樣要放在自己的版本控制裡。官方文件也提醒了同一件事的另一面：訓練紀錄已經查不到，只有當初記下檔案 ID 的人，才下載得回來。</p>
+
+<h2>什麼時候不要用這套流程</h2>
+<ul>
+<li><b>還在做 prototype。</b>先用一個夠強的模型和 prompt，確認問題值得解決。</li>
+<li><b>根本不需要模型。</b>查訂單狀態是資料庫的工作。</li>
+<li><b>量很小。</b>每天 20 次，選貴一點的模型，比花兩週比較划算。</li>
+</ul>
+
+<h2>失敗模式</h2>
+<table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td>微調後，還是說舊的規定</td><td>用微調補事實</td><td>改用檢索</td></tr>
+<tr><td>目標任務變好，其他問題變差</td><td>只測了目標任務</td><td>測試題加入一般問題</td></tr>
+<tr><td>測試 98 分，上線很差</td><td>測試題混進訓練資料</td><td>先切開，再訓練（<a href="../03-evals-and-patterns/06-llm-as-a-judge-calibration.html">M3-06</a>）</td></tr>
+<tr><td>檢索找對了，仍然答錯格式</td><td>缺的是做法，不是事實</td><td>先改 prompt，再考慮微調</td></tr>
+<tr><td>供應商宣布停用，才開始找資料</td><td>只留下模型，沒留下資料</td><td>把資料與題組當成原始碼管理</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/07-model-basics-and-rag/05-model-selection-and-rag-vs-finetuning/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>四個團隊的下一步，以及四個模型的選擇。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試，說明每條規則的效果</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：會說明理由的決策器</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 10 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡</th><th>真實情況</th></tr></thead><tbody>
+<tr><td>缺事實或做法</td><td>直接寫在輸入裡</td><td>要做實驗、看答錯的題目才知道</td></tr>
+<tr><td>模型的成績</td><td>寫好的數字</td><td>每個模型真的跑過題組</td></tr>
+<tr><td>門檻</td><td>50 個例子、2 萬 token，都是示範值</td><td>依任務而定，要自己試</td></tr>
+<tr><td>訓練</td><td><b>沒有</b></td><td>需要資料、GPU 或供應商的服務</td></tr></tbody></table>
+<p>測試通過能證明：規則的順序、門檻與理由寫對了。它<b>不能證明</b>微調在你的任務上會有效，也不能證明哪個模型比較好。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p><b>第一段：先問缺什麼。</b></p>
+<pre data-lang="ts">  if (team.gap === "不知道") return team.documentTokens &lt;= FITS_IN_PROMPT ? "把文件放進 prompt" : "檢索";</pre>
+<p>這一行在最前面，而且直接 <code>return</code>。所以客服團隊有 2000 個好例子，也走不到微調那一步。例子的數量不會改變問題的種類。</p>
+<p><b>第二段：由便宜到貴。</b></p>
+<pre data-lang="ts">  if (!team.promptTried) return "先改 prompt，加上範例";
+  if (team.changesPerMonth &gt; 0) return "留在 prompt，等規格穩定";</pre>
+<p>順序就是建議。會議摘要團隊有 800 個例子，條件看起來很好，但他們連 prompt 都還沒認真寫。先花一個下午試試，可能就不用訓練了。</p>
+<p>執行後，四個都說要微調的團隊，只有一個真的適合：</p>
+<pre data-lang="text">客服：要照最新的退貨規定回答 → 檢索
+會議摘要：格式常常跑掉 → 先改 prompt，加上範例
+週報：主管每週都改格式 → 留在 prompt，等規格穩定
+工單：分到公司自訂的 40 個代碼 → 可以試微調</pre>
+<p><b>第三段：先淘汰，再挑便宜的。</b></p>
+<pre data-lang="ts">  const cheapest = left.toSorted((a, b) =&gt; a.centsPerThousand - b.centsPerThousand)[0];</pre>
+<p><code>left</code> 只剩合格的，所以可以放心用價格排序。<code>toSorted</code> 會回傳新的陣列，不會改到原本的。如果一個都不剩，結果是 <code>null</code>，不能勉強選一個不合格的。</p>
+
+<h2>確認你真的懂了</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：會說明理由的決策器</h2>
+<p>打開 <code>exercise.ts</code>，完成 <code>advise(need, limits)</code>。它和 <code>main.ts</code> 不同的地方是：不只說「做什麼」，還要說<b>為什麼不做別的</b>，以及<b>先補齊什麼</b>。</p>
+<h3>輸入與輸出的例子</h3>
+<pre data-lang="text">只缺事實，文件 300000 token，每月更新 1 次，要分使用者：
+→ steps:    ["prompt", "retrieval"]
+  rejected: fine-tuning，因為 only-facts-missing、facts-change、needs-access-control
+  missing:  []
+
+做法不對，好例子只有 8 個（至少要 50 個），其他條件都符合：
+→ steps:    ["prompt"]
+  rejected: retrieval，因為 no-missing-facts
+            fine-tuning，因為 too-few-examples
+  missing:  examples 還差 42 個</pre>
+<h3>建議的拆法</h3>
+<ol>
+<li>寫一個檢查數字的小函式，傳入名稱、數值與最小值。</li>
+<li>把每種做法的理由寫成一張表，每一列是「理由、成不成立」，再留下成立的。</li>
+<li>表是空的，就加進 <code>steps</code>；不是空的，就加進 <code>rejected</code>。檢索和微調用同一段程式。</li>
+<li>最後處理 <code>missing</code>，它要看微調剩下哪些理由。</li>
+</ol>
+<h3>容易想錯的地方</h3>
+<table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
+<tr><td>文件只有 10 個 token，但要分使用者</td><td>還是要檢索。全部放進 prompt，每個人都看得到</td></tr>
+<tr><td>兩者都缺，文件每月更新 9 次</td><td>不是反對微調的理由。事實由檢索負責</td></tr>
+<tr><td>找到第一個理由就回傳</td><td>要列出全部，不然使用者改一個，再被擋一次</td></tr>
+<tr><td>例子不夠，但資料也不准訓練</td><td><b>不要</b>叫人去收集。花了兩週，還是不能用</td></tr>
+<tr><td>只缺事實，測試題不夠</td><td>一樣要補。檢索也需要測試題</td></tr></tbody></table>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>條件齊全時，可以微調</td></tr>
+<tr><td>2</td><td>只缺事實，例子再多也不微調</td></tr>
+<tr><td>3</td><td>短文件放進 prompt，分使用者時例外</td></tr>
+<tr><td>4</td><td>兩者都缺時，可以一起用</td></tr>
+<tr><td>5</td><td>列出全部理由，順序固定</td></tr>
+<tr><td>6</td><td>剛好在門檻上</td></tr>
+<tr><td>7</td><td>測試題不夠，一定要列出</td></tr>
+<tr><td>8</td><td>不叫人收集用不到的例子</td></tr>
+<tr><td>9</td><td>不合理的輸入</td></tr>
+<tr><td>10</td><td>不修改輸入，每次回傳新的物件</td></tr></tbody></table>
+<h3>卡住時看這裡</h3>
+<ul>
+<li>「會變的事實和權限，都不能放進模型裡」：少列了 <code>facts-change</code> 或 <code>needs-access-control</code>。</li>
+<li>「整份放進 prompt，每個人都看得到全部」：只看了長度，沒看 <code>perUserAccess</code>。</li>
+<li>「事實交給檢索，文件常更新就不是反對微調的理由」：那三個理由只在 <code>gap</code> 是 <code>"facts"</code> 時檢查。</li>
+<li>「只說第一個，使用者會改一個、再被擋一次」：太早 <code>return</code> 了。</li>
+<li>「說缺少事實，卻沒有文件可以查」：<code>tokens</code> 是 0 時，要看 <code>gap</code> 決定能不能接受。</li>
+</ul>
+<p>在 <code>code/</code> 執行：</p>
+<pre data-lang="sh">node 07-model-basics-and-rag/05-model-selection-and-rag-vs-finetuning/main.ts
+node --test 07-model-basics-and-rag/05-model-selection-and-rag-vs-finetuning/exercise.test.ts</pre>
+<p>第一次執行練習時，10 項測試都會失敗，這是正常的。</p>
+
+<h2>回想前幾課</h2>
+<p>1. M7-04 的分層診斷，哪一種結果才代表可能需要微調？<br>2. M3-09 說微調後其他任務可能變差。M3-01 的哪一種題組可以發現？<br>3. M7-01 說模型會很有自信地說錯。微調能不能解決？</p>
+<details><summary>看答案</summary><ol><li>段落找到了、也交給模型了，但它沒有照著做，也就是「生成」那一層。而且要先改過 prompt。搜尋或排序的問題，微調幫不上忙。</li><li><a href="../../reference/glossary.html#g-regression-eval">Regression eval</a>，也就是以前做得到、現在也要做得到的題目。</li><li>不能指望。它可以學會用某種語氣說「不知道」，但不會因此知道自己缺了什麼。要靠檢索提供依據，再檢查<a href="../../reference/glossary.html#g-groundedness">有沒有依據</a>。</li></ol></details>
+
+<h2>接下來</h2>
+<p>你能決定做法，也能挑出模型了。下一課 <a href="06-inference-optimization-concepts.html">M7-06</a> 打開推論伺服器的蓋子：為什麼第一個字特別慢、記憶體花在哪裡，以及什麼時候才該自己架設。</p>
+<p><b>找一個你想微調的任務，把答錯的三題和它當時的 prompt 貼給我</b>。我陪你做那個「把正確資料貼進去再問一次」的實驗，先確定它缺的是什麼。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：論文 <a href="https://arxiv.org/abs/2312.05934">Fine-Tuning or Retrieval?</a>、<a href="https://arxiv.org/abs/2106.09685">LoRA</a>、<a href="https://arxiv.org/abs/2305.14314">QLoRA</a>（三篇只讀了摘要）；Hugging Face 的 <a href="https://huggingface.co/docs/peft/main/en/conceptual_guides/lora">LoRA 說明</a>；Cameron R. Wolfe 的 <a href="https://cameronrwolfe.substack.com/p/easily-train-a-specialized-llm-peft">PEFT 概覽</a>；OpenAI 的 <a href="https://developers.openai.com/api/docs/guides/supervised-fine-tuning">Supervised fine-tuning</a>（已標示停用）與 <a href="https://developers.openai.com/api/docs/deprecations">Deprecations</a>；Claude 的 <a href="https://platform.claude.com/docs/en/about-claude/models/choosing-a-model">Choosing the right model</a>；Amazon Bedrock 的 <a href="https://docs.aws.amazon.com/bedrock/latest/userguide/custom-models.html">模型客製化</a>。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "直接去訓練": { steps: [
+    ["code", "收集 2000 份舊的客服對話，開始訓練"],
+    ["code", "六週後上線。退貨期限剛好從 7 天改成 14 天"],
+    ["model", "您可以在 7 天內退貨。"],
+    ["code", "主管問：這是根據哪一份規定？沒有人答得出來"],
+    ["code", "重新收集資料，再訓練一次"]],
+    sum: "規定每改一次，就要重來一次。它缺的是事實，訓練給的是習慣。" },
+  "先問缺什麼": { steps: [
+    ["code", "準備 30 題測試，把目前的規定親手貼進 prompt"],
+    ["model", "您可以在 14 天內退貨。（依據：2026-12 版規定）"],
+    ["code", "30 題對了 28 題 → 缺的是事實，不是做法"],
+    ["code", "做檢索，讓程式自動找出那一段"],
+    ["code", "規定再改版時，換掉文件就好"]],
+    sum: "一個下午的實驗，省下六週。也說得出每一句話的依據。" }
+});
+quiz(document.getElementById("quiz"), [], [
+  { q: "助理不知道上週發布的新產品。該先做什麼？", options: ["收集新產品的問答，拿去微調", "換成分數最高的模型", "把產品文件加進檢索的資料"], a: 2, why: "這是缺少事實。更強的模型也不會知道你上週發布的產品，微調則要重來一次，而且說不出依據。" },
+  { q: "哪一種情況最適合考慮微調？", options: ["規格穩定，要分到 40 個自訂代碼，prompt 試過仍常混淆", "每位員工只能看到自己部門的薪資規定", "報告的格式還在討論，每週都會調整"], a: 0, why: "任務窄、規格穩定、對錯清楚，而且已經試過 prompt。第二個需要權限控制，第三個等規格穩定再說。" },
+  { q: "模型 A 通過 97 題，但資料不能送到它的地區。模型 B 通過 93 題，門檻是 90。該怎麼選？", options: ["選 A，再補簽一份文件", "選 B，因為 A 已經被淘汰", "兩個都用，敏感的問題才給 B"], a: 1, why: "硬性條件不符合就淘汰，分數不能抵銷。第三個選項要先能可靠地認出敏感的問題，認錯一次，資料就送出去了。" },
+  { q: "準備了 50 個好例子做微調，測試成績完全沒有進步。下一步？", options: ["再收集 5000 個例子", "回頭檢查任務的定義和 prompt", "把測試題也加進訓練資料"], a: 1, why: "OpenAI 的指南建議，50 個沒有效果時先重新想任務或 prompt。把測試題拿去訓練，成績會變好看，但什麼也證明不了。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/zoom.js"></script><script src="../../assets/terms.js"></script><script src="../../assets/install.js"></script>
+</body></html>

@@ -232,8 +232,8 @@ const CURRICULUM = {
       id: "m7",
       label: "Module 7",
       title: "模型基礎、RAG 檢索與推論選型",
-      summary: "模型怎麼選出每一個字、為什麼會說錯，怎麼把它的輸出變成可以信任的資料，以及怎麼替它找到對的文件。",
-      status: "in-progress",
+      summary: "模型怎麼選出每一個字、為什麼會說錯，怎麼把它的輸出變成可以信任的資料，怎麼替它找到對的文件，以及怎麼選模型、看懂推論的成本。",
+      status: "done",
       units: [
         {
           code: "7A",
@@ -253,8 +253,16 @@ const CURRICULUM = {
             { code: "M7-04", title: "答錯了，先別怪模型", short: "混合搜尋、重排與檢索評估", summary: "合併關鍵字與語意搜尋，並分辨錯在搜尋、排序還是模型。", path: "lessons/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval.html", codePath: "code/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval" },
           ],
         },
+        {
+          code: "7C",
+          title: "模型選型、RAG vs Fine-tuning 決策與推論最佳化觀念",
+          sourceUrl: "https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/",
+          lessons: [
+            { code: "M7-05", title: "先問它缺什麼，再決定要不要訓練", short: "模型選型與 RAG、微調的取捨", summary: "分清缺資料還是做不好，再用硬性條件和自己的測試題選模型。", path: "lessons/07-model-basics-and-rag/05-model-selection-and-rag-vs-finetuning.html", codePath: "code/07-model-basics-and-rag/05-model-selection-and-rag-vs-finetuning" },
+            { code: "M7-06", title: "第一個字很慢，和每個字都很慢，是兩個問題", short: "推論最佳化觀念", summary: "看懂時間和 GPU 記憶體花在哪裡，並判斷該不該自己架設。", path: "lessons/07-model-basics-and-rag/06-inference-optimization-concepts.html", codePath: "code/07-model-basics-and-rag/06-inference-optimization-concepts" },
+          ],
+        },
         // 還沒有課的單元只會出現在首頁的「規劃中」，沒有連結
-        { code: "7C", title: "模型選型、RAG vs Fine-tuning 決策與推論最佳化觀念", lessons: [] },
         { code: "後續", title: "獨立實戰 Repo（Go／TS）：真實 API、Queue、MCP、pgvector、Trace 標註與 Promptfoo", lessons: [] },
       ],
     },

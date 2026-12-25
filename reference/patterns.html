@@ -662,6 +662,33 @@
 <dd><b>成本</b><span>要人工標註，文件改版時也要更新。標「文件與章節」，換切法才不會作廢。</span></dd>
 <dd><b>課程</b><span><a href="../lessons/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval.html">M7-04</a>、<a href="../lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03</a>、<a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a></span></dd>
 </dl>
+<h2>模型選型與推論</h2>
+<dl>
+<dt id="p-knowledge-or-skill">先分清缺知識還是缺能力</dt>
+<dd><b>定義</b><span>把正確資料貼進 prompt 再問一次。答對了是缺事實，用檢索；還是錯就是做不好，先改 prompt，最後才考慮微調。</span></dd>
+<dd><b>後端類比</b><span>先分清是資料庫少了資料，還是程式邏輯寫錯，再決定改哪裡。</span></dd>
+<dd><b>適合</b><span>有人提議微調，但還說不出模型錯在哪裡。</span></dd>
+<dd><b>不要用</b><span>還沒有測試題。沒有它，改完也不知道有沒有變好。</span></dd>
+<dd><b>失敗時</b><span>兩種都缺時分開處理：事實交給檢索，做法交給 prompt 或微調。</span></dd>
+<dd><b>成本</b><span>微調要準備好例子、重跑評估，基礎模型停用時還要重做一次。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/07-model-basics-and-rag/05-model-selection-and-rag-vs-finetuning.html">M7-05</a>、<a href="../lessons/07-model-basics-and-rag/03-chunking-and-metadata-design.html">M7-03</a>、<a href="../lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09</a></span></dd>
+<dt id="p-constraints-then-eval">先篩硬性條件再用 eval 選模型</dt>
+<dd><b>定義</b><span>先淘汰不符合資料規定、地區或必要功能的模型，剩下的再用自己的測試題比品質、延遲與費用。</span></dd>
+<dd><b>後端類比</b><span>採購先看法規與規格，合格的才比價。</span></dd>
+<dd><b>適合</b><span>第一次選模型，或供應商宣布舊模型要停用。</span></dd>
+<dd><b>不要用</b><span>每個請求要送去哪個模型。那是執行時的 routing，由 gateway 決定。</span></dd>
+<dd><b>失敗時</b><span>沒有候選通過就回報缺哪個條件，不要偷偷放寬硬性條件。</span></dd>
+<dd><b>成本</b><span>每多一個候選，就要多跑一輪評估。測試題要跟著產品更新。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/07-model-basics-and-rag/05-model-selection-and-rag-vs-finetuning.html">M7-05</a>、<a href="../lessons/06-system-design-and-fde/01-ai-gateway-latency-and-metering.html">M6-01</a>、<a href="../lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03</a></span></dd>
+<dt id="p-self-host-gate">自架推論的容量與門檻</dt>
+<dd><b>定義</b><span>先算權重與 KV cache 要多少 GPU 記憶體、同時能服務幾個請求，再檢查授權、資料規定與維運人力。</span></dd>
+<dd><b>後端類比</b><span>上線前先算連線數與記憶體，不等到 OOM 才發現不夠。</span></dd>
+<dd><b>適合</b><span>資料不能送出去，或用量大而且穩定，又有人可以維運。</span></dd>
+<dd><b>不要用</b><span>用量少或起伏大。GPU 閒著也要付錢，先用託管 API。</span></dd>
+<dd><b>失敗時</b><span>容量不夠時，先限制輸入長度與同時請求數，讓多的請求排隊。</span></dd>
+<dd><b>成本</b><span>GPU、升級、監控與值班都由自己負責。量化能省記憶體，但要重跑評估。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/07-model-basics-and-rag/06-inference-optimization-concepts.html">M7-06</a>、<a href="../lessons/06-system-design-and-fde/01-ai-gateway-latency-and-metering.html">M6-01</a>、<a href="../lessons/05-ai-security/04-supply-chain-and-unbounded-consumption.html">M5-04</a></span></dd>
+</dl>
 <h2>上線前檢查</h2>
 <ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>
 </main><script src="../assets/curriculum.js"></script><script src="../assets/progress.js"></script><script src="../assets/nav.js"></script><script src="../assets/install.js"></script>

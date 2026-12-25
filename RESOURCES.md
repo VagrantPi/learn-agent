@@ -147,12 +147,26 @@
 - 論文摘要：[Retrieval-Augmented Generation](https://arxiv.org/abs/2005.11401)、[RAG for LLMs: A Survey](https://arxiv.org/abs/2312.10997)、[Lost in the Middle](https://arxiv.org/abs/2307.03172)
   RAG 的由來、整體分類，以及長 context 的弱點。只讀了摘要。用於：M7-03、M7-04。
 - 沒有採用的連結（2026-12-25）：Stanford《Introduction to Information Retrieval》（`nlp.stanford.edu/IR-book`）連不上；LangChain 的 text splitters 頁面已轉到產品總覽。課文沒有引用它們，通用的檢索觀念標為「補充」。
+- [Mastering LLM Techniques: Inference Optimization（NVIDIA，2023-11-17）](https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/)
+  Prefill、decode、KV cache、批次與量化。單元 7C 推論部分的主線。用於：M7-06。
+- [Continuous batching（Anyscale，2023-06-22）](https://www.anyscale.com/blog/continuous-batching-llm-inference)、[Techniques for KV Cache Optimization（Omri Mallis，2024-02-25）](https://www.omrimallis.com/posts/techniques-for-kv-cache-optimization/)
+  隨到隨補的批次，以及 KV cache 為什麼占記憶體。只讀了前半。用於：M7-06。
+- vLLM 文件（2026-12-25 查看）：[Automatic Prefix Caching](https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/)、[Disaggregated Prefilling](https://docs.vllm.ai/en/latest/features/disagg_prefill/)
+  前綴快取只省讀取；分離式推論仍是實驗功能。用於：M7-06。
+- 微調的現況（2026-12-25 查看）：OpenAI 的 [Supervised fine-tuning](https://developers.openai.com/api/docs/guides/supervised-fine-tuning)、[Model optimization](https://developers.openai.com/api/docs/guides/model-optimization) 與 [Deprecations](https://developers.openai.com/api/docs/deprecations)、Amazon Bedrock 的 [模型客製化](https://docs.aws.amazon.com/bedrock/latest/userguide/custom-models.html)
+  需要多少例子，以及供應商停用服務的真實例子。OpenAI 的自助微調已在 2026-12-15 關閉。用於：M7-05。
+- [Choosing the right model（Claude）](https://platform.claude.com/docs/en/about-claude/models/choosing-a-model)
+  從小的或從強的模型開始，再用自己的測試題比較。用於：M7-05。
+- PEFT 與 LoRA：[Hugging Face 的說明](https://huggingface.co/docs/peft/main/en/conceptual_guides/lora)、[Cameron R. Wolfe 的概覽](https://cameronrwolfe.substack.com/p/easily-train-a-specialized-llm-peft)
+  只讀了相關段落。用於：M7-05。
+- 論文摘要：[Fine-Tuning or Retrieval?](https://arxiv.org/abs/2312.05934)、[LoRA](https://arxiv.org/abs/2106.09685)、[QLoRA](https://arxiv.org/abs/2305.14314)、[DistServe](https://arxiv.org/abs/2401.09670)、[PagedAttention](https://arxiv.org/abs/2309.06180)
+  只讀了摘要。前三篇用於 M7-05，後兩篇用於 M7-06。
+- 單元 7C 沒有採用的連結（2026-12-25）：João Lages 在 Medium 的 KV cache 圖解回傳 403；Character.AI 的推論文章已轉到部落格首頁。`platform.openai.com` 的文件已轉到 `developers.openai.com`，上面列的是新網址。
 
 ## Roadmap
 
-Module 0 到 6 的 50 課已完成。Module 7 進行中，單元 7A（M7-01、M7-02）與 7B（M7-03、M7-04）已上線。以下還沒有頁面，來源也還沒讀完：
+Module 0 到 7 的 56 課已完成。以下還沒有頁面：
 
-- 7C 模型選型與推論：Fine-Tuning or Retrieval、LoRA 概覽、NVIDIA 的推論最佳化文章
 - 獨立實戰 Repo（Go／TS）：真實 API、Queue、MCP、pgvector、Trace 標註與 Promptfoo
 
 ## Wisdom (Communities)

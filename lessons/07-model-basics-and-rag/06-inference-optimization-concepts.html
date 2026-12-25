@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M7-06：推論最佳化觀念</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/">原文（選讀）</a></nav>
+<main>
+<h1>第一個字很慢，和每個字都很慢，是兩個問題</h1>
+<p class="lead">公司自己架了一台推論伺服器。測試時一個人用，非常快。上線後 20 個人同時用，有人等了十幾秒才看到第一個字，還有人直接收到記憶體不足的錯誤。工程師加了 CPU，一點用也沒有。這課打開推論伺服器的蓋子，看時間和記憶體花在哪裡。學完後，你不用成為 GPU 專家，也能看懂供應商文件上的名詞、估算一台機器能同時服務幾個人，並判斷該不該自己架設。這是 Module 7 的收尾課。</p>
+<p>先備知識：<a href="../06-system-design-and-fde/01-ai-gateway-latency-and-metering.html">M6-01</a> 的 TTFT 與 TPOT、<a href="../01-tool-context-mcp/05-compaction-and-tool-clearing.html">M1-05</a> 的 <a href="../../reference/glossary.html#g-prompt-cache">prompt cache</a>，以及上一課 <a href="05-model-selection-and-rag-vs-finetuning.html">M7-05</a> 的模型權重與硬性條件。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Inference（推論）</dt><dd>用訓練好的模型產生回答。訓練像編譯，推論像執行。每個請求都要付一次。</dd>
+<dt>GPU 記憶體（VRAM）</dt><dd>GPU 自己的記憶體，和伺服器的 RAM 是分開的。模型和進行中的請求都要放在裡面，加 RAM 沒有用。</dd>
+<dt>Prefill（讀取階段）</dt><dd>一次讀完整個輸入，準備好產生第一個字。像接手工單時，先把整串對話看完。</dd>
+<dt>Decode（產生階段）</dt><dd>一個 token 一個 token 寫出回答，後面的要等前面的。像一次只能寫一個字的打字機。</dd>
+<dt>KV cache</dt><dd>模型讀過每個 token 之後留下的筆記，寫下一個字時不用從頭再讀。每個進行中的請求都有一份，像每條連線的 session 狀態。</dd>
+<dt>Prefix caching（前綴快取）</dt><dd>多個請求的開頭完全一樣時，共用那一段的 KV cache。</dd>
+<dt>Throughput（吞吐量）</dt><dd>一段時間內總共處理多少。和單一請求快不快是兩件事。</dd>
+<dt>Continuous batching（連續批次）</dt><dd>有請求做完，馬上補下一個進來，不等整批結束。像餐廳有桌子空出來就帶位，不等全場吃完。</dd>
+<dt>Quantization（量化）</dt><dd>用比較少的位元存放權重，省記憶體，但會損失一點精確度。像把圖片存成壓縮率較高的 JPEG。</dd>
+<dt>Disaggregated serving（分離式推論）</dt><dd>讓 prefill 和 decode 在不同的 GPU 上執行。像把接單和出貨分成兩個部門。</dd>
+<dt>Goodput</dt><dd>只計算<b>符合延遲要求</b>的吞吐量。逾時才完成的不算。</dd>
+</dl>
+
+<h2>問題：加了機器，還是一樣慢</h2>
+<p>同樣是「使用者說很慢」，兩種處理方式。</p>
+<div class="trace" id="trace"></div>
+<p class="soft">左邊是示意的情境。右邊的毫秒數來自 <code>main.ts</code>，是示範值，不是任何 GPU 的實際表現。</p>
+<div class="note"><p><b>怎麼看出處：</b>兩個階段、KV cache 與量化來自 NVIDIA 的〈Mastering LLM Techniques: Inference Optimization〉（2023-11-17）；批次來自 Anyscale 的文章（2023-06-22）；前綴快取與分離式推論參考 vLLM 文件；DistServe 只讀了論文摘要。都在 2026-12-25 讀過。前課會寫課號，「補充」是我們加的後端工程建議。</p></div>
+
+<h2>和其他課的分界</h2>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="和其他課的分界"><table style="min-width:700px"><thead><tr><th>課</th><th>說了什麼</th><th>這課補上什麼</th></tr></thead><tbody>
+<tr><td><a href="../04-scaling-and-deployment/01-decoupling-harness-and-sandbox.html">M4-01</a></td><td>不用等 <a href="../../reference/glossary.html#g-sandbox">sandbox</a> 準備好，第一個字更早出現</td><td>模型<b>開始讀</b>之後的時間</td></tr>
+<tr><td>M6-01</td><td>怎麼量 <a href="../../reference/glossary.html#g-ttft">TTFT</a> 和 <a href="../../reference/glossary.html#g-tpot">TPOT</a>，怎麼記帳</td><td>這兩個數字<b>為什麼</b>不同，由什麼決定</td></tr>
+<tr><td><a href="../03-evals-and-patterns/08-caching-and-defensive-ux.html">M3-08</a></td><td>應用層的快取，直接回傳存好的回答</td><td>推論層的快取，<b>還是會重新產生</b>回答</td></tr>
+<tr><td>M7-05</td><td>選哪一個模型</td><td>選好之後，誰來執行它</td></tr></tbody></table></div>
+
+<h2>一次回答，兩個階段</h2>
+<figure><img src="../../assets/img/inference-prefill-decode.svg" width="1000" height="700" alt="上半部：一個請求先經過 prefill，一次讀完整個輸入，決定 TTFT；再進入 decode，一個一個產生 token，決定 TPOT；兩個階段都使用 KV cache。下半部：24 GB 的 GPU 記憶體分配，16-bit 權重佔 14 GB，保留 2 GB，剩下 8 GB 可同時服務 4 個請求；8-bit 權重佔 7 GB，可同時服務 7 個請求">
+<figcaption>上面是時間花在哪裡，下面是記憶體花在哪裡。</figcaption></figure>
+<p>你送出的請求還是同一份 JSON。伺服器收到後做兩件性質完全不同的事：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="兩個階段的比較"><table style="min-width:720px"><thead><tr><th></th><th>Prefill</th><th>Decode</th></tr></thead><tbody>
+<tr><td>做什麼</td><td>讀完全部輸入</td><td>一次寫一個 token</td></tr>
+<tr><td>能平行嗎</td><td>可以，輸入早就全部知道了</td><td>不行，下一個字要看上一個字</td></tr>
+<tr><td>瓶頸</td><td>GPU 的計算能力</td><td>從記憶體<b>搬資料</b>的速度</td></tr>
+<tr><td>決定哪個數字</td><td>TTFT</td><td>TPOT</td></tr>
+<tr><td>什麼會讓它變久</td><td>輸入很長</td><td>輸出很長</td></tr></tbody></table></div>
+<p>Decode 的瓶頸常讓人意外。每寫一個字，GPU 都要把模型的權重讀過一遍，計算本身很快，大部分時間在等資料送來。所以換一張計算更快、記憶體頻寬卻沒增加的 GPU，字冒出來的速度可能差不多。</p>
+<p>TTFT 還包含一段很容易忘記的時間：<b>排隊</b>（補充）。伺服器滿了，請求還沒開始讀就在等。這時縮短輸入，幫助很有限。</p>
+
+<h2>KV cache：拿記憶體換時間</h2>
+<p>寫第 200 個字，要參考前面所有的內容。如果每次都從頭重讀，越寫會越慢。所以模型把讀過的每個 token 整理成一份筆記，存在 GPU 記憶體裡，之後只要處理新的那一個。這就是 KV cache。</p>
+<p>代價是記憶體。NVIDIA 的文章用一個 70 億參數的模型（Llama 2 7B）舉例：</p>
+<table><thead><tr><th>放什麼</th><th>大小</th><th>有幾份</th></tr></thead><tbody>
+<tr><td>模型權重</td><td>約 14 GB</td><td>一份，所有請求共用</td></tr>
+<tr><td>4096 個 token 的 KV cache</td><td>約 2 GB</td><td><b>每個請求一份</b></td></tr></tbody></table>
+<p>用一張 24 GB 的 GPU 算算看。留 2 GB 給執行環境（示範值）：</p>
+<pre data-lang="text">24 GB − 14 GB（權重）− 2 GB（保留）＝ 8 GB
+8 GB ÷ 每個請求 2 GB ＝ 同時 4 個</pre>
+<p>這就是開頭的情境：一個人用沒有問題，第 5 個人就沒有位子了。<b>限制同時人數的常常不是計算速度，而是記憶體。</b></p>
+<p>兩個直接的結論：</p>
+<ul>
+<li><b>輸入變成兩倍長，能同時服務的人大約少一半。</b><a href="04-hybrid-search-reranking-and-rag-eval.html">M7-04</a> 說不要給模型太多段落，這是另一個理由。</li>
+<li><b>輸出上限也佔位子。</b>不需要長回答，就把 <a href="../../reference/glossary.html#g-max-tokens">max_tokens</a> 設小一點。</li>
+</ul>
+<p>上面用最壞情況計算。早期的系統真的會先保留最大長度的空間，多半沒用到。vLLM 的論文借用作業系統的分頁做法，把 KV cache 切成小塊，用多少給多少，浪費接近零。所以實際能服務的人數通常比較多，但規劃時從最壞情況開始比較安全。</p>
+<p>不同模型每個 token 佔的大小差很多，新的模型常有節省的設計。<b>不要把 2 GB 套用到別的模型</b>，要查規格或實際量。</p>
+
+<h2>前綴快取：開頭一樣，就不用重讀</h2>
+<p>1000 個請求都用同一份 3500 個 token 的 <a href="../../reference/glossary.html#g-system-prompt">system prompt</a>，沒有必要讀 1000 次。讀過一次，把那段 KV cache 留著，後面的請求接著用。你在 M1-05 用過的 prompt cache，就是同一種想法做成的服務。</p>
+<p><code>main.ts</code> 的例子，輸入 4000、輸出 200 個 token：</p>
+<table><thead><tr><th></th><th>TTFT</th><th>寫輸出</th><th>總共</th></tr></thead><tbody>
+<tr><td>沒有快取</td><td>400 ms</td><td>4975 ms</td><td>5375 ms</td></tr>
+<tr><td>前 3500 個存過</td><td><b>50 ms</b></td><td>4975 ms</td><td>5025 ms</td></tr></tbody></table>
+<p>第一個字快了 8 倍，總時間只少了 7%。vLLM 的文件也這樣說：它<b>只省 prefill，不省 decode</b>。回答很長，或開頭都不一樣，就幾乎沒有幫助。</p>
+<p>另一個限制是必須<b>從頭開始完全相同</b>。差一個 token，從那裡開始就要全部重算，即使後面的文字一模一樣。最常見的錯誤是把目前時間寫在 system prompt 的第一行：</p>
+<pre data-lang="text">❌ 現在是 14:03:27。你是客服……（3500 個 token）    每次都不同，全部重讀
+✅ 你是客服……（3500 個 token）現在是 14:03:27。    只重讀最後一小段</pre>
+<p>不同客戶能不能共用快取，要先問清楚（補充）。M5-02 的<a href="../../reference/glossary.html#g-membership-inference">成員推論</a>在這裡也可能發生：回得特別快，就代表有人送過同樣的開頭。</p>
+
+<h2>批次：不要讓位子空著</h2>
+<p>GPU 一次服務一個人很浪費。反正都要把權重讀過一遍，不如讓好幾個請求一起用。問題是，每個回答的長度不同。</p>
+<p>假設有三個位子，六個請求。A 要寫 2 個 token，B 要 8 個，C 要 3 個，後面還有 D（2）、E（3）、F（2）：</p>
+<pre data-lang="text">每一格是一步，· 代表位子空著
+
+整批進出（static batching）：11 步，位子使用 61%
+位子 1  AA······ DD·
+位子 2  BBBBBBBB EEE
+位子 3  CCC····· FF·
+
+隨到隨補（continuous batching）：8 步，位子使用 83%
+位子 1  AADDFF··
+位子 2  BBBBBBBB
+位子 3  CCCEEE··</pre>
+<p>整批進出時，A 在第 2 步就寫完了，位子卻空到第 8 步，因為整批要等 B。D 明明只要 2 步，卻等到第 10 步才完成。隨到隨補則是有人離開，馬上補人，D 在第 4 步就做完了。</p>
+<p>Anyscale 在他們的測試裡量到，連續批次的吞吐量是傳統做法的 8 倍，再加上記憶體管理的改進，最高到 23 倍。數字很吸引人，但要看條件：<b>差距來自回答的長度不同</b>。如果每個請求都只輸出一個分類代碼，兩種做法就沒有差別。</p>
+<p>現在的推論伺服器大多已經內建。你該做的不是自己寫一個，而是<b>確認它有打開</b>，並用真實的長度分布測試（補充）。</p>
+<h3>批次越大越好嗎？</h3>
+<p>不是。同時的人越多，總量越高，但每個人分到的速度可能變慢。像餐廳加了更多桌，廚房還是同一個。要先決定 TTFT 和 TPOT 最多可以多久，再找出這個條件下的最大數量。</p>
+
+<h2>量化：省空間，但要重考一次</h2>
+<p>權重通常用 16 個位元存一個數字，改用 8 個位元，大小大約減半。前面的例子，14 GB 變成 7 GB，同一張 GPU 就能從 4 個人變成 7 個人。要搬的資料變少，字也可能冒得比較快。</p>
+<table><thead><tr><th></th><th>好處</th><th>代價</th></tr></thead><tbody>
+<tr><td>位元少一點</td><td>省記憶體，可能更快</td><td>數字被四捨五入，品質可能稍微下降</td></tr>
+<tr><td>位元非常少</td><td>小型設備也能執行</td><td>困難的任務可能明顯變差</td></tr></tbody></table>
+<p>損失不會平均分布（補充）。閒聊看起來一模一樣，但算數、少見的語言、嚴格的格式可能先出錯。M5-04 說過，原版測過沒事，不代表轉換後的也沒事。<b>量化後的模型要當成新的模型，重跑你的 eval。</b></p>
+<p>這裡的 7 GB 假設只壓縮權重，KV cache 沒有變小。實際的大小會因為做法而不同。</p>
+
+<h2>分離式推論：兩種工作分開做</h2>
+<p>Prefill 和 decode 放在同一張 GPU，會互相干擾。有人送來 5 萬個 token 的長文件，GPU 忙著讀它，其他人正在冒出來的字就會突然卡住。</p>
+<p>DistServe 這篇論文的做法是讓它們用不同的 GPU，各自調整。代價是讀完之後，要把整份 KV cache <b>透過網路搬過去</b>。</p>
+<p>關於效果，你會看到兩種看起來相反的說法：</p>
+<ul>
+<li>DistServe 說，能服務的請求最多是原本的 7.4 倍。</li>
+<li>vLLM 的文件說，分離式 prefill <b>不會提高吞吐量</b>，而且這個功能仍然是實驗性質。</li>
+</ul>
+<p>兩邊量的東西不同。DistServe 只計算<b>符合延遲要求</b>的請求，也就是 goodput。vLLM 說的是總量。工作沒有變少，但比較少人因為被卡住而超時。</p>
+<table><thead><tr><th>適合考慮</th><th>先不要</th></tr></thead><tbody>
+<tr><td>已經有很多張 GPU，流量很大</td><td>只有一兩張 GPU</td></tr>
+<tr><td>TTFT 和 TPOT 都有嚴格的要求</td><td>使用者可以等，或是半夜的批次工作</td></tr>
+<tr><td>已經量到長輸入讓別人卡住</td><td>還沒打開連續批次和前綴快取</td></tr></tbody></table>
+<p>多數團隊不會走到這一步。知道這個詞，是為了看懂供應商在說什麼。</p>
+
+<h2>對症下藥</h2>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="症狀與對應的做法"><table style="min-width:760px"><thead><tr><th>症狀</th><th>先看什麼</th><th>有用</th><th>沒有用</th></tr></thead><tbody>
+<tr><td>第一個字很慢，一個人用也慢</td><td>輸入長度、快取命中率</td><td>縮短輸入、前綴快取</td><td>縮短輸出</td></tr>
+<tr><td>第一個字很慢，人多才慢</td><td>排隊的數量</td><td>連續批次、更多容量</td><td>改 prompt 的文字</td></tr>
+<tr><td>字一直冒得很慢</td><td>模型大小、同時人數</td><td>較小或量化的模型、減少同時人數</td><td>前綴快取</td></tr>
+<tr><td>平常順，偶爾卡住</td><td>當時有沒有很長的輸入</td><td>限制輸入長度、分開處理長文件</td><td>量化</td></tr>
+<tr><td>記憶體不足</td><td>最長的輸入加輸出、同時人數</td><td>降低上限、量化、更多 GPU</td><td>加伺服器的 RAM</td></tr></tbody></table></div>
+<p class="soft">這張表是整理前面內容的補充。</p>
+
+<h2>自己架設，還是呼叫 API？</h2>
+<p>呼叫託管的 API，這一整課的問題都由供應商處理。自己架設，就全部變成你的。這一節是補充。</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="託管與自架的比較"><table style="min-width:760px"><thead><tr><th></th><th>託管 API</th><th>自己架設</th></tr></thead><tbody>
+<tr><td>付錢方式</td><td>用多少付多少</td><td>GPU 開著就要付，沒人用也一樣</td></tr>
+<tr><td>資料</td><td>送到供應商，要看合約</td><td>留在自己的環境</td></tr>
+<tr><td>模型</td><td>供應商有什麼用什麼，會被停用</td><td>開放權重的模型，版本自己決定</td></tr>
+<tr><td>尖峰</td><td>受供應商的 <a href="../../reference/glossary.html#g-rate-limit">rate limit</a> 限制</td><td>受自己的 GPU 數量限制</td></tr>
+<tr><td>半夜壞掉</td><td>等供應商修</td><td><b>你要起床</b></td></tr></tbody></table></div>
+<h3>用數字想一次</h3>
+<p>假設一張 GPU 每小時 2 美元，一個月約 730 小時，就是 1460 美元。同樣的工作，API 每次 0.002 美元。要每個月超過 <b>73 萬次</b>，GPU 才開始比較便宜。</p>
+<p class="soft">全部是示範值，請換成自己的報價。</p>
+<p>而且這還沒算維運的人、備援的第二張 GPU、升級時的測試，也假設那張 GPU 真的處理得完 73 萬次，品質也一樣好。只在上班時間忙碌的系統，GPU 有超過七成的時間是空的。</p>
+<h3>什麼時候值得自己架設</h3>
+<ul>
+<li><b>資料真的不能送出去</b>，而且已經確認沒有任何供應商的合約能滿足。</li>
+<li><b>用量大又穩定</b>，算過包含人力的總成本。</li>
+<li><b>需要自己訓練的權重</b>，而且供應商不能代管。</li>
+</ul>
+<p>「怕被供應商綁住」本身不是好理由。先用 M6-01 的 <a href="../../reference/glossary.html#g-ai-gateway">gateway</a> 把呼叫集中在一處，之後要換就不難。</p>
+<p>還有中間的選項：租用專屬的推論服務，由別人維運，你選模型。</p>
+
+<h2>失敗模式</h2>
+<table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td>單人測試很快，上線就垮</td><td>沒有測同時的人數</td><td>用真實的長度與人數做壓力測試</td></tr>
+<tr><td>前綴快取的命中率是 0</td><td>開頭有時間、ID，或順序會變的 JSON</td><td>固定的放前面，會變的放後面</td></tr>
+<tr><td>量化後，JSON 偶爾壞掉</td><td>只試了幾句閒聊就上線</td><td>重跑完整的題組，尤其是格式</td></tr>
+<tr><td>三張 GPU 各剩一點，仍說記憶體不足</td><td>每張各有一份模型，零頭不能合併</td><td>以一張能放幾個來計算</td></tr>
+<tr><td>GPU 帳單很高，使用率 10%</td><td>用尖峰的量買了整天</td><td>改回 API，或把批次工作排到離峰</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/07-model-basics-and-rag/06-inference-optimization-concepts/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>前綴快取、批次、記憶體，三個小實驗。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試，說明每個實驗的結果</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：部署前的容量檢查</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 10 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡</th><th>真實情況</th></tr></thead><tbody>
+<tr><td>GPU</td><td><b>沒有。</b>時間用固定的速度計算</td><td>速度隨長度、人數、硬體改變</td></tr>
+<tr><td>批次</td><td>每一步每人剛好一個 token，沒有算 prefill</td><td>新來的請求要先 prefill，會影響其他人</td></tr>
+<tr><td>記憶體</td><td>每個請求都用最大長度計算</td><td>切成小塊，用多少給多少；還有其他用途</td></tr>
+<tr><td>量化</td><td>只有權重變小</td><td>品質也會變，要用 eval 才看得到</td></tr></tbody></table>
+<p>測試通過能證明：排程、取整與門檻的規則寫對了。它<b>不能證明</b>某張 GPU 真的能服務幾個人，那需要壓力測試。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p><b>第一段：快取只影響一半。</b></p>
+<pre data-lang="ts">  const ttft = (input - cached) / SPEED.readPerMs; // 只有沒存過的部分要重新讀
+  return { ttft, total: ttft + (output - 1) * SPEED.writeMs };</pre>
+<p><code>cached</code> 只出現在第一行。第二行的輸出時間和它無關，所以快取再有效，也省不到寫的時間。減一的原因和 M6-01 相同：第一個 token 已經算在 TTFT 裡。</p>
+<p><b>第二段：兩種批次只差一個條件。</b></p>
+<pre data-lang="ts">    if (refill || running.length === 0) running.push(...queue.splice(0, slots - running.length));</pre>
+<p><code>refill</code> 是 <code>true</code>，每一步都補滿空位。是 <code>false</code>，要等 <code>running</code> 全空才收下一批。<code>splice</code> 會把取出的請求從隊伍移除，<code>slots - running.length</code> 就是空位的數量。</p>
+<p><b>第三段：剩下的空間分給幾個人。</b></p>
+<pre data-lang="ts">  return Math.max(0, Math.floor((gpu - weights - reserve) / perRequest));</pre>
+<p><code>Math.floor</code> 無條件捨去，因為 3.9 個人就是只能服務 3 個。<code>Math.max(0, …)</code> 處理模型本身就放不下的情況，不然會出現「可以服務 −1 個人」。</p>
+
+<h2>確認你真的懂了</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：部署前的容量檢查</h2>
+<p>打開 <code>exercise.ts</code>，完成 <code>assess(workload, option)</code>。輸入是尖峰的需求和一種部署方式，輸出是能服務幾個請求、哪些問題<b>不能上線</b>、哪些只是<b>要注意</b>。</p>
+<h3>輸入與輸出的例子</h3>
+<pre data-lang="text">每個請求最多 3500 + 596 = 4096 token，每個 token 512 KB
+→ kvMBPerRequest: 2048
+
+GPU 24000 MB，權重 14000，保留 1000 → 剩 9000 MB
+→ capacity: 4
+
+尖峰同時 5 個 → blockers: ["not-enough-capacity"]，ready: false
+尖峰同時 4 個 → warnings: ["nearly-full"]，ready: true</pre>
+<p><code>option</code> 有兩種形狀，用 <code>kind</code> 分辨。TypeScript 在 <code>if (option.kind === "hosted")</code> 裡面，就知道有哪些欄位可以用。這種寫法叫 discriminated union。</p>
+<h3>建議的拆法</h3>
+<ol>
+<li>先檢查兩種部署共同的數字，再依 <code>kind</code> 檢查各自的。</li>
+<li>算出 <code>capacity</code>。兩種部署的算法不同，之後的比較卻是共用的。</li>
+<li>把 blocker 寫成一張「名稱、成不成立」的表，再留下成立的。warning 也一樣。</li>
+<li><code>ready</code> 只看 blocker。</li>
+</ol>
+<h3>容易想錯的地方</h3>
+<table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
+<tr><td>算出每個請求 1750.5 MB</td><td>進位成 1751。捨去會高估能服務的人數</td></tr>
+<tr><td>三張 GPU 各剩 3000 MB，每個請求 2048 MB</td><td>各放 1 個，共 3 個。不是 9000 ÷ 2048 = 4 個</td></tr>
+<tr><td>模型放得下，但沒有剩餘空間</td><td>仍然是 <code>model-does-not-fit</code>，一個請求都服務不了</td></tr>
+<tr><td>只檢查輸入長度</td><td>輸出也佔 context，要一起算</td></tr>
+<tr><td>已經不夠用，又警告快滿了</td><td>只留下 <code>not-enough-capacity</code>，重複的訊息會蓋掉重點</td></tr>
+<tr><td>忙碌比例太低就不准上線</td><td>這是花錢的問題，不是會壞掉的問題，只是警告</td></tr></tbody></table>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>基本的估算</td></tr>
+<tr><td>2</td><td>記憶體進位，數量捨去</td></tr>
+<tr><td>3</td><td>多張 GPU 分開計算</td></tr>
+<tr><td>4</td><td>放不下和不夠用分開</td></tr>
+<tr><td>5</td><td>輸入加輸出的長度</td></tr>
+<tr><td>6</td><td>託管 API 的限制與資料規定</td></tr>
+<tr><td>7</td><td>剛好八成與超過八成</td></tr>
+<tr><td>8</td><td>警告不影響 <code>ready</code></td></tr>
+<tr><td>9</td><td>問題全部列出，順序固定</td></tr>
+<tr><td>10</td><td>不合理的數字，以及不修改輸入</td></tr></tbody></table>
+<h3>卡住時看這裡</h3>
+<ul>
+<li>「3501 × 512 ÷ 1024 = 1750.5，要算 1751」：用了 <code>Math.floor</code> 或 <code>Math.round</code>。</li>
+<li>「每張剩 3000 MB，各放 1 個，不是合起來放 4 個」：先乘了 <code>gpus</code> 才捨去。</li>
+<li>「加再多張同樣的 GPU 也沒用」：放不下時，不要列成容量不夠。</li>
+<li>「自架時資料沒有離開」：<code>data-not-allowed</code> 只檢查 hosted。</li>
+<li>「剛好八成還可以」：用了大於等於。用整數比較 <code>concurrency * 100</code>，可以避開小數誤差。</li>
+</ul>
+<p>在 <code>code/</code> 執行：</p>
+<pre data-lang="sh">node 07-model-basics-and-rag/06-inference-optimization-concepts/main.ts
+node --test 07-model-basics-and-rag/06-inference-optimization-concepts/exercise.test.ts</pre>
+<p>第一次執行練習時，10 項測試都會失敗，這是正常的。</p>
+
+<h2>回想前幾課</h2>
+<p>1. M3-08 的 <a href="../../reference/glossary.html#g-exact-cache">exact cache</a> 和這課的前綴快取，命中時各省下什麼？<br>2. M6-01 說 gateway 先收完整個回答再轉送，<a href="../../reference/glossary.html#g-streaming">串流</a>就白做了。使用者感受到的是哪個數字變差？<br>3. M7-05 的硬性條件，哪幾項也會決定要不要自己架設？</p>
+<details><summary>看答案</summary><ol><li>Exact cache 直接回傳存好的回答，兩個階段都省了，但問題要完全相同。前綴快取只省讀取相同開頭的時間，回答仍然重新產生。</li><li>第一個字出現的時間。原本 prefill 做完就看得到，現在要等 decode 全部結束。</li><li>隱私與合規，以及授權。資料不能送出去，才需要考慮自架；而自架要有權重，權重的授權必須允許你的用途。</li></ol></details>
+
+<h2>Module 7 回顧</h2>
+<table><thead><tr><th>課</th><th>帶走一句話</th></tr></thead><tbody>
+<tr><td><a href="01-sampling-and-hallucination.html">M7-01</a></td><td>它在選下一個詞，不是在查資料</td></tr>
+<tr><td><a href="02-structured-outputs-and-schemas.html">M7-02</a></td><td>格式對了，內容還是要驗證</td></tr>
+<tr><td><a href="03-chunking-and-metadata-design.html">M7-03</a></td><td>每一段單獨看，都要看得懂</td></tr>
+<tr><td>M7-04</td><td>答錯時，從搜尋開始往後查</td></tr>
+<tr><td>M7-05</td><td>先分清楚不知道，還是做不好</td></tr>
+<tr><td>M7-06</td><td>讀和寫是兩種工作，記憶體決定人數</td></tr></tbody></table>
+
+<h2>接下來</h2>
+<p>Module 0 到 7 到這裡結束。這課沒有教怎麼安裝推論伺服器，也沒有教怎麼訓練模型。真的需要時，你已經知道該問哪些問題。</p>
+<p>接下來最有用的，是把學過的接上真實的環境。之後規劃了一個獨立的實戰 Repo，會用到真的 API、佇列與資料庫，目前還沒有內容。</p>
+<p><b>把你的系統最長的輸入、輸出上限和尖峰人數告訴我</b>。我陪你算一次容量，再看看該用託管的 API，還是真的需要自己架設。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：NVIDIA 的 <a href="https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/">Mastering LLM Techniques: Inference Optimization</a>（2023-11-17）；Anyscale 的 <a href="https://www.anyscale.com/blog/continuous-batching-llm-inference">continuous batching</a>（2023-06-22）；Omri Mallis 的 <a href="https://www.omrimallis.com/posts/techniques-for-kv-cache-optimization/">Techniques for KV Cache Optimization</a>（2024-02-25）；vLLM 文件的 <a href="https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/">Automatic Prefix Caching</a> 與 <a href="https://docs.vllm.ai/en/latest/features/disagg_prefill/">Disaggregated Prefilling</a>；論文 <a href="https://arxiv.org/abs/2401.09670">DistServe</a> 與 <a href="https://arxiv.org/abs/2309.06180">PagedAttention</a>（兩篇只讀了摘要）。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "看到慢就加機器": { steps: [
+    ["code", "使用者抱怨很慢"],
+    ["code", "伺服器從 8 核心加到 32 核心。沒有變快"],
+    ["code", "RAM 從 64 GB 加到 256 GB。沒有變快"],
+    ["code", "要求模型回答短一點。第一個字還是一樣慢"]],
+    sum: "沒有先問是哪一段慢。時間花在 GPU 讀輸入，這些都碰不到它。" },
+  "先分兩段量": { steps: [
+    ["code", "量到 TTFT 400 ms，之後每個字 25 ms"],
+    ["code", "慢在開始之前。輸入 4000 個 token，其中 3500 個每次都一樣"],
+    ["code", "發現 system prompt 第一行是目前時間，把它移到最後"],
+    ["code", "前 3500 個可以重用，TTFT 變成 50 ms"]],
+    sum: "搬動一行字，沒有加任何機器。但總時間只少了 350 ms，因為寫的部分沒變。" }
+});
+quiz(document.getElementById("quiz"), [], [
+  { q: "前綴快取命中率很高，使用者仍說「字冒得很慢」。為什麼？", options: ["快取的容量太小了", "它只省讀輸入的時間，不省寫輸出的時間", "命中率要到 100% 才有用"], a: 1, why: "字冒出來的速度是 TPOT，由 decode 決定。前綴快取只縮短第一個字之前的時間。" },
+  { q: "一張 GPU 放完模型後剩 5 GB，每個請求的 KV cache 是 2 GB。買三張一樣的，最多同時服務幾個？", options: ["6 個", "7 個", "8 個"], a: 0, why: "每張只放得下 2 個，剩下的 1 GB 用不到。三張共 6 個，不能把 15 GB 合起來除。" },
+  { q: "把 16-bit 模型換成 8-bit 之後，上線前最該做什麼？", options: ["把 temperature 調低一點", "找幾個人聊天試試看", "用原本的題組重新跑一次 eval"], a: 2, why: "損失常常出現在格式、算數這類地方，聊天看不出來。量化後要當成新的模型測試。" },
+  { q: "內部工具每天約 200 次呼叫，資料沒有特別限制。該怎麼部署？", options: ["託管 API，用多少付多少", "自己架一張 GPU，比較省", "分離式推論，讀和寫分開"], a: 0, why: "量這麼少，GPU 幾乎整天閒著，還要有人維運。沒有資料限制，就沒有自己架設的理由。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/zoom.js"></script><script src="../../assets/terms.js"></script><script src="../../assets/install.js"></script>
+</body></html>

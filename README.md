@@ -9,7 +9,7 @@
 - 沒串過 LLM API，從 [M0-00 LLM API 與 tool_use](lessons/00-foundations/00-llm-api-basics.html) 開始，後面每一課都建立在它上面
 - 遇到不認識的詞，查[術語表](reference/glossary.html)，每個詞都有白話定義、後端類比與出處
 
-目前所有已上線的課程（共 54 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-10、M4-01 到 M4-03、M5-01 到 M5-08、M6-01 到 M6-03、M7-01 到 M7-04），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)與 [OWASP 2026 風險速查](reference/owasp-llm-2026.html)，都已符合這個標準。
+目前所有已上線的課程（共 56 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-10、M4-01 到 M4-03、M5-01 到 M5-08、M6-01 到 M6-03、M7-01 到 M7-06），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)與 [OWASP 2026 風險速查](reference/owasp-llm-2026.html)，都已符合這個標準。
 
 ## 怎麼上課
 
@@ -179,7 +179,7 @@ Module 5 的三個單元（5A、5B、5C）都已完成。
 
 Module 6 已完成，Module 0 到 6 共 50 課都已完結。
 
-### Module 7：模型基礎、RAG 檢索與推論選型（進行中）
+### Module 7：模型基礎、RAG 檢索與推論選型
 
 補上前面沒有教過的模型基礎。主題方向參考 Chip Huyen 公開的 [aie-book](https://github.com/chiphuyen/aie-book) 資源庫（2026-12-25 查看），只使用它列出的公開連結，沒有引用付費書籍的內容。每一課實際讀過的文章與官方文件，列在 [RESOURCES.md](RESOURCES.md)。
 
@@ -195,9 +195,15 @@ Module 6 已完成，Module 0 到 6 共 50 課都已完結。
 | M7-03 [切塊與 Metadata](lessons/07-model-basics-and-rag/03-chunking-and-metadata-design.html) | `code/07-model-basics-and-rag/03-chunking-and-metadata-design/` | Contextual Retrieval 的脈絡前綴；Pinecone 的 Chunking Strategies |
 | M7-04 [混合搜尋、重排與檢索評估](lessons/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval.html) | `code/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval/` | Contextual Retrieval 的 BM25 與 reranking；Shortwave 案例；Ragas 指標文件 |
 
-單元 7A、7B 已完成。規劃中（還沒有頁面）：
+單元 7C 參考 NVIDIA 的〈[Mastering LLM Techniques: Inference Optimization](https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/)〉（2023-11-17），以及 OpenAI、Claude、vLLM 的文件。
 
-- 7C：模型選型、RAG vs Fine-tuning 決策與推論最佳化觀念
+| 課 | 程式 | 主要來源 |
+|---|---|---|
+| M7-05 [模型選型與 RAG、微調的取捨](lessons/07-model-basics-and-rag/05-model-selection-and-rag-vs-finetuning.html) | `code/07-model-basics-and-rag/05-model-selection-and-rag-vs-finetuning/` | Fine-Tuning or Retrieval? 與 LoRA 論文摘要；OpenAI 微調指南；Claude 的選模型文件 |
+| M7-06 [推論最佳化觀念](lessons/07-model-basics-and-rag/06-inference-optimization-concepts.html) | `code/07-model-basics-and-rag/06-inference-optimization-concepts/` | NVIDIA 推論文章；Anyscale 的 continuous batching；vLLM 文件；DistServe 論文摘要 |
+
+Module 7 已完成，Module 0 到 7 共 56 課都已完結。規劃中（還沒有頁面）：
+
 - 獨立實戰 Repo（Go／TS）：真實 API、Queue、MCP、pgvector、Trace 標註與 Promptfoo
 
 複習用：[Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)、[OWASP 2026 風險速查](reference/owasp-llm-2026.html)
@@ -271,6 +277,8 @@ M6-01 的供應商、價格與延遲都是示範值，時間由模擬時鐘推�
 M7-01 的候選詞、票數與骰子都是示範值，沒有真的模型分數，也不能證明真的 API 在溫度 0 會給相同的答案。M7-02 沒有約束解碼的引擎，截斷與格式錯誤由劇本重現，不能證明真的模型幾次能修好。
 
 M7-03、M7-04 沒有真的 embedding、向量索引、BM25 或 reranker。搜尋只數相同的關鍵詞或人工標籤，重排的順序是寫好的劇本，段落以字數計算。它們驗證的是切段、欄位、融合與診斷的規則，不能證明哪種切法或搜尋方式適合真實的資料。
+
+M7-05 沒有真的訓練，也沒有呼叫任何模型，建議與門檻來自寫好的規則，分數是示範值。M7-06 沒有真的 GPU，也沒有量過記憶體，時間、占用與容量都是示範值。它們驗證的是判斷順序與計算規則，不能證明哪個模型或部署方式適合你的產品。
 
 在 `code/` 執行全部測試：`npm run typecheck && npm test && npm run test:solutions`
 
