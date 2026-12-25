@@ -28,6 +28,7 @@
 <li><a href="#s-18">資安 eval</a></li>
 <li><a href="#s-19">系統設計與前線落地</a></li>
 <li><a href="#s-20">模型基礎與結構化輸出</a></li>
+<li><a href="#s-21">檢索工程</a></li>
 <li><a href="#s-quick">快速判斷</a></li></ul>
 <h2 id="s-1">LLM API 基礎</h2>
 <p>一次請求與回應裡會看到的詞。</p>
@@ -1795,6 +1796,65 @@
 <dd><b>定義</b><span>模型基於安全考量不回答。HTTP 狀態仍是 200，<code>stop_reason</code> 是 <code>refusal</code>。</span></dd>
 <dd><b>後端類比</b><span>成功送達的「申請不通過」通知，不是系統錯誤。</span></dd>
 <dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/02-structured-outputs-and-schemas.html">M7-02 結構化輸出與 Schema</a></span></dd>
+</dl>
+<h2 id="s-21">檢索工程</h2>
+<dl>
+<dt id="g-chunking">Chunking（切塊）</dt>
+<dd><b>定義</b><span>把長文件切成小段再建立索引。切在哪裡，決定搜尋能拿回什麼。</span></dd>
+<dd><b>後端類比</b><span>設計資料表時決定一列存什麼。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/03-chunking-and-metadata-design.html">M7-03 切塊與 Metadata</a></span></dd>
+<dt id="g-fixed-size-chunking">Fixed-size chunking（固定長度切塊）</dt>
+<dd><b>定義</b><span>每隔固定長度切一刀，不看內容。簡單，但可能切斷條件或表格。</span></dd>
+<dd><b>後端類比</b><span>每 10 MB 切一個 log 檔，一筆紀錄可能被切成兩半。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/03-chunking-and-metadata-design.html">M7-03 切塊與 Metadata</a></span></dd>
+<dt id="g-structure-aware-chunking">Structure-aware chunking（依結構切塊）</dt>
+<dd><b>定義</b><span>在標題、段落、表格、程式碼的邊界切。</span></dd>
+<dd><b>後端類比</b><span>依 JSON 的物件拆檔，而不是依位元組。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/03-chunking-and-metadata-design.html">M7-03 切塊與 Metadata</a></span></dd>
+<dt id="g-chunk-overlap">Overlap（重疊）</dt>
+<dd><b>定義</b><span>後一段的開頭，重複前一段的結尾，避免內容剛好斷在交界。</span></dd>
+<dd><b>後端類比</b><span>分頁時每頁多帶上一頁的最後幾筆。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/03-chunking-and-metadata-design.html">M7-03 切塊與 Metadata</a></span></dd>
+<dt id="g-chunk-metadata">Metadata（中繼資料）</dt>
+<dd><b>定義</b><span>跟著段落存放的欄位，例如租戶、角色、版本、生效日與出處，用來過濾和標示來源。</span></dd>
+<dd><b>後端類比</b><span>寫 <code>WHERE</code> 條件用的欄位，不是內文。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/03-chunking-and-metadata-design.html">M7-03 切塊與 Metadata</a></span></dd>
+<dt id="g-contextual-retrieval">Contextual Retrieval（帶脈絡的檢索）</dt>
+<dd><b>定義</b><span>建立索引之前，在每一段開頭加上一小段說明，講清楚它來自哪裡、在談什麼。</span></dd>
+<dd><b>後端類比</b><span>Log 的每一行都帶上服務名稱與 request ID。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/03-chunking-and-metadata-design.html">M7-03 切塊與 Metadata</a></span></dd>
+<dt id="g-parent-document">Parent document（父文件）</dt>
+<dd><b>定義</b><span>段落原本所屬的文件或章節。用小段搜尋，再取回整節來回答。</span></dd>
+<dd><b>後端類比</b><span>用索引找到主鍵，再回主表拿整列。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/03-chunking-and-metadata-design.html">M7-03 切塊與 Metadata</a></span></dd>
+<dt id="g-bm25">BM25（關鍵字評分）</dt>
+<dd><b>定義</b><span>最常用的關鍵字評分方法。少見的字比較重要，重複的字加分越來越少。</span></dd>
+<dd><b>後端類比</b><span>全文搜尋引擎內建的預設排序。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval.html">M7-04 混合搜尋、重排與檢索評估</a></span></dd>
+<dt id="g-rank-fusion">Rank fusion（名次融合，例如 RRF）</dt>
+<dd><b>定義</b><span>把幾份排名合成一份，只看名次，不看單位不同的分數。</span></dd>
+<dd><b>後端類比</b><span>比賽依名次給積分，不管單位是秒還是公尺。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval.html">M7-04 混合搜尋、重排與檢索評估</a></span></dd>
+<dt id="g-reranker">Reranker（重排模型）</dt>
+<dd><b>定義</b><span>把問題和每一段一起讀過再重新評分。比較準，也比較慢，所以只看前幾十名。</span></dd>
+<dd><b>後端類比</b><span>履歷篩選之後的面試。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval.html">M7-04 混合搜尋、重排與檢索評估</a></span></dd>
+<dt id="g-query-rewriting">Query rewriting（問題改寫）</dt>
+<dd><b>定義</b><span>搜尋之前，依對話把問題改成單獨看也懂的完整句子。</span></dd>
+<dd><b>後端類比</b><span>把相對路徑換成絕對路徑。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval.html">M7-04 混合搜尋、重排與檢索評估</a></span></dd>
+<dt id="g-hit-at-k">Hit@K</dt>
+<dd><b>定義</b><span>前 K 段裡，有沒有至少一段是該找到的。</span></dd>
+<dd><b>後端類比</b><span>查詢結果的第一頁有沒有出現目標。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval.html">M7-04 混合搜尋、重排與檢索評估</a></span></dd>
+<dt id="g-recall-at-k">Recall@K</dt>
+<dd><b>定義</b><span>該找到的段落，有幾成出現在前 K 段。一題需要多段時要看它。</span></dd>
+<dd><b>後端類比</b><span>批次同步完成後，核對應有的資料到了幾成。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval.html">M7-04 混合搜尋、重排與檢索評估</a></span></dd>
+<dt id="g-citation-coverage">Citation coverage（引用覆蓋）</dt>
+<dd><b>定義</b><span>交給模型的正確段落，有幾成真的被它引用。本課程自訂，用來分辨沒給和給了沒用。</span></dd>
+<dd><b>後端類比</b><span>傳了參數之後，確認對方真的有用到。</span></dd>
+<dd><b>首次出現</b><span><a href="../lessons/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval.html">M7-04 混合搜尋、重排與檢索評估</a></span></dd>
 </dl>
 <h2 id="s-quick">快速判斷</h2>
 <ol><li>單次呼叫加上檢索和範例，夠用嗎？夠就停在這裡。</li><li>執行前畫得出所有路徑嗎？畫得出來，用 workflow。</li><li>畫不出來，但有環境回饋、錯誤代價可控，才用 agent。</li></ol>

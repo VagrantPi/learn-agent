@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M7-04：混合搜尋、重排與檢索評估</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/contextual-retrieval">原文（選讀）</a></nav>
+<main>
+<h1>答錯了，先別怪模型</h1>
+<p class="lead">客服助理答錯一題。工程師改了三天 prompt，換了更貴的模型，還是錯。最後把送給模型的段落印出來，才發現正確的那一段從來沒有被找到。這課教兩件事：怎麼把關鍵字搜尋和語意搜尋合起來，讓該找到的找得到；以及答錯時，怎麼在五分鐘內知道是搜尋、排序，還是模型的問題。學完後，你能寫出一個混合排序器，和一個指出錯在哪一層的診斷器。</p>
+<p>先備知識：<a href="03-chunking-and-metadata-design.html">M7-03</a> 的切塊與 metadata、<a href="../05-ai-security/02-sensitive-data-and-vector-weaknesses.html">M5-02</a> 的搜尋前過濾，以及 <a href="../03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03</a> 的<a href="../../reference/glossary.html#g-groundedness">有依據</a>。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Lexical search（關鍵字搜尋）</dt><dd>找出含有相同字詞的段落。像資料庫的全文索引，字對了才找得到。</dd>
+<dt>BM25</dt><dd>最常用的關鍵字評分方法。少見的字比常見的字重要，同一個字重複很多次，加分會越來越少。像搜尋引擎內建的預設排序，不用自己訓練。</dd>
+<dt>Semantic search（語意搜尋，又稱 dense／vector search）</dt><dd>用 embedding 找意思接近的段落，字不一樣也找得到。像問一位熟悉內容的同事，而不是用 Ctrl+F。</dd>
+<dt>Rank fusion（名次融合）</dt><dd>把幾份排名合成一份，只看名次，不看分數。像比賽依名次給積分，不管每一項的單位是秒還是公尺。</dd>
+<dt>Reranker（重排模型）</dt><dd>把問題和每一段放在一起讀過，再重新評分。像面試：履歷先篩出 50 人，再一個一個談。</dd>
+<dt>Query rewriting（問題改寫）</dt><dd>搜尋之前，把「那 Jonny 呢？」改成單獨看也懂的完整問題。像把相對路徑換成絕對路徑。</dd>
+<dt>Hit@K</dt><dd>前 K 段裡，有沒有至少一段是該找到的。答案是有或沒有。</dd>
+<dt>Recall@K</dt><dd>該找到的段落，有幾成出現在前 K 段。需要兩段才能回答，只找到一段，就是一半。</dd>
+<dt>Citation coverage（引用覆蓋）</dt><dd>交給模型的正確段落，有幾成真的被它引用。本課自訂的檢查，用來分辨「沒給」和「給了沒用」。</dd>
+</dl>
+
+<h2>問題：改了三天，改錯地方</h2>
+<p>同一個答錯的案子，兩種查法。</p>
+<div class="trace" id="trace"></div>
+<p class="soft">搜尋的排名來自 <code>main.ts</code> 的輸出，其餘對話是示意。語意用人工標籤代替，沒有真的 <a href="../../reference/glossary.html#g-embedding">embedding</a>。</p>
+<div class="note"><p><b>怎麼看出處：</b>混合搜尋與重排的數字來自 Anthropic 的〈Contextual Retrieval〉（2024-09-19）；實際系統的做法來自 Shortwave 的技術文章（2023-10-17）；指標的定義參考 Ragas 文件，名次融合參考 Elasticsearch 文件。都在 2026-12-25 讀過。前課會寫課號，「補充」是我們加的後端工程建議。</p></div>
+<p>一個 RAG 回答要經過好幾步，每一步都可能弄丟答案。模型在最後面，所以錯誤總是從它嘴裡說出來。<b>最後說話的人，不一定是犯錯的人。</b></p>
+
+<h2>和其他課的分界</h2>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="和其他課的分界"><table style="min-width:700px"><thead><tr><th>課</th><th>說了什麼</th><th>這課補上什麼</th></tr></thead><tbody>
+<tr><td><a href="../03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09</a></td><td>關鍵字和 embedding 一起用，通常比較好</td><td>兩份結果<b>怎麼合併</b>，合併之後怎麼排</td></tr>
+<tr><td>M5-02</td><td>沒有權限的，連比對都不可以</td><td>假設已經過濾好了，只處理排序</td></tr>
+<tr><td>M7-03</td><td>文件怎麼切、帶什麼欄位</td><td>切好之後怎麼找</td></tr>
+<tr><td>M3-03</td><td>回答的每個主張有沒有依據</td><td>沒有依據時，<b>是哪一層造成的</b></td></tr></tbody></table></div>
+
+<h2>兩種搜尋，各有盲點</h2>
+<p>知識庫有六段，用三個問題測試。每題標好了該找到哪幾段：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="三種搜尋的結果"><table style="min-width:760px"><thead><tr><th>問題</th><th>該找到</th><th>關鍵字</th><th>語意</th></tr></thead><tbody>
+<tr><td>TS-999 是什麼？</td><td><code>ts-999</code></td><td>✅ <b>ts-999</b></td><td>codes、<b>ts-999</b>、ts-101</td></tr>
+<tr><td>錢多久會回到我的帳戶？</td><td><code>refund-time</code></td><td>❌ account</td><td>✅ <b>refund-time</b>、refund-how</td></tr>
+<tr><td>出現 TS-999，已經扣的錢多久退回？</td><td><code>ts-999</code>、<code>refund-time</code></td><td>✅ <b>ts-999</b>、<b>refund-time</b></td><td>❌ <b>refund-time</b>、refund-how</td></tr></tbody></table></div>
+<h3>第一題：語意搜尋只知道「差不多」</h3>
+<p>它找到的第一名是「看到錯誤碼時，先記下代碼」。主題完全正確，但不是客人問的那一個。對 embedding 來說，<code>TS-999</code> 和 <code>TS-101</code> 都是「某個錯誤碼」，非常像。</p>
+<p>Anthropic 的文章用的也是這種例子。型號、錯誤碼、訂單編號、人名，差一個字就是另一件事，要用關鍵字找。</p>
+<h3>第二題：關鍵字搜尋只認字</h3>
+<p>客人說「錢回到帳戶」，文件寫「退款退回付款方式」。沒有共同的字，於是找到了「修改帳戶名稱」，只因為都有「帳戶」。</p>
+<h3>第三題：需要兩段</h3>
+<p>這題要同時知道 TS-999 是什麼，以及退款要多久。語意搜尋只注意到後半句，前兩名裡沒有錯誤碼。</p>
+<table><thead><tr><th></th><th>關鍵字（BM25）</th><th>語意（embedding）</th></tr></thead><tbody>
+<tr><td>擅長</td><td>編號、代碼、專有名詞</td><td>換句話說、口語、不同語言</td></tr>
+<tr><td>找不到</td><td>同義詞、錯字</td><td>剛好那一個編號</td></tr>
+<tr><td>出錯時</td><td>容易解釋：哪個字對到了</td><td>難解釋，只知道「像」</td></tr>
+<tr><td>成本</td><td>低，多數資料庫內建</td><td>每一段都要先算向量，換模型要全部重算</td></tr></tbody></table>
+<p>中文還有一個問題（補充）：字和字之間沒有空格，關鍵字搜尋要先斷詞。「退貨運費」斷成「退貨／運費」還是「退／貨運／費」，結果差很多。產品名稱最好加進自訂詞典。</p>
+
+<h2>混合：合併名次，不要合併分數</h2>
+<p>直覺是把兩個分數相加。不行，因為<b>單位不同</b>。關鍵字分數可能是 12.7，語意分數可能是 0.83，直接相加，語意那邊等於沒有投票。就像把 100 公尺的秒數和跳遠的公尺數加起來。</p>
+<p>比較穩的做法是只看<b>名次</b>。每份名單的第一名得 5 分、第二名 4 分，以此類推，沒上榜 0 分，再相加。用第三題算一次：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="名次融合"><table style="min-width:560px"><thead><tr><th>段落</th><th>關鍵字名次</th><th>語意名次</th><th>總分</th></tr></thead><tbody>
+<tr><td><b>refund-time</b></td><td>第 2（4 分）</td><td>第 1（5 分）</td><td><b>9</b></td></tr>
+<tr><td><b>ts-999</b></td><td>第 1（5 分）</td><td>沒上榜</td><td><b>5</b></td></tr>
+<tr><td>refund-how</td><td>沒上榜</td><td>第 2（4 分）</td><td>4</td></tr></tbody></table></div>
+<p>兩邊都認同的排最前面，只有一邊找到的也還有機會。前兩名剛好就是需要的兩段。</p>
+<p>真實系統常用的是 <b>RRF（reciprocal rank fusion）</b>，想法相同，只是給分的方式不同：名次越後面，得分掉得越慢。Elasticsearch 的文件說它的好處是不需要調整，兩種分數之間也不必有任何關係。這課用整數給分，是為了讓你能用手算。</p>
+<h3>結果</h3>
+<p>三題的「前兩名找到幾段」：</p>
+<table><thead><tr><th>做法</th><th>錯誤碼</th><th>換句話說</th><th>需要兩段</th></tr></thead><tbody>
+<tr><td>關鍵字</td><td>1／1</td><td>❌ 0／1</td><td>2／2</td></tr>
+<tr><td>語意</td><td>1／1</td><td>1／1</td><td>❌ 1／2</td></tr>
+<tr><td><b>混合</b></td><td>1／1</td><td>1／1</td><td>2／2</td></tr></tbody></table>
+<p>只有混合三題都找齊。但它不是沒有缺點：第二題的<b>第一名</b>是不相干的「修改帳戶名稱」，因為它是關鍵字的第一名，也拿了 5 分。混合讓該找到的進得來，順序還不夠好。</p>
+
+<h2>Reranking：第二輪面試</h2>
+<figure><img src="../../assets/img/hybrid-retrieval-pipeline.svg" width="1000" height="640" alt="檢索流程：先過濾權限，再同時做關鍵字搜尋與語意搜尋，依名次融合，重排前幾十名，取前幾段交給模型回答。下方對應四種錯誤：沒進候選是搜尋的問題，進了候選卻被切掉是排序的問題，給了卻沒用或亂引用是生成的問題">
+<figcaption>前面求找得齊，後面求排得準。每一步都留下紀錄，才知道答案在哪裡不見。</figcaption></figure>
+<p>第一輪搜尋很快，是因為它<b>沒有把問題和段落放在一起讀</b>。每一段的向量早就算好了，查詢時只是比對。Reranker 則是把問題和段落一起讀過，再打分數，所以比較準，也比較慢，而且沒辦法事先算好。</p>
+<p>為什麼不直接用它搜尋全部？假設重排一段要 2 毫秒（示範值），十萬段就是 200 秒。所以要分兩階段：</p>
+<table><thead><tr><th></th><th>第一階段：搜尋</th><th>第二階段：重排</th></tr></thead><tbody>
+<tr><td>看多少</td><td>全部，幾十萬段</td><td>前幾十到一百多段</td></tr>
+<tr><td>目標</td><td>不要漏掉</td><td>把最有用的放前面</td></tr>
+<tr><td>錯了會怎樣</td><td>漏掉的，後面<b>救不回來</b></td><td>順序不好，但還在名單裡</td></tr></tbody></table>
+<p>Anthropic 的實驗是先取 150 段，重排後留 20 段。加上重排，找不到的比例從 2.9% 降到 1.9%。</p>
+<p>Email 服務 Shortwave 的做法更細：第一次搜尋常常有一千多筆，先用便宜的規則（日期、寄件人、語意分數）砍到剩下一小部分，再交給重排模型。加上多次模型呼叫，他們說幾乎所有問題都能在 3 到 5 秒內回答。</p>
+<h3>重排不能無中生有</h3>
+<p>它只能調整收到的名單。第一階段沒找到的，換再好的重排模型都沒用。所以遇到答錯，要先確認答案<b>有沒有進到名單</b>。</p>
+<h3>要付出什麼</h3>
+<ul>
+<li><b>每次查詢都多一步</b>，多一點時間和費用。送去重排的越多越準，也越慢。</li>
+<li><b>多一個會壞的服務</b>（補充）。設定逾時，失敗時用融合後的順序繼續，並記下來。</li>
+<li><b>內容會送到外部</b>（補充）。用代管的重排服務，段落就離開了你的系統，要先確認資料可以送出去。</li>
+</ul>
+<h3>最後給模型幾段？</h3>
+<p>Anthropic 試過 5、10、20 段，20 段最好。但文章也提醒，太多會讓模型分心，要用自己的問題試。不要直接照抄 20。段落的長度不同，數字的意義就不同。</p>
+
+<h2>搜尋之前：先把問題改完整</h2>
+<p>Shortwave 舉的例子很清楚：</p>
+<pre data-lang="text">使用者：我什麼時候到鳳凰城？
+助理：　你星期五的班機，晚上 6:30 抵達。
+使用者：那 Jonny 呢？</pre>
+<p>拿「那 Jonny 呢？」去搜尋，什麼都找不到。要先請模型依照對話，改寫成「Jonny 什麼時候到鳳凰城？」，再搜尋。</p>
+<p>問題裡的日期、人名、標籤，也可以先抽出來當成過濾條件，用的是 M7-03 的 metadata 欄位。有兩件事要小心（補充）：</p>
+<ul>
+<li><b>租戶與角色不可以由模型決定。</b>它們來自登入資訊（M5-02）。</li>
+<li><b>編號不可以被改寫掉。</b><code>TS-999</code> 改寫成「付款錯誤」，關鍵字搜尋就廢了。改寫前後的編號，用程式比對一次。</li>
+</ul>
+
+<h2>分開量：檢索一套，生成一套</h2>
+<p>只量「最後答對幾題」，你會知道有問題，但不知道改哪裡。要拆成兩組問題：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="檢索層與生成層的指標"><table style="min-width:760px"><thead><tr><th>層</th><th>問什麼</th><th>指標</th><th>需要什麼</th></tr></thead><tbody>
+<tr><td><b>檢索</b></td><td>該找到的，有沒有交給模型？</td><td>Hit@K、Recall@K</td><td>人工標好每題的正確段落。<b>不用呼叫模型</b></td></tr>
+<tr><td><b>生成</b></td><td>模型說的，在段落裡找得到嗎？</td><td><a href="../../reference/glossary.html#g-groundedness">Groundedness</a>（也叫 faithfulness）</td><td>回答與當時給的段落</td></tr></tbody></table></div>
+<h3>Hit 和 Recall 差在哪裡</h3>
+<p>第三題需要兩段。語意搜尋的前兩名只有其中一段：Hit@2 是「有」，Recall@2 是一半。只看 Hit 會以為沒事，但模型少了一半的資料。<b>一題需要多段時，要看 Recall。</b></p>
+<p>M1-05 的 <a href="../../reference/glossary.html#g-recall-precision">recall</a> 是同一個觀念，那裡問的是摘要留下多少，這裡問的是搜尋找到多少。</p>
+<h3>有依據，不等於答對</h3>
+<p>Groundedness 只檢查「回答和段落一不一致」。段落如果是舊版規定，模型照著說，groundedness 是滿分，答案還是錯的。反過來，模型憑記憶答對，段落裡卻沒有，groundedness 是零分。兩組指標要一起看：</p>
+<table><thead><tr><th></th><th>有依據</th><th>沒有依據</th></tr></thead><tbody>
+<tr><td><b>找到了</b></td><td>正常</td><td>模型沒照著說。改 prompt，或要求附引文</td></tr>
+<tr><td><b>沒找到</b></td><td>照著錯的段落回答，或老實說不知道</td><td>模型自己編。先修檢索，並允許它說不知道（<a href="01-sampling-and-hallucination.html">M7-01</a>）</td></tr></tbody></table>
+
+<h2>診斷：答案在哪一步不見的</h2>
+<p>每次回答都記下三份名單：融合後的全部候選、最後交給模型的段落、模型引用的段落。答錯時，照順序問：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="分層診斷"><table style="min-width:760px"><thead><tr><th>檢查</th><th>結論</th><th>該改什麼</th></tr></thead><tbody>
+<tr><td>1. 正確的段落不在候選裡</td><td><b>搜尋</b>的問題</td><td>切法、脈絡前綴、關鍵字斷詞、問題改寫，或根本沒有收錄</td></tr>
+<tr><td>2. 在候選裡，但沒交給模型</td><td><b>排序</b>的問題</td><td>加上重排，或多給幾段</td></tr>
+<tr><td>3. 給了模型，但沒引用，或引文是編的</td><td><b>生成</b>的問題</td><td>prompt、模型、引用檢查</td></tr>
+<tr><td>4. 都沒問題，答案還是錯</td><td>可能是<b>文件</b>寫錯，或標註有誤</td><td>找文件的負責人</td></tr></tbody></table></div>
+<p>一定要<b>從前面查到後面</b>。段落沒有交給模型，模型當然不會引用，這時怪它「沒有引用」就冤枉了。</p>
+<p>如果第 1 項成立，還要多查一件事：是不是權限過濾掉了？使用者本來就不該看到的，找不到才是對的（M5-02）。</p>
+<h3>題目怎麼準備</h3>
+<ul>
+<li>從真實的提問挑，尤其是答錯的。<a href="../03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a> 的<a href="../../reference/glossary.html#g-error-analysis">錯誤分析</a>就是來源。</li>
+<li>每一種問法都要有：編號、換句話說、需要多段的。</li>
+<li><b>一定要放幾題「資料庫裡沒有答案」的。</b>這種題目沒有 recall 可以算，要看模型會不會老實說不知道。硬算成 0 分或 100 分，都會讓平均失真。</li>
+</ul>
+
+<h2>什麼時候不要用</h2>
+<ul>
+<li><b>使用者只用編號查。</b>關鍵字搜尋就夠了，甚至直接查資料庫。</li>
+<li><b>候選只有十段。</b>全部給模型，不需要重排。</li>
+<li><b>還沒有標好的題目。</b>沒有量的方法，加了重排也不知道有沒有用。先做 30 題，比先加元件重要（題數是補充）。</li>
+<li><b>問題出在切法。</b>「不適用」被切掉了，再好的排序也找不回來。先回到 M7-03。</li>
+</ul>
+
+<h2>失敗模式</h2>
+<table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td>輸入型號，總是回答相近的另一款</td><td>只有語意搜尋</td><td>加上關鍵字搜尋</td></tr>
+<tr><td>改了資料，分數變了，排名大亂</td><td>直接把兩種分數相加</td><td>改用名次</td></tr>
+<tr><td>同一個問題，每次順序不同</td><td>同分時沒有固定的規則</td><td>同分時用 id 決定</td></tr>
+<tr><td>加了重排，答對率沒變</td><td>正確的段落根本沒進候選</td><td>先看候選的 Recall，再決定要不要重排</td></tr>
+<tr><td>Recall 很高，還是常答錯</td><td>給太多段，模型分心；或文件本身過期</td><td>減少段數試試，並檢查版本欄位</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>六段文件、三個問題、四種做法。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試，檢查每種做法找到幾段</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：混合排序與分層診斷</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 10 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡</th><th>真實情況</th></tr></thead><tbody>
+<tr><td>關鍵字搜尋</td><td>數有幾個詞出現，詞是人工挑的</td><td>BM25，還會考慮字的稀有程度與段落長度，並且要斷詞</td></tr>
+<tr><td>語意搜尋</td><td>數有幾個人工標籤相同</td><td>比對向量，用近似的索引加速</td></tr>
+<tr><td>重排</td><td><b>直接看標準答案</b>，所以一定排對</td><td>模型評分，會出錯，也需要時間</td></tr>
+<tr><td>規模</td><td>六段、三題</td><td>幾十萬段、幾百題</td></tr></tbody></table>
+<p>測試通過能證明：融合、同分、截斷與診斷的規則寫對了。它<b>不能證明</b>混合搜尋在你的資料上比較好，也不能證明重排值得它的延遲。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p><b>第一段：名次換成積分。</b></p>
+<pre data-lang="ts">  for (const list of lists) list.forEach((id, place) =&gt; points.set(id, (points.get(id) ?? 0) + DEPTH - place));</pre>
+<p><code>place</code> 從 0 開始，所以第一名是 <code>DEPTH - 0</code>，也就是 5 分。<code>?? 0</code> 讓第一次出現的段落從 0 開始累加。整行沒有用到任何分數。</p>
+<p><b>第二段：假的重排。</b></p>
+<pre data-lang="ts">  [...ids].sort((a, b) =&gt; Number(q.relevant.includes(b)) - Number(q.relevant.includes(a)));</pre>
+<p>它偷看了 <code>relevant</code>，真的模型做不到。這裡只用來說明兩件事：重排能把第二題的正確答案換到第一名；而它的輸出永遠是同一批段落，只是順序不同。</p>
+<p><b>第三段：Recall 怎麼算。</b></p>
+<pre data-lang="ts">relevant.filter((id) =&gt; ids.slice(0, k).includes(id)).length</pre>
+<p>從「該找到的」出發，看有幾個在前 <code>k</code> 名。如果反過來從「找到的」出發，算的就是 precision：找到的有多少是有用的。</p>
+
+<h2>確認你真的懂了</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：混合排序，加上分層診斷</h2>
+<p>打開 <code>exercise.ts</code>，完成兩個函式。<code>rank(job)</code> 合併兩種分數並排序，<code>diagnose(run)</code> 指出錯在哪一層。候選都已經過濾權限，不用再檢查。</p>
+<h3>輸入與輸出的例子</h3>
+<pre data-lang="text">rank，depth 5：
+  a：關鍵字 9 分、語意 0        → 關鍵字第 1（5 分）
+  b：關鍵字 5 分、語意 0.8      → 兩邊都第 2（4 + 4 分）
+  d：關鍵字 0、語意 0.9         → 語意第 1（5 分）
+→ considered：["b", "a", "d"]     a 和 d 同分，字典順序在前的先
+
+diagnose，需要的段落是 a 和 x，交給模型的只有 a：
+→ hit: true, recall: 0.5, notFound: ["x"], layer: "search"</pre>
+<h3>建議的拆法</h3>
+<ol>
+<li>先檢查輸入，並用 <code>Map</code> 記下每個 id 的文字。</li>
+<li>寫一個小函式，傳入 <code>"lexical"</code> 或 <code>"semantic"</code>，回傳那一份名單。兩次呼叫用同一套規則。</li>
+<li>累加積分、排序，得到 <code>considered</code>。這時還沒重排。</li>
+<li>重排只處理前 <code>limit</code> 名，檢查回來的 id 完全一致，再接上剩下的。</li>
+<li><code>diagnose</code> 先把 <code>relevant</code> 分成三堆：給了模型的、被切掉的、沒找到的。其他欄位都從這三堆算出來。</li>
+</ol>
+<h3>容易想錯的地方</h3>
+<table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
+<tr><td>語意分數是 0</td><td>不算上榜。排進最後一名也會拿到分數</td></tr>
+<tr><td>兩段總分相同</td><td>用 id 決定。不然資料庫回傳的順序一變，結果就變</td></tr>
+<tr><td>先取前 <code>topK</code>，再重排</td><td>順序反了。第 6 名永遠沒有機會被救回來</td></tr>
+<tr><td>Reranker 多回了一個 <code>secret</code></td><td>拒絕。它可能來自別人的資料，沒有經過權限過濾</td></tr>
+<tr><td>引文存在，但寫錯了段落 id</td><td>不正確。使用者點開出處會看不到那句話</td></tr>
+<tr><td>沒有標準答案的題目</td><td>回傳 <code>null</code>。0 除以 0 是 <code>NaN</code>，算平均時會毀掉整份報表</td></tr></tbody></table>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>只看名次，分數放大一千倍結果也一樣</td></tr>
+<tr><td>2</td><td>沒命中的不列入，每份名單有上限</td></tr>
+<tr><td>3</td><td>同分時順序固定</td></tr>
+<tr><td>4</td><td>重排的範圍、順序與呼叫次數</td></tr>
+<tr><td>5</td><td>沒有候選時，不呼叫 reranker</td></tr>
+<tr><td>6</td><td>不合法的輸入與 reranker 的錯誤結果</td></tr>
+<tr><td>7</td><td>輸入不被修改，交出去的是複本</td></tr>
+<tr><td>8</td><td>沒找到和被切掉分開，最早的一層優先</td></tr>
+<tr><td>9</td><td>沒引用、引文是編的、引錯段落</td></tr>
+<tr><td>10</td><td>沒有標準答案的題目</td></tr></tbody></table>
+<h3>卡住時看這裡</h3>
+<ul>
+<li>「兩種分數的單位不同，不可以直接相加」：用了分數，沒有換成名次。</li>
+<li>「資料庫回傳的順序不可以影響結果」：排序時少了用 id 比較。</li>
+<li>「先重排，再取前 topK 段」：兩個步驟的順序反了。</li>
+<li>「段落被切掉了，不能先怪模型沒引用」：<code>layer</code> 的判斷順序反了。</li>
+<li>「沒有交給模型的段落，不能算它沒引用」：<code>coverage</code> 的分母用了全部的 <code>relevant</code>。</li>
+</ul>
+<p>在 <code>code/</code> 執行：</p>
+<pre data-lang="sh">node 07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval/main.ts
+node --test 07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval/exercise.test.ts</pre>
+<p>第一次執行練習時，10 項測試都會失敗，這是正常的。</p>
+
+<h2>回想前幾課</h2>
+<p>1. M5-02 說要先過濾再比對。如果先混合、重排，最後才過濾權限，會怎樣？<br>2. <a href="../03-evals-and-patterns/02-grader-selection-and-design.html">M3-02</a> 說能用程式檢查的就不要用模型。這課的指標，哪些可以用程式算？<br>3. M7-01 說允許模型說「不知道」可以減少幻覺。檢索沒找到時，怎麼讓它說得出口？</p>
+<details><summary>看答案</summary><ol><li>前幾名可能都是沒權限的，過濾後什麼都不剩；而且機密內容已經送去重排服務了。</li><li>Hit、Recall 和「引文有沒有出現在段落裡」都可以。「這句話有沒有誇大段落的意思」才需要模型或真人。</li><li>在 prompt 寫明「段落裡沒有答案，就說查不到」，並在題組放幾題沒有答案的，確認它真的會這樣說。沒有任何候選時，程式可以直接回覆，不用呼叫模型。</li></ol></details>
+
+<h2>接下來</h2>
+<p>單元 7B 到這裡結束。你能把文件切好、找到、排好，也知道答錯時該查哪一層。</p>
+<p>接下來的單元 7C 還在規劃，會談怎麼選模型、什麼時候該用檢索、什麼時候該微調，以及推論為什麼會慢。</p>
+<p><b>找一題你的系統答錯的問題，把模型當時看到的段落一起貼給我</b>。我陪你照四個檢查走一遍，找出答案在哪一步不見。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic 的 <a href="https://www.anthropic.com/research/contextual-retrieval">Contextual Retrieval</a>（2024-09-19）；Shortwave 的 <a href="https://www.shortwave.com/blog/deep-dive-into-worlds-smartest-email-ai/">A deep dive into the world's smartest email AI</a>（2023-10-17）；Ragas 的 <a href="https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/context_recall/">Context Recall</a> 與 <a href="https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/faithfulness/">Faithfulness</a>；Elasticsearch 的 <a href="https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion">Reciprocal rank fusion</a>；Cohere 的 <a href="https://docs.cohere.com/docs/rerank-overview">Rerank</a>；論文 <a href="https://arxiv.org/abs/2005.11401">Retrieval-Augmented Generation</a> 與綜述 <a href="https://arxiv.org/abs/2312.10997">RAG for LLMs: A Survey</a>（這兩篇只讀了摘要）。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "直接改 prompt": { steps: [
+    ["code", "客人問：「錢多久會回到我的帳戶？」"],
+    ["model", "您可以到帳戶設定，點選「編輯」。"],
+    ["code", "第一天：prompt 加上「請仔細閱讀問題」"],
+    ["code", "第二天：換成更貴的模型"],
+    ["code", "第三天：再加五個範例"],
+    ["model", "您可以到帳戶設定，點選「編輯」。"]],
+    sum: "模型只看到「修改帳戶名稱」那一段。它已經盡力了。" },
+  "先看它拿到什麼": { steps: [
+    ["code", "同一個問題，印出搜尋的結果"],
+    ["code", "關鍵字搜尋：account。沒有 refund-time"],
+    ["code", "診斷：正確的段落不在候選裡 → 搜尋的問題"],
+    ["code", "加上語意搜尋：account > refund-time > refund-how"],
+    ["model", "退款會在 5 個工作天內，退回您原本的付款方式。"]],
+    sum: "沒有改 prompt，也沒有換模型。找到對的段落，它就答對了。" }
+});
+quiz(document.getElementById("quiz"), [], [
+  { q: "客人輸入型號「AX-7200」，助理一直介紹「AX-7300」。先試什麼？", options: ["加上關鍵字搜尋，再合併名次", "換一個向量維度更高的模型", "在 prompt 強調型號要看清楚"], a: 0, why: "兩個型號的意思幾乎一樣，語意搜尋分不開。要用一字不差的比對。段落沒找對，改 prompt 也沒有用。" },
+  { q: "加了 reranker，答對率完全沒變。最該先查什麼？", options: ["Reranker 的版本是不是最新的", "是不是要把全部段落都送去重排", "正確的段落有沒有進到候選名單"], a: 2, why: "重排只能調整收到的名單，不能找回沒進來的。先看候選的 Recall，如果很低，要修的是搜尋。" },
+  { q: "某題需要兩段才能回答，前 5 名只有其中一段。該怎麼描述？", options: ["Hit@5 是有，Recall@5 是一半", "Hit@5 是沒有，Recall@5 是一半", "Hit@5 是有，Recall@5 是全部"], a: 0, why: "至少找到一段，所以 Hit 是有。兩段只找到一段，Recall 是一半。只看 Hit，會漏掉這種「資料給不齊」的題目。" },
+  { q: "回答的每一句都能在段落裡找到，客人卻說答案錯了。最可能是？", options: ["Groundedness 的算法壞了", "模型的 temperature 設太高", "段落本身是舊的或不完整"], a: 2, why: "有依據只代表照著段落說。段落過期，或例外條件被切掉，照著說就會錯。檢查版本欄位與切法。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/zoom.js"></script><script src="../../assets/terms.js"></script><script src="../../assets/install.js"></script>
+</body></html>

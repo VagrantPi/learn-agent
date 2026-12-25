@@ -6,7 +6,7 @@
 <nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://github.com/amitshekhariitbhu/forward-deployed-engineer-roadmap">原文（選讀）</a></nav>
 <main>
 <h1>能展示，不等於能上線</h1>
-<p class="lead">客戶說：「我們想用 AI 讓大家更有效率。」兩週後你做出 demo，會議室裡掌聲不斷。三個月後，專案停在「等資安審查」，沒有人記得當初要改善什麼。這是全系列的最後一課，教你把前面 49 課組合起來：用六步把模糊的要求變成可以審查的設計，再看怎麼陪客戶從第一次開會走到真的上線。學完後，你能寫出一份擋得住「看起來很棒」的提案，也能說清楚還缺什麼。</p>
+<p class="lead">客戶說：「我們想用 AI 讓大家更有效率。」兩週後你做出 demo，會議室裡掌聲不斷。三個月後，專案停在「等資安審查」，沒有人記得當初要改善什麼。這是 Module 0 到 6 的收尾課，教你把前面學過的組合起來（檢索工程在之後的 <a href="../07-model-basics-and-rag/03-chunking-and-metadata-design.html">M7-03</a> 接著談）：用六步把模糊的要求變成可以審查的設計，再看怎麼陪客戶從第一次開會走到真的上線。學完後，你能寫出一份擋得住「看起來很棒」的提案，也能說清楚還缺什麼。</p>
 <p>先備知識：<a href="../00-foundations/01-workflow-vs-agent.html">M0-01</a> 的「什麼時候不該用 agent」，以及 <a href="../03-evals-and-patterns/01-eval-anatomy-and-types.html">M3-01</a> 的 <a href="../../reference/glossary.html#g-eval">eval</a>。其他課用到時會附連結，忘了再回去看。</p>
 
 <h2>本課新名詞</h2>
@@ -240,9 +240,9 @@ node --test 06-system-design-and-fde/03-system-design-and-engagement-lifecycle/e
 <p>1. M2-02 的<a href="../../reference/glossary.html#g-feature-list">功能清單</a>，和這課的完成定義有什麼關係？<br>2. <a href="../../reference/glossary.html#g-shadow-deployment">影子部署</a>不能執行動作。用 M4-03 的哪個機制可以做到？<br>3. M3-01 的 <a href="../../reference/glossary.html#g-capability-eval">capability eval</a> 和 <a href="../../reference/glossary.html#g-regression-eval">regression eval</a>，在合作的哪個階段各用一次？</p>
 <details><summary>看答案</summary><ol><li><a href="../../reference/glossary.html#g-definition-of-done">完成的定義</a>是客戶看的結果，功能清單是把它拆成一項一項能驗證的工作。每一項功能都要能說出它幫助了哪個數字，說不出來就可能不用做。</li><li><a href="../../reference/glossary.html#g-pre-tool-hook">工具執行前的 hook</a>。影子模式下，所有會改變資料的工具都拒絕，只記錄「本來想做什麼」。</li><li>Prove value 用 capability eval，看做不做得到。上線之後，把通過的題目變成 regression eval，每次修改都跑，確認沒有退步。</li></ol></details>
 
-<h2>全系列地圖</h2>
-<p>七個模組，50 課，其實在回答同一串問題：</p>
-<div style="overflow-x:auto" tabindex="0" role="region" aria-label="全系列七個模組"><table style="min-width:760px"><thead><tr><th>模組</th><th>回答的問題</th><th>帶走一句話</th><th>對應的步驟</th></tr></thead><tbody>
+<h2>Module 0 到 6 的地圖</h2>
+<p>這七個模組、50 課，其實在回答同一串問題：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="Module 0 到 6"><table style="min-width:760px"><thead><tr><th>模組</th><th>回答的問題</th><th>帶走一句話</th><th>對應的步驟</th></tr></thead><tbody>
 <tr><td><b>M0</b> 基礎與工作流（11 課）</td><td>需要 agent 嗎？有哪些更簡單的做法？</td><td>從最簡單的開始，不夠再加</td><td>1、3</td></tr>
 <tr><td><b>M1</b> 工具與 context（8 課）</td><td>該給模型哪些工具、哪些內容？</td><td>少而清楚，勝過多而齊全</td><td>3</td></tr>
 <tr><td><b>M2</b> 長任務與記憶（7 課）</td><td>做好幾個小時，怎麼不走偏、不失憶？</td><td>進度寫在外面，完成由別人判定</td><td>3</td></tr>

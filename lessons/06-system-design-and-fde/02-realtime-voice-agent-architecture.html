@@ -249,7 +249,7 @@ node --test 06-system-design-and-fde/02-realtime-voice-agent-architecture/exerci
 <details><summary>看答案</summary><ol><li>畫面上的字還可以標成「未完成」，說出口的話收不回來。所以要一句一句檢查，確定可以說才送 <a href="../../reference/glossary.html#g-stt-tts">TTS</a>。</li><li>第一次可能已經送出。兩次用同一個 key，就只會取消一次，第二次會拿到第一次的結果。</li><li>LLM 和 TTS 之間，每一句念出來之前。檢查的時間會加進<a href="../../reference/glossary.html#g-first-audio">首次出聲</a>，所以要用很快的規則或小模型。</li></ol></details>
 
 <h2>接下來</h2>
-<p>你已經看過兩套完整的架構。最後一課 <a href="03-system-design-and-engagement-lifecycle.html">M6-03</a> 往後退一步：面對一個模糊的要求，怎麼從零決定要做什麼，以及怎麼讓它真的在客戶的環境裡活下來。</p>
+<p>你已經看過兩套完整的架構。下一課 <a href="03-system-design-and-engagement-lifecycle.html">M6-03</a> 往後退一步：面對一個模糊的要求，怎麼從零決定要做什麼，以及怎麼讓它真的在客戶的環境裡活下來。</p>
 <p><b>選一個你想做成語音的功能，寫下最不能說錯的一句話，和最不能做錯的一個動作</b>，貼給我。我陪你決定用哪種架構，以及在哪裡加確認。</p>
 <p class="soft">延伸閱讀（不讀也能完成本課）：Outcome School 的 <a href="https://outcomeschool.com/blog/design-a-real-time-voice-ai-agent">Design a Real-Time Voice AI Agent</a>（2026-09-16）、<a href="https://outcomeschool.com/blog/cascaded-vs-speech-to-speech">Cascaded vs Speech-to-Speech</a>、<a href="https://outcomeschool.com/blog/stopping-speech-on-interruption">Stopping speech on interruption</a>、<a href="https://outcomeschool.com/blog/truncating-context-on-interruption">Truncating context on interruption</a>、<a href="https://outcomeschool.com/blog/false-interruption-recovery">False interruption recovery</a>（2026-11-09）。</p>
 </main>

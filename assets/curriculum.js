@@ -232,7 +232,7 @@ const CURRICULUM = {
       id: "m7",
       label: "Module 7",
       title: "模型基礎、RAG 檢索與推論選型",
-      summary: "模型怎麼選出每一個字、為什麼會說錯，以及怎麼把它的輸出變成可以信任的資料。",
+      summary: "模型怎麼選出每一個字、為什麼會說錯，怎麼把它的輸出變成可以信任的資料，以及怎麼替它找到對的文件。",
       status: "in-progress",
       units: [
         {
@@ -244,8 +244,16 @@ const CURRICULUM = {
             { code: "M7-02", title: "格式對了，不代表可以存進去", short: "結構化輸出與 Schema", summary: "用三層檢查擋住格式錯、沒寫完和不合理的資料，並知道何時該停。", path: "lessons/07-model-basics-and-rag/02-structured-outputs-and-schemas.html", codePath: "code/07-model-basics-and-rag/02-structured-outputs-and-schemas" },
           ],
         },
+        {
+          code: "7B",
+          title: "RAG 檢索工程：Contextual Retrieval 與混合搜尋",
+          sourceUrl: "https://www.anthropic.com/research/contextual-retrieval",
+          lessons: [
+            { code: "M7-03", title: "切錯一刀，「不適用」就不見了", short: "切塊與 Metadata", summary: "選對切法，讓每一段單獨看也懂，並帶著權限、版本與出處。", path: "lessons/07-model-basics-and-rag/03-chunking-and-metadata-design.html", codePath: "code/07-model-basics-and-rag/03-chunking-and-metadata-design" },
+            { code: "M7-04", title: "答錯了，先別怪模型", short: "混合搜尋、重排與檢索評估", summary: "合併關鍵字與語意搜尋，並分辨錯在搜尋、排序還是模型。", path: "lessons/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval.html", codePath: "code/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval" },
+          ],
+        },
         // 還沒有課的單元只會出現在首頁的「規劃中」，沒有連結
-        { code: "7B", title: "RAG 檢索工程：Chunking、Hybrid Search 與 Reranking", lessons: [] },
         { code: "7C", title: "模型選型、RAG vs Fine-tuning 決策與推論最佳化觀念", lessons: [] },
         { code: "後續", title: "獨立實戰 Repo（Go／TS）：真實 API、Queue、MCP、pgvector、Trace 標註與 Promptfoo", lessons: [] },
       ],

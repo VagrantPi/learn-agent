@@ -136,12 +136,22 @@
   另一家的做法與限制。用於：M7-02。
 - [A Guide to Structured Generation Using Constrained Decoding（Aidan Cooper，2024-04-08）](https://www.aidancooper.co.uk/constrained-decoding/)、[Fast JSON Decoding with Compressed Finite State Machine（LMSYS，2024-02-05）](https://lmsys.org/blog/2024-02-05-compressed-fsm/)
   約束解碼的原理。用於：M7-02。
+- [Contextual Retrieval（Anthropic，2024-09-19）](https://www.anthropic.com/research/contextual-retrieval)
+  脈絡前綴、BM25 加 embedding、reranking，以及各自降低多少失敗率。單元 7B 的主線。用於：M7-03、M7-04。
+- [Chunking Strategies for LLM Applications（Pinecone，頁面標示 2026-10-22）](https://www.pinecone.io/learn/chunking-strategies/)
+  固定長度與依結構切塊的取捨，以及怎麼比較大小。用於：M7-03。
+- [A deep dive into the world's smartest email AI（Shortwave，2023-10-17）](https://www.shortwave.com/blog/deep-dive-into-worlds-smartest-email-ai/)
+  真實產品的問題改寫、過濾與兩階段重排。文中的模型是當時的。用於：M7-04。
+- 檢索指標與元件文件（2026-12-25 查看）：Ragas 的 [Context Recall](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/context_recall/) 與 [Faithfulness](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/faithfulness/)、Elasticsearch 的 [Reciprocal rank fusion](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion)、Cohere 的 [Rerank](https://docs.cohere.com/docs/rerank-overview)
+  用於：M7-04，換成真的元件時。
+- 論文摘要：[Retrieval-Augmented Generation](https://arxiv.org/abs/2005.11401)、[RAG for LLMs: A Survey](https://arxiv.org/abs/2312.10997)、[Lost in the Middle](https://arxiv.org/abs/2307.03172)
+  RAG 的由來、整體分類，以及長 context 的弱點。只讀了摘要。用於：M7-03、M7-04。
+- 沒有採用的連結（2026-12-25）：Stanford《Introduction to Information Retrieval》（`nlp.stanford.edu/IR-book`）連不上；LangChain 的 text splitters 頁面已轉到產品總覽。課文沒有引用它們，通用的檢索觀念標為「補充」。
 
 ## Roadmap
 
-Module 0 到 6 的 50 課已完成。Module 7 進行中，單元 7A（M7-01、M7-02）已上線。以下還沒有頁面，來源也還沒讀完：
+Module 0 到 6 的 50 課已完成。Module 7 進行中，單元 7A（M7-01、M7-02）與 7B（M7-03、M7-04）已上線。以下還沒有頁面，來源也還沒讀完：
 
-- 7B RAG 檢索工程：Contextual Retrieval（Anthropic）、Pinecone 的 chunking 文章、RAG 原始論文與綜述
 - 7C 模型選型與推論：Fine-Tuning or Retrieval、LoRA 概覽、NVIDIA 的推論最佳化文章
 - 獨立實戰 Repo（Go／TS）：真實 API、Queue、MCP、pgvector、Trace 標註與 Promptfoo
 

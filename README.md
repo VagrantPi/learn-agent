@@ -9,7 +9,7 @@
 - 沒串過 LLM API，從 [M0-00 LLM API 與 tool_use](lessons/00-foundations/00-llm-api-basics.html) 開始，後面每一課都建立在它上面
 - 遇到不認識的詞，查[術語表](reference/glossary.html)，每個詞都有白話定義、後端類比與出處
 
-目前所有已上線的課程（共 52 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-10、M4-01 到 M4-03、M5-01 到 M5-08、M6-01 到 M6-03、M7-01 到 M7-02），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)與 [OWASP 2026 風險速查](reference/owasp-llm-2026.html)，都已符合這個標準。
+目前所有已上線的課程（共 54 課：M0-00 到 M0-10、M1-01 到 M1-08、M2-01 到 M2-07、M3-01 到 M3-10、M4-01 到 M4-03、M5-01 到 M5-08、M6-01 到 M6-03、M7-01 到 M7-04），以及 [Pattern 速查表](reference/patterns.html)、[術語表](reference/glossary.html)、[Evals 常見問題速查](reference/evals-faq.html)與 [OWASP 2026 風險速查](reference/owasp-llm-2026.html)，都已符合這個標準。
 
 ## 怎麼上課
 
@@ -188,9 +188,15 @@ Module 6 已完成，Module 0 到 6 共 50 課都已完結。
 | M7-01 [取樣與幻覺](lessons/07-model-basics-and-rag/01-sampling-and-hallucination.html) | `code/07-model-basics-and-rag/01-sampling-and-hallucination/` | Generation configurations；Defeating Nondeterminism in LLM Inference；Why language models hallucinate |
 | M7-02 [結構化輸出與 Schema](lessons/07-model-basics-and-rag/02-structured-outputs-and-schemas.html) | `code/07-model-basics-and-rag/02-structured-outputs-and-schemas/` | Claude 的 Structured outputs 文件；Constrained decoding 指南 |
 
-單元 7A 已完成。規劃中（還沒有頁面）：
+單元 7B 的來源是 Anthropic 的〈[Contextual Retrieval](https://www.anthropic.com/research/contextual-retrieval)〉（2024-09-19），另外參考 Pinecone 與 Shortwave 的文章。
 
-- 7B：RAG 檢索工程，包含 Chunking、Hybrid Search 與 Reranking
+| 課 | 程式 | 主要來源 |
+|---|---|---|
+| M7-03 [切塊與 Metadata](lessons/07-model-basics-and-rag/03-chunking-and-metadata-design.html) | `code/07-model-basics-and-rag/03-chunking-and-metadata-design/` | Contextual Retrieval 的脈絡前綴；Pinecone 的 Chunking Strategies |
+| M7-04 [混合搜尋、重排與檢索評估](lessons/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval.html) | `code/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval/` | Contextual Retrieval 的 BM25 與 reranking；Shortwave 案例；Ragas 指標文件 |
+
+單元 7A、7B 已完成。規劃中（還沒有頁面）：
+
 - 7C：模型選型、RAG vs Fine-tuning 決策與推論最佳化觀念
 - 獨立實戰 Repo（Go／TS）：真實 API、Queue、MCP、pgvector、Trace 標註與 Promptfoo
 
@@ -263,6 +269,8 @@ M5-08 的祕密是假的 flag，攻擊是三段佔位文字，目標是記憶體
 M6-01 的供應商、價格與延遲都是示範值，時間由模擬時鐘推進，沒有真的網路抖動。M6-02 沒有真的音訊、編解碼、回音消除或 WebRTC，聲音只是帶著長度的文字。M6-03 檢查提案有沒有寫齊，不能證明內容是真的，也模擬不出和客戶開會的過程。
 
 M7-01 的候選詞、票數與骰子都是示範值，沒有真的模型分數，也不能證明真的 API 在溫度 0 會給相同的答案。M7-02 沒有約束解碼的引擎，截斷與格式錯誤由劇本重現，不能證明真的模型幾次能修好。
+
+M7-03、M7-04 沒有真的 embedding、向量索引、BM25 或 reranker。搜尋只數相同的關鍵詞或人工標籤，重排的順序是寫好的劇本，段落以字數計算。它們驗證的是切段、欄位、融合與診斷的規則，不能證明哪種切法或搜尋方式適合真實的資料。
 
 在 `code/` 執行全部測試：`npm run typecheck && npm test && npm run test:solutions`
 

@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-root="../.."><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M7-03：切塊與 Metadata</title><link rel="stylesheet" href="../../assets/style.css">
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141512" media="(prefers-color-scheme: dark)"></head><body>
+<nav class="top" aria-label="本頁相關連結"><a href="../../reference/patterns.html">Pattern 速查表</a><a href="../../reference/glossary.html">術語表</a><a href="https://www.anthropic.com/research/contextual-retrieval">原文（選讀）</a></nav>
+<main>
+<h1>切錯一刀，「不適用」就不見了</h1>
+<p class="lead">客人問：「生鮮食品可以退貨嗎？」公司的規定寫得很清楚：不適用。助理卻回答可以。模型沒有亂編，搜尋也找對了段落。問題出在更早的地方：文件切段時，剛好切在「不適」和「用」中間。這課處理文件進索引之前的事。學完後，你能替自己的文件選切法，知道每一段該帶哪些欄位，並寫出一個不會把表格和程式碼切壞的切段器。</p>
+<p>先備知識：<a href="../00-foundations/02-augmented-llm.html">M0-02</a> 的<a href="../../reference/glossary.html#g-retrieval">檢索</a>，以及 <a href="../05-ai-security/02-sensitive-data-and-vector-weaknesses.html">M5-02</a> 的段落與權限。</p>
+
+<h2>本課新名詞</h2>
+<dl class="terms">
+<dt>Chunking（切塊）</dt><dd>把長文件切成小段再建立索引。切出來的一段叫 chunk。像把一大張資料表設計成一列一列：查詢拿回來的單位，是你事先決定的。</dd>
+<dt>Fixed-size chunking（固定長度切塊）</dt><dd>每隔固定長度切一刀，不看內容。像把 log 檔每 10 MB 切成一個檔案，一筆紀錄可能剛好被切成兩半。</dd>
+<dt>Structure-aware chunking（依結構切塊）</dt><dd>在標題、段落、表格、程式碼的邊界切。像依照 JSON 的物件拆檔，而不是依照位元組。</dd>
+<dt>Overlap（重疊）</dt><dd>後一段的開頭，重複前一段的結尾。像分頁時每頁多帶上一頁的最後幾筆，避免剛好漏掉交界。</dd>
+<dt>Metadata（中繼資料）</dt><dd>跟著段落存放、描述這一段的欄位，例如租戶、版本、出處。像資料表裡用來寫 <code>WHERE</code> 的欄位，不是內文。</dd>
+<dt>Contextual Retrieval（帶脈絡的檢索）</dt><dd>建立索引之前，先在每一段開頭加上一小段說明，講清楚它來自哪裡、在談什麼。像 log 的每一行都帶上服務名稱與 request ID，單獨看一行也懂。</dd>
+<dt>Parent document（父文件）</dt><dd>段落原本所屬的文件或章節。用小段落搜尋，找到後再回頭取整節。像用索引找到主鍵，再回主表拿整列。</dd>
+</dl>
+
+<h2>問題：找對了段落，還是答錯</h2>
+<p>同一份退貨規定，用不同的切法建立索引，再問同一個問題。</p>
+<div class="trace" id="trace"></div>
+<p class="soft">段落內容來自 <code>main.ts</code> 的輸出，助理的回答是示意。搜尋用「有幾個關鍵詞出現」代替，不是真的 <a href="../../reference/glossary.html#g-embedding">embedding</a>。</p>
+<div class="note"><p><b>怎麼看出處：</b>脈絡前綴與數字來自 Anthropic 的〈Contextual Retrieval〉（2024-09-19）；切法的比較來自 Pinecone 的〈Chunking Strategies〉（頁面標示 2026-10-22）。都在 2026-12-25 讀過。主題方向參考 Chip Huyen 公開的 aie-book 資源庫，沒有引用付費書籍的內容。前課會寫課號，「補充」是我們加的後端工程建議。</p></div>
+<p>左邊的搜尋沒有錯：那一段真的同時提到「生鮮食品」和「退貨」。但「不適用」被切到下一段，模型看到的規定只剩一半。<b>切段的錯誤不會報錯，只會變成很有自信的錯誤答案。</b></p>
+
+<h2>和其他課的分界</h2>
+<p>好幾課都在「把長的東西變短」，處理的對象不同：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="和其他課的分界"><table style="min-width:700px"><thead><tr><th>課</th><th>處理什麼</th><th>什麼時候做</th></tr></thead><tbody>
+<tr><td><a href="../01-tool-context-mcp/05-compaction-and-tool-clearing.html">M1-05</a></td><td>agent 的<b>對話歷史</b>太長，摘要或清除</td><td>對話進行中</td></tr>
+<tr><td><a href="../02-harnesses-and-memory/06-memory-notes-and-wiki.html">M2-06</a></td><td>agent <b>自己寫的筆記</b>，更新與整理</td><td>工作之間</td></tr>
+<tr><td>M5-02</td><td><b>誰可以看</b>哪一段，以及怎麼刪乾淨</td><td>每次查詢與刪除</td></tr>
+<tr><td><b>M7-03（這課）</b></td><td>別人寫好的<b>文件</b>怎麼切、每段帶什麼欄位</td><td>建立索引之前</td></tr></tbody></table></div>
+<p>切塊不改寫內容，摘要會。這是它和 M1-05 最大的不同：切壞了還能重切，摘要丟掉的就找不回來。</p>
+
+<h2>先問：真的需要切嗎？</h2>
+<p>Anthropic 的文章一開頭就說，如果整個知識庫不到 20 萬 <a href="../../reference/glossary.html#g-token">token</a>（大約 500 頁），可以全部放進 prompt，不需要檢索。搭配 <a href="../../reference/glossary.html#g-prompt-cache">prompt caching</a>，重複的部分也不會每次都付全額。</p>
+<p>要切的理由有三個：</p>
+<ul>
+<li><b>放不下。</b><a href="../../reference/glossary.html#g-context-window">Context window</a> 有上限，把文字轉成向量的模型也有自己的長度上限。</li>
+<li><b>太貴、太慢。</b>每個問題都讀 500 頁，錢和時間都花在無關的內容上。</li>
+<li><b>放得下，也不一定找得到。</b>論文〈Lost in the Middle〉的摘要指出，重要的資訊放在長 <a href="../../reference/glossary.html#g-context">context</a> 的中間時，模型的表現常常明顯變差（<a href="../01-tool-context-mcp/04-context-rot-and-altitude.html">M1-04</a> 談過這個現象）。</li>
+</ul>
+<p>短的內容本來就不用切。一則商品問答、一張客服單，自己就是一段。</p>
+
+<h2>四種切法，用同一份文件比較</h2>
+<p>這是要切的文件，只有四節：</p>
+<pre data-lang="text"># 退貨規定
+## 一般商品
+收到商品後 7 天內可以退貨。商品要保持全新，吊牌和包裝都要留著。
+
+退款會在收到退貨後 5 個工作天內，退回原本的付款方式。
+
+## 生鮮食品
+不適用 7 天退貨。收到時若已損壞，請在 24 小時內拍照回報。
+
+## 退貨運費
+| 會員等級 | 運費 |
+| 一般 | 80 元 |
+| 金卡 | 免費 |</pre>
+<p>兩個問題：「生鮮食品可以退貨嗎？」和「金卡會員的退貨運費多少？」。對每種切法，檢查找到的第一段有沒有<b>回答需要的全部資訊</b>：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="切法的比較"><table style="min-width:760px"><thead><tr><th>切法</th><th>段數</th><th>總字數</th><th>生鮮能不能退</th><th>金卡運費</th></tr></thead><tbody>
+<tr><td>固定 45 字</td><td>4</td><td>169</td><td>❌ 少了「不適用」</td><td>❌ 少了「金卡、免費」</td></tr>
+<tr><td>固定 45 字，重疊 10 字</td><td>5</td><td>209</td><td>✅</td><td>❌ 少了「金卡、免費」</td></tr>
+<tr><td>固定 60 字</td><td>3</td><td>169</td><td>✅</td><td>✅</td></tr>
+<tr><td>依結構</td><td>3</td><td>134</td><td>❌ 找到別的段落</td><td>❌ 不知道是「退貨運費」</td></tr>
+<tr><td><b>依結構，加上章節</b></td><td>3</td><td>176</td><td>✅</td><td>✅</td></tr></tbody></table></div>
+<p>這張表有三個意外，一個一個看。</p>
+<figure><img src="../../assets/img/chunking-strategies.svg" width="1000" height="640" alt="同一份規定的三種切法。固定長度把「不適用」切成兩半，表格也斷開。依結構切，每一節完整，但段落裡沒有寫自己是生鮮食品。加上章節之後，每一段開頭都寫著退貨規定大於生鮮食品，單獨看也看得懂。每段另外帶著租戶、角色、版本、生效日與父文件">
+<figcaption>切在哪裡，決定段落完不完整；加上章節，決定它單獨看懂不懂。</figcaption></figure>
+
+<h3>意外一：60 字全對，只是運氣好</h3>
+<p>換成 60 字，兩題都對。這不代表 60 是好數字，只代表這份文件剛好沒有被切在要緊的地方。明天有人在第一節加了一句話，後面的切點全部跟著移動，結果就變了。</p>
+<p>所以固定長度的測試通過時，要多問一句：<b>是切法對，還是剛好？</b></p>
+<p>但固定長度不是壞方法。Pinecone 的建議是，多數情況先從它開始，證明不夠用再換。大量、沒有明顯結構的長文字，例如逐字稿，它就很合理。</p>
+
+<h3>意外二：重疊只救回一題</h3>
+<p>重疊 10 個字，讓「不適用」完整出現在下一段。但表格有 39 個字，重疊 10 個字蓋不住。</p>
+<p>重疊能救的，是<b>剛好在交界、而且比重疊還短</b>的內容。它的代價是：</p>
+<ul>
+<li>總字數從 169 變成 209，多了大約四分之一。這些都要計算向量、存放、搜尋。</li>
+<li>同一句話出現在兩段，搜尋結果的前幾名可能都是同一件事，擠掉別的資訊。</li>
+<li>刪除和更新時，要記得兩段都有它。</li>
+</ul>
+
+<h3>意外三：切得漂亮，反而找不到</h3>
+<p>依標題切，每一節都完整。結果第一題更糟，找到的是「一般商品」那一節。因為「生鮮食品」只出現在<b>標題</b>，內文只有「不適用 7 天退貨」，單獨看不知道在說什麼。</p>
+<p>Pinecone 給了一個很好用的判斷：<b>一段文字拿掉前後文，人還看得懂，模型才看得懂。</b>把段落單獨拿給同事看，他說得出這是哪個商品的規定嗎？</p>
+<p>解法是把章節寫回段落裡，也就是最後一列。只多了 42 個字，兩題都對。</p>
+
+<h2>Contextual Retrieval：讓每一段自我介紹</h2>
+<p>有標題的文件，用標題就夠了。但很多段落的脈絡不在標題裡。Anthropic 舉的例子是財報裡的一句：</p>
+<pre data-lang="text">原本：公司的營收比上一季成長 3%。
+加上脈絡：這段出自 ACME 公司 2023 年第二季的財報，上一季營收是 3.14 億美元。
+          公司的營收比上一季成長 3%。</pre>
+<p>原本那句，「公司」是誰、「上一季」是哪一季，都不知道。搜尋「ACME 2023 年第二季營收」時，很難找到它。</p>
+<p>做法是把<b>整份文件和這一段</b>一起交給模型，請它寫一小段說明，通常 50 到 100 個 <a href="../../reference/glossary.html#g-token">token</a>，加在段落前面，再建立索引。同一份文件會被讀很多次，所以要用 <a href="../../reference/glossary.html#g-prompt-cache">prompt caching</a> 省錢。</p>
+<h3>有多少幫助？</h3>
+<p>Anthropic 量的是「該找到的段落，沒有出現在前 20 名」的比例，越低越好：</p>
+<table><thead><tr><th>做法</th><th>失敗率</th><th>和一開始比</th></tr></thead><tbody>
+<tr><td>只用 embedding</td><td>5.7%</td><td></td></tr>
+<tr><td>加上脈絡</td><td>3.7%</td><td>少 35%</td></tr>
+<tr><td>再加上關鍵字搜尋（也有脈絡）</td><td>2.9%</td><td>少 49%</td></tr>
+<tr><td>再加上重新排序</td><td>1.9%</td><td>少 67%</td></tr></tbody></table>
+<p>後兩列是下一課 <a href="04-hybrid-search-reranking-and-rag-eval.html">M7-04</a> 的主題。這是他們幾種資料的平均，你的文件會不一樣。文章也提到，只加「整份文件的摘要」效果很有限：每一段需要的是<b>自己的</b>說明，不是同一段開場白。</p>
+<h3>要注意的事</h3>
+<ul>
+<li><b>說明是模型寫的，可能寫錯。</b>原文要分開保存，回答與引用只用原文（補充）。</li>
+<li><b>先用便宜的方法。</b>文件名稱加上章節標題，由程式就能產生，不花錢，也不會寫錯。不夠再請模型寫（補充）。</li>
+<li><b>前綴裡不要放不該給人看的東西。</b>它會跟著段落進到 prompt（補充）。</li>
+</ul>
+
+<h2>Metadata：每一段要帶的欄位</h2>
+<p>段落離開文件之後，文件層級的資訊就不見了。要用的，切的時候就要複製到每一段：</p>
+<div style="overflow-x:auto" tabindex="0" role="region" aria-label="metadata 欄位"><table style="min-width:760px"><thead><tr><th>欄位</th><th>用來做什麼</th><th>沒有的話</th></tr></thead><tbody>
+<tr><td><code>tenantId</code>、<code>roles</code></td><td><a href="../../reference/glossary.html#g-pre-retrieval-acl">搜尋之前先過濾</a>（M5-02）</td><td>別人的資料出現在回答裡</td></tr>
+<tr><td><code>version</code></td><td>只搜尋目前的版本</td><td>新舊規定一起出現，模型自己挑一個</td></tr>
+<tr><td><code>effectiveFrom</code></td><td>還沒生效的先不給</td><td>下個月的規定，今天就拿來回答</td></tr>
+<tr><td><code>docId</code>、<code>section</code></td><td>標出處，並取回整節</td><td>說不出答案從哪裡來</td></tr>
+<tr><td><code>index</code></td><td>找前一段、後一段</td><td>找到半段時，補不回另外半段</td></tr></tbody></table></div>
+<p>一段完整的資料長這樣，欄位名稱就是練習用的：</p>
+<pre data-lang="json">{
+  "id": "refund@v2#1",
+  <b>"tenantId": "shop-a",
+  "roles": ["support"],
+  "version": "v2",
+  "effectiveFrom": "2027-01-01",</b>
+  "docId": "refund",
+  "section": ["退貨規定", "生鮮食品"],
+  "index": 1,
+  "text": "不適用 7 天退貨。收到時若已損壞，請在 24 小時內拍照回報。",
+  "oversized": false
+}</pre>
+<h3>放進內文，還是放進欄位？</h3>
+<p>判斷方法是：<b>要精確比對的放欄位，要幫助理解的放內文。</b></p>
+<ul>
+<li>租戶、角色、日期：只放欄位。寫在內文裡，搜尋只會覺得「有點像」，不會幫你擋掉。M5-02 說過，權限不能靠像不像。</li>
+<li>商品名稱、章節：兩邊都放。內文讓搜尋找得到，欄位讓程式標出處。</li>
+</ul>
+<h3>沒有就拒收</h3>
+<p>缺少租戶或角色的文件，不要「先收進來，之後再補」。索引裡有十萬段時，沒有人找得出哪幾段沒標。練習會要求直接拋出錯誤，和 M5-02 的做法相同。</p>
+<h3>id 要能重現</h3>
+<p>同一份文件切兩次，應該得到相同的 id。用亂數的話，每次重建都會多出一整份，舊的還留著。練習用「文件、版本、順序」組成 id（補充）。實際存放時，還要加上租戶，因為兩家公司可能有同名的文件。</p>
+
+<h2>三種容易切壞的內容</h2>
+<table><thead><tr><th>內容</th><th>怎麼壞的</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td><b>表格</b></td><td>「金卡｜免費」和表頭分開，不知道免費的是什麼</td><td>整張表放一起。太長就按列切，每一片都重複表頭（補充）</td></tr>
+<tr><td><b>程式碼</b></td><td>函式被切成兩半；空行被當成段落結束；<code># 註解</code> 被當成標題</td><td>依函式切，不依長度。Pinecone 建議照語法樹切，讓函式保持完整</td></tr>
+<tr><td><b>很長的文件</b></td><td>第 300 頁的「前述條款」，不知道指哪一條</td><td>加上脈絡；用小段搜尋，再取回整節</td></tr></tbody></table>
+<h3>小段搜尋，大段回答</h3>
+<p>段落大小有兩個互相衝突的需求。<b>搜尋想要小段</b>：一段只談一件事，才比得準。<b>回答想要大段</b>：看到前後文，才不會誤解。</p>
+<p>不必二選一。用小段落搜尋，找到之後用 <code>docId</code> 和 <code>index</code> 取回前後幾段，或整個章節。Pinecone 稱為 chunk expansion。這也是 metadata 要存順序的原因。取回時<b>同樣要檢查權限</b>，因為隔壁那一段可能是機密（補充）。</p>
+
+<h2>大小要設多少？</h2>
+<p>沒有通用的答案，但有做法：</p>
+<ol>
+<li>先收集 20 到 50 個真實的問題，標出答案在哪份文件的哪一節（數量是補充）。</li>
+<li>挑幾種大小各建一份索引。Pinecone 建議小的試 128、256，大的試 512、1024 個 <a href="../../reference/glossary.html#g-token">token</a>。</li>
+<li>用同一組問題，看答案的段落有沒有被找到。下一課會教怎麼算。</li>
+<li>選通過最多的。差不多時，選比較簡單的切法。</li>
+</ol>
+<p>標答案時，要標「文件與章節」，不要標段落的 id。換一種切法，段落 id 就全變了，標註也跟著作廢（補充）。</p>
+<h3>改切法，等於重建索引</h3>
+<p>切法、前綴、embedding 模型，改了任何一個，舊的段落都不能和新的混在一起搜尋。把它當成資料庫遷移（補充）：建一份新的索引，用問題集比較，切換過去，確認沒問題再刪掉舊的。</p>
+
+<h2>什麼時候不要用</h2>
+<ul>
+<li><b>整份放得下。</b>前面說過，先試最簡單的。</li>
+<li><b>資料本來就有欄位。</b>訂單、庫存、價格，用 SQL 或 API 查。切成文字再搜尋，反而會查錯。</li>
+<li><b>問題需要看完全部。</b>「這份合約總共提到幾次罰款？」只看前幾段，一定數錯。</li>
+<li><b>一開始就用模型決定切點。</b>先試標題與段落。多數公司文件已經有結構了（補充）。</li>
+</ul>
+
+<h2>失敗模式</h2>
+<table><thead><tr><th>看到什麼</th><th>可能的原因</th><th>怎麼辦</th></tr></thead><tbody>
+<tr><td>答案和規定剛好相反</td><td>否定或例外的條件被切到隔壁段</td><td>印出模型實際看到的段落，改成依結構切</td></tr>
+<tr><td>文件裡明明有，卻找不到</td><td>關鍵的名稱只在標題裡</td><td>把章節加進內文</td></tr>
+<tr><td>同時引用新舊兩種規定</td><td>沒有版本欄位，或舊段落沒刪</td><td>查詢時限定版本；更新時清掉舊的全部段落（M5-02）</td></tr>
+<tr><td>前五名都是差不多的句子</td><td>重疊太多</td><td>減少重疊，或合併相鄰的結果</td></tr>
+<tr><td>建立索引的程式停不下來</td><td>重疊大於或等於段落長度，每次都沒有前進</td><td>啟動時就檢查設定，練習的測試 9 就是這個</td></tr></tbody></table>
+
+<h2>對照程式碼</h2>
+<h3>檔案導覽</h3>
+<p>都在 <code>code/07-model-basics-and-rag/03-chunking-and-metadata-design/</code>，建議照這個順序讀：</p>
+<table><thead><tr><th>檔案</th><th>角色</th></tr></thead><tbody>
+<tr><td><code>main.ts</code></td><td>一份規定、五種切法、兩個問題。先讀這份</td></tr>
+<tr><td><code>main.test.ts</code></td><td>5 項測試，檢查每種切法少了什麼</td></tr>
+<tr><td><code>exercise.ts</code></td><td>你要完成的練習：能處理表格與程式碼的切段器</td></tr>
+<tr><td><code>exercise.test.ts</code></td><td>練習的 10 項驗收條件</td></tr>
+<tr><td><code>solution.ts</code></td><td>參考解答，卡住 10 分鐘以上再看</td></tr></tbody></table>
+<h3>哪些是真的，哪些是假的？</h3>
+<table><thead><tr><th></th><th>這裡</th><th>真實情況</th></tr></thead><tbody>
+<tr><td>搜尋</td><td>數有幾個關鍵詞出現，關鍵詞是人工挑的</td><td><a href="../../reference/glossary.html#g-embedding">Embedding</a>、關鍵字搜尋，或兩者一起</td></tr>
+<tr><td>長度</td><td>以字計算，45 字只是為了好示範</td><td>以 <a href="../../reference/glossary.html#g-token">token</a> 計算，常見是幾百個</td></tr>
+<tr><td>脈絡</td><td>直接用章節標題</td><td>可以請模型寫，但要付費，也可能寫錯</td></tr>
+<tr><td>文件</td><td>乾淨的 Markdown</td><td>PDF、掃描檔、網頁。把它們轉成乾淨的文字，常常比切段更難</td></tr></tbody></table>
+<p>測試通過能證明：切點、重疊、章節與權限欄位的規則寫對了。它<b>不能證明</b>哪個大小適合你的文件，也不能證明真的 embedding 會找到同樣的段落。</p>
+
+<h3>逐段解析 main.ts</h3>
+<p><b>第一段：固定長度，重點在什麼時候停。</b></p>
+<pre data-lang="ts">  for (let start = 0; ; start += size - overlap) {
+    chunks.push(text.slice(start, start + size));
+    if (start + size &gt;= text.length) return chunks; // 已經到結尾，再切只會得到重複的內容
+  }</pre>
+<p>每次前進 <code>size - overlap</code>，不是 <code>size</code>。如果兩個一樣大，就永遠停在原地。停止的條件是「這一段已經碰到結尾」，不是「起點超過結尾」，不然最後會多出一段全是重複的內容。</p>
+<p><b>第二段：在標題切，並記下標題。</b></p>
+<pre data-lang="ts">  const [title, ...sections] = text.split("\n## ");</pre>
+<p>這是最簡單的版本，只認得兩層標題，而且程式碼裡的 <code>## </code> 也會被它切開。這就是練習要補上的。</p>
+<p><b>第三段：加上章節。</b></p>
+<pre data-lang="ts">export const withContext = (chunk: { section: string; text: string }): string =&gt; `[${chunk.section}]\n${chunk.text}`;</pre>
+<p>只有一行，卻是整張比較表裡效果最大的一步。它是另外產生的文字，原本的 <code>chunk.text</code> 沒有被改掉，所以引用時仍然能給出原文。</p>
+<p><b>第四段：檢查的是「夠不夠回答」。</b></p>
+<pre data-lang="ts">      const missing = needs.filter((n) =&gt; !found.text.includes(n));</pre>
+<p>固定 45 字那一次，兩個關鍵詞都命中，分數是滿分，卻少了「不適用」。只看搜尋分數，會以為一切正常。</p>
+
+<h2>確認你真的懂了</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>動手：做一個不會切壞表格的切段器</h2>
+<p>打開 <code>exercise.ts</code>，完成 <code>chunkDocument(doc, { chunkSize, overlap })</code>。</p>
+<h3>輸入與輸出的例子</h3>
+<pre data-lang="text">chunkSize 10、overlap 0，文件 id 是 refund、版本 v2：
+
+# 退貨規定
+七天內可退。
+## 運費
+| 等級 | 運費 |
+| 金卡 | 免費 |
+
+→ refund@v2#0  section ["退貨規定"]          "七天內可退。"                        oversized false
+  refund@v2#1  section ["退貨規定", "運費"]  "| 等級 | 運費 |\n| 金卡 | 免費 |"   oversized true</pre>
+<p>表格有 23 個字，超過 10，但不切斷，只標上 <code>oversized</code>。這樣你能查出哪些段落太長，再決定怎麼處理。</p>
+<h3>建議的拆法</h3>
+<ol>
+<li>先寫檢查。<code>new Date("2027-02-30")</code> 這類日期會被自動調整成 3 月，要轉回字串再比一次。</li>
+<li>一行一行讀，把文件變成區塊的清單，每塊記下種類與章節。<b>先判斷是不是程式碼</b>，再判斷標題與表格。</li>
+<li>用一個陣列記錄目前的標題路徑。遇到新標題時，把同級和更深的都拿掉，再放進去。</li>
+<li>把區塊組成段落：太長的先處理，再試著和前一段合併，不行就另開一段。</li>
+<li>最後才補上 id 與 metadata。</li>
+</ol>
+<h3>容易想錯的地方</h3>
+<table><thead><tr><th>情況</th><th>應該怎樣</th></tr></thead><tbody>
+<tr><td>程式碼裡有空行和 <code># 註解</code></td><td>都是程式碼的一部分，不是段落結束，也不是標題</td></tr>
+<tr><td>兩節的標題剛好同名</td><td>仍然是兩節。只比較標題文字，會把它們併在一起</td></tr>
+<tr><td>合併兩個區塊</td><td>中間的 <code>\n\n</code> 也算長度</td></tr>
+<tr><td><code>"😀".length</code></td><td>是 2。用 <code>Array.from</code> 才會算成一個字，也不會切成亂碼</td></tr>
+<tr><td>所有段落共用 <code>doc.roles</code></td><td>改一段的權限，全部都跟著變。每一段要有自己的複本</td></tr></tbody></table>
+<h3>每項測試在檢查什麼</h3>
+<table><thead><tr><th>測試</th><th>檢查的行為</th></tr></thead><tbody>
+<tr><td>1</td><td>來源、權限、版本、章節與 id 都正確</td></tr>
+<tr><td>2</td><td>標題的層級，包括跳級與不算標題的寫法</td></tr>
+<tr><td>3</td><td>什麼時候合併，以及不跨越標題</td></tr>
+<tr><td>4</td><td>滑動視窗、重疊，結尾不多一片</td></tr>
+<tr><td>5</td><td>程式碼保持完整，包括沒有結尾的</td></tr>
+<tr><td>6</td><td>表格保持完整，順序連續</td></tr>
+<tr><td>7</td><td>emoji 與 Windows 的換行</td></tr>
+<tr><td>8</td><td>缺少欄位、日期不存在、沒有內容時拒絕</td></tr>
+<tr><td>9</td><td>不合法的 <code>chunkSize</code> 與 <code>overlap</code></td></tr>
+<tr><td>10</td><td>每一段互相獨立，不改動輸入</td></tr></tbody></table>
+<h3>卡住時看這裡</h3>
+<ul>
+<li>「切到 j 就停，不可以再多一片 ij」：停止條件寫成起點超過結尾。</li>
+<li>「標題的名稱相同，也是不同的兩節」：比較章節時只比了文字。</li>
+<li>「不可以把 emoji 切成兩半」：直接對字串用了 <code>slice</code>。</li>
+<li>「每一段要有自己的 roles」：把同一個陣列放進每一段。</li>
+<li>測試 9 跑很久不結束：<code>overlap</code> 沒有檢查，迴圈沒有前進。按 Ctrl+C 停止。</li>
+</ul>
+<p>在 <code>code/</code> 執行：</p>
+<pre data-lang="sh">node 07-model-basics-and-rag/03-chunking-and-metadata-design/main.ts
+node --test 07-model-basics-and-rag/03-chunking-and-metadata-design/exercise.test.ts</pre>
+<p>第一次執行練習時，10 項測試都會失敗，這是正常的。</p>
+
+<h2>回想前幾課</h2>
+<p>1. M5-02 的文件從 5 段改成 2 段時，要先做什麼？這課的 <code>version</code> 能取代它嗎？<br>2. <a href="01-sampling-and-hallucination.html">M7-01</a> 說，把溫度調低治不好幻覺。「生鮮可以退」這個錯誤，調溫度有用嗎？<br>3. <a href="../01-tool-context-mcp/02-tool-response-design.html">M1-02</a> 要求工具回傳看得懂的名稱，不要只有內部 id。和這課的脈絡前綴有什麼相同？</p>
+<details><summary>看答案</summary><ol><li>先清掉舊的全部段落，再放新的。版本欄位只能讓查詢避開舊的，舊資料仍然留在索引裡，該刪的還是要刪。</li><li>沒有用。模型沒看到「不適用」，它照著看到的內容回答。要修的是切段。</li><li>都是讓一小塊內容單獨看也有意義。模型只看得到你交給它的那一塊，看不到你腦中的前後文。</li></ol></details>
+
+<h2>接下來</h2>
+<p>段落切好了，也帶著該有的欄位。下一個問題是怎麼找：客人輸入錯誤碼 <code>TS-999</code> 時，用意思搜尋常常找到別的；換句話說時，用關鍵字又找不到。下一課 <a href="04-hybrid-search-reranking-and-rag-eval.html">M7-04</a> 把兩種合起來，並教你分辨答錯時該修哪一層。</p>
+<p><b>找一份你公司的文件，挑一節貼給我（先拿掉機密）</b>。我陪你判斷怎麼切，以及哪一句單獨拿出來會被誤會。</p>
+<p class="soft">延伸閱讀（不讀也能完成本課）：Anthropic 的 <a href="https://www.anthropic.com/research/contextual-retrieval">Contextual Retrieval</a>（2024-09-19）；Pinecone 的 <a href="https://www.pinecone.io/learn/chunking-strategies/">Chunking Strategies</a>（頁面標示 2026-10-22）；論文 <a href="https://arxiv.org/abs/2307.03172">Lost in the Middle</a>（只讀了摘要）。</p>
+</main>
+<script src="../../assets/trace.js"></script><script src="../../assets/quiz.js"></script>
+<script>
+trace(document.getElementById("trace"), {
+  "固定 45 字": { steps: [
+    ["code", "搜尋「生鮮食品」「退貨」，兩個關鍵詞都命中"],
+    ["code", "找到：「…退款會在收到退貨後 5 個工作天內，退回原本的付款方式。 ## 生鮮食品 不適」"],
+    ["model", "生鮮食品可以退貨，退款會在 5 個工作天內退回。"]],
+    sum: "搜尋分數是滿分。「不適用」的「用」在下一段，模型看不到。" },
+  "依結構，加上章節": { steps: [
+    ["code", "搜尋「生鮮食品」「退貨」，兩個關鍵詞都命中"],
+    ["code", "找到：「[退貨規定 > 生鮮食品] 不適用 7 天退貨。收到時若已損壞，請在 24 小時內拍照回報。」"],
+    ["model", "生鮮食品不適用 7 天退貨。如果收到時已經損壞，請在 24 小時內拍照回報。"]],
+    sum: "同一份文件、同一個問題、同樣的分數。差別只在哪裡切，以及段落知不知道自己是誰。" }
+});
+quiz(document.getElementById("quiz"), [], [
+  { q: "用固定 500 字切，測試的 10 題全部通過。可以放心上線嗎？", options: ["可以，測試已經證明 500 字很適合", "還不行，文件一改，切點就會移動", "還不行，要先改成 1000 字比較安全"], a: 1, why: "通過可能只是剛好沒切在要緊的地方。前面多一句話，後面全部位移。要用更多問題測，也要考慮依結構切。" },
+  { q: "價目表被切開，「免費」和「金卡」不在同一段。最直接的做法是？", options: ["把重疊從 10 字加到 200 字", "請模型猜出缺少的那一列", "整張表放在同一段，不切斷"], a: 2, why: "重疊要比整張表還長才有用，而且每一段都要多付一次。表格是一個整體，直接保持完整。" },
+  { q: "怎麼確保員工搜不到 HR 才能看的段落？", options: ["每段帶 roles 欄位，搜尋前先過濾", "在段落開頭寫上「限 HR 閱讀」", "把 HR 的文件切得更小一點"], a: 0, why: "寫在內文裡只是普通文字，搜尋照樣找得到。權限要放在欄位，由程式在搜尋之前擋掉。" },
+  { q: "依標題切好後，「不適用 7 天退貨」這一段總是搜不到。原因最可能是？", options: ["這一段太短，要和別節合併", "商品名稱只在標題，內文沒有", "搜尋的分數門檻設定得太高"], a: 1, why: "單獨看這一段，不知道什麼東西不適用。把「退貨規定 > 生鮮食品」加到開頭就找得到。和別節合併只會讓主題更混亂。" }
+]);
+</script><script src="../../assets/highlight.js"></script><script src="../../assets/curriculum.js"></script><script src="../../assets/progress.js"></script><script src="../../assets/nav.js"></script><script src="../../assets/zoom.js"></script><script src="../../assets/terms.js"></script><script src="../../assets/install.js"></script>
+</body></html>

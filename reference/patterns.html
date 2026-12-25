@@ -635,6 +635,33 @@
 <dd><b>成本</b><span>要維護 schema 與業務規則兩份檢查。新的 schema 第一次會比較慢，重試會多付一次費用。</span></dd>
 <dd><b>課程</b><span><a href="../lessons/07-model-basics-and-rag/02-structured-outputs-and-schemas.html">M7-02</a>、<a href="../lessons/00-foundations/04-routing.html">M0-04</a>、<a href="../lessons/05-ai-security/03-excessive-agency-and-output-handling.html">M5-03</a></span></dd>
 </dl>
+<h2>檢索工程</h2>
+<dl>
+<dt id="p-structured-chunking">依結構切塊與脈絡前綴</dt>
+<dd><b>定義</b><span>在標題、表格、程式碼的邊界切段，並把章節或一小段說明加到每段開頭，再建立索引。</span></dd>
+<dd><b>後端類比</b><span>Log 的每一行都帶上服務名稱與 request ID，單獨看一行也懂。</span></dd>
+<dd><b>適合</b><span>規定、手冊、技術文件這類有標題，而且例外條件很重要的內容。</span></dd>
+<dd><b>不要用</b><span>整份文件放得進 prompt；或資料本來就有欄位，可以直接查資料庫。</span></dd>
+<dd><b>失敗時</b><span>印出模型實際看到的段落。條件被切開就改切法，搜不到就檢查名稱是不是只在標題裡。</span></dd>
+<dd><b>成本</b><span>改了切法、前綴或 embedding 模型，就要重建整份索引。請模型寫脈絡要付費，也可能寫錯。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/07-model-basics-and-rag/03-chunking-and-metadata-design.html">M7-03</a>、<a href="../lessons/05-ai-security/02-sensitive-data-and-vector-weaknesses.html">M5-02</a></span></dd>
+<dt id="p-hybrid-rerank">混合搜尋與兩階段排序</dt>
+<dd><b>定義</b><span>關鍵字與語意搜尋各找一份名單，依名次合併，再用重排模型細看前幾十名。</span></dd>
+<dd><b>後端類比</b><span>先用索引快速篩選，再對少量結果做昂貴的計算。</span></dd>
+<dd><b>適合</b><span>使用者既會輸入編號，也會換句話說。</span></dd>
+<dd><b>不要用</b><span>只用編號查詢，或候選少到可以全部交給模型。</span></dd>
+<dd><b>失敗時</b><span>重排服務逾時或回傳不合法的結果時，用合併後的順序繼續，並記錄下來。</span></dd>
+<dd><b>成本</b><span>每次查詢多一步，增加延遲與費用。第一階段漏掉的，重排救不回來。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval.html">M7-04</a>、<a href="../lessons/03-evals-and-patterns/09-guardrails-and-feedback-flywheel.html">M3-09</a></span></dd>
+<dt id="p-rag-diagnosis">檢索與生成分層診斷</dt>
+<dd><b>定義</b><span>記下候選、交給模型的段落與引用，答錯時從前面往後面查是哪一層弄丟答案。</span></dd>
+<dd><b>後端類比</b><span>用 trace 找出是哪個服務先出錯，而不是只看最後回 500 的那一個。</span></dd>
+<dd><b>適合</b><span>RAG 答錯，不確定該改搜尋、排序還是 prompt。</span></dd>
+<dd><b>不要用</b><span>沒有標好正確段落的題目。先標 20 到 50 題。</span></dd>
+<dd><b>失敗時</b><span>三層都正常、答案還是錯：檢查文件是否過期，或標註有誤。</span></dd>
+<dd><b>成本</b><span>要人工標註，文件改版時也要更新。標「文件與章節」，換切法才不會作廢。</span></dd>
+<dd><b>課程</b><span><a href="../lessons/07-model-basics-and-rag/04-hybrid-search-reranking-and-rag-eval.html">M7-04</a>、<a href="../lessons/03-evals-and-patterns/03-agent-type-evals-and-roadmap.html">M3-03</a>、<a href="../lessons/03-evals-and-patterns/05-error-analysis-and-coding.html">M3-05</a></span></dd>
+</dl>
 <h2>上線前檢查</h2>
 <ol><li>權限、金額上限與核准，都由程式強制執行嗎？</li><li>有 20 個以上的 eval 案例，而且正反兩面都有嗎？</li><li>每次呼叫的耗時、用量與結束原因，都有紀錄嗎？</li><li>模型或工具失敗時，客人會看到什麼？</li><li>說得出每件完成案子的成本嗎？</li></ol>
 </main><script src="../assets/curriculum.js"></script><script src="../assets/progress.js"></script><script src="../assets/nav.js"></script><script src="../assets/install.js"></script>
